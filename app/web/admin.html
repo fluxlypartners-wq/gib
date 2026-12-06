@@ -239,11 +239,33 @@ button:disabled {opacity:.5;cursor:not-allowed}
     </div>
 </section>
 
+<section class="panel" id="resetCredentialsPanel">
+    <h2>RESET ACCOUNT CREDENTIALS</h2>
+    <div class="credentials" id="resetCredentials" style="display:block">
+        <div class="credential-row">
+            <div class="credential-label">USERNAME</div>
+            <div class="credential-value" id="resetUsername"></div>
+        </div>
+        <div class="credential-row">
+            <div class="credential-label">NEW PASSWORD</div>
+            <div class="credential-value" id="resetPassword"></div>
+        </div>
+        <div class="credential-row" id="resetCodeRow">
+            <div class="credential-label">NEW ACTIVATION CODE</div>
+            <div class="credential-value" id="resetCode"></div>
+        </div>
+        <button class="secondary" onclick="copyResetCredentials()">COPY CREDENTIALS</button>
+        <p class="warning">Save these credentials now. The new password is shown only once. All previous sessions have been invalidated.</p>
+    </div>
+    <button class="secondary" onclick="switchTab('customers')">BACK TO CUSTOMERS</button>
+</section>
+
 <div class="footer">Made by @baseballerss</div>
 </div>
 
 <script>
 const tg = window.Telegram?.WebApp;
+
 if (tg) {
     tg.ready();
     tg.expand();
@@ -251,6 +273,7 @@ if (tg) {
 
 let createdAccount = null;
 let protectedAccount = null;
+let resetAccount = null;
 
 function diagnostic(message) {
     const element = document.getElementById("diagnostic");
@@ -270,8 +293,6 @@ async function adminRequest(url, options = {}) {
     if (!data) {
         throw new Error("Telegram authorization unavailable. Open the Mini App through Telegram.");
     }
-
-    diagnostic("Sending request: " + url);
 
     const response = await fetch(url, {
         ...options,
@@ -299,7 +320,7 @@ async function adminRequest(url, options = {}) {
 }
 
 function switchTab(tab) {
-    ["create", "customers", "protected"].forEach(name => {
+    ["create", "customers", "protected", "resetCredentials"].forEach(name => {
         document.getElementById(name + "Panel").classList.toggle("active", name === tab);
     });
 
@@ -415,10 +436,17 @@ async function loadUsers() {
             meta.append(expiry, permission);
             card.append(top, meta);
 
-            if (!user.protected) {
-                const actions = document.createElement("div");
-                actions.className = "actions";
+            const actions = document.createElement("div");
+            actions.className = "actions";
 
+            const reset = document.createElement("button");
+            reset.className = "secondary small";
+            reset.textContent = "RESET PASSWORD";
+            reset.onclick = () => resetUserPassword(user.username);
+
+            actions.append(reset);
+
+            if (!user.protected) {
                 const extend = document.createElement("button");
                 extend.className = "secondary small";
                 extend.textContent = "+30 DAYS";
@@ -430,9 +458,9 @@ async function loadUsers() {
                 revoke.onclick = () => revokeUser(user.username);
 
                 actions.append(extend, revoke);
-                card.append(actions);
             }
 
+            card.append(actions);
             list.append(card);
         });
 
@@ -454,6 +482,47 @@ async function loadUsers() {
 function formatDate(timestamp) {
     if (!timestamp) return "Not activated";
     return new Date(timestamp * 1000).toLocaleString();
+}
+
+async function resetUserPassword(username) {
+    if (!confirm(
+        "Reset the password for " + username + "?\n\n" +
+        "The old password and all active sessions will stop working."
+    )) return;
+
+    try {
+        const result = await adminRequest(
+            "/api/admin/users/" + encodeURIComponent(username) + "/reset-password",
+            { method: "POST" }
+        );
+
+        if (!result.success || !result.credentials?.password) {
+            throw new Error("The server did not return the new credentials.");
+        }
+
+        resetAccount = result.credentials;
+
+        document.getElementById("resetUsername").textContent = resetAccount.username;
+        document.getElementById("resetPassword").textContent = resetAccount.password;
+
+        const codeRow = document.getElementById("resetCodeRow");
+
+        if (resetAccount.activation_code) {
+            document.getElementById("resetCode").textContent = resetAccount.activation_code;
+            codeRow.style.display = "block";
+        } else {
+            codeRow.style.display = "none";
+        }
+
+        switchTab("resetCredentials");
+
+        alert("Password reset successfully. Save the new credentials now.");
+
+        await loadUsers();
+
+    } catch (error) {
+        alert("Password reset failed: " + error.message);
+    }
 }
 
 async function extendUser(username) {
@@ -495,8 +564,6 @@ async function revokeUser(username) {
 async function recreateProtectedAccount() {
     diagnostic("RECREATE FUNCTION STARTED.");
 
-    alert("RECREATE FUNCTION STARTED");
-
     if (!confirm("WARNING: This will delete the current baseball account and all its sessions. Continue?")) {
         diagnostic("Cancelled at first confirmation.");
         return;
@@ -510,8 +577,6 @@ async function recreateProtectedAccount() {
         return;
     }
 
-    diagnostic("Confirmation accepted. Preparing request.");
-
     const button = document.getElementById("recreateButton");
     button.disabled = true;
     button.textContent = "RECREATING...";
@@ -519,13 +584,9 @@ async function recreateProtectedAccount() {
     document.getElementById("protectedCredentials").style.display = "none";
 
     try {
-        diagnostic("Sending protected-account recreation request.");
-
         const result = await adminRequest("/api/admin/protected-account/recreate", {
             method: "POST"
         });
-
-        diagnostic("Server response received.");
 
         if (!result.success || !result.credentials) {
             throw new Error("Server did not confirm successful recreation.");
@@ -578,6 +639,20 @@ function copyProtectedCredentials() {
         "\nActivation code: " + protectedAccount.activation_code +
         "\nPermission: Permanent VIEW MATCHES"
     );
+}
+
+function copyResetCredentials() {
+    if (!resetAccount) return;
+
+    let text =
+        "Username: " + resetAccount.username +
+        "\nPassword: " + resetAccount.password;
+
+    if (resetAccount.activation_code) {
+        text += "\nActivation code: " + resetAccount.activation_code;
+    }
+
+    copyText(text);
 }
 
 (async function initialize() {
