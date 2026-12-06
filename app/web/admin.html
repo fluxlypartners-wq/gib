@@ -42,10 +42,9 @@ body {
 }
 .tabs {display:flex;gap:8px;margin-bottom:20px}
 .tab {
-    flex:1;padding:13px 8px;background:var(--panel);
+    flex:1;padding:13px;background:var(--panel);
     border:1px solid var(--border);border-radius:9px;
-    color:var(--muted);font-weight:bold;cursor:pointer;
-    font-size:12px
+    color:var(--muted);font-weight:bold;cursor:pointer
 }
 .tab.active {background:white;color:black}
 .panel {
@@ -122,39 +121,32 @@ button:disabled {opacity:.5;cursor:not-allowed}
 .warning {color:#e6b96b;font-size:12px;line-height:1.6;margin-top:12px}
 .empty {color:var(--muted);font-size:13px;padding:15px 0}
 .footer {text-align:center;font-size:10px;color:#555;margin-top:25px}
-.section-note {
+.section-divider {height:1px;background:var(--border);margin:28px 0}
+.section-description {
     color:var(--muted);font-size:12px;line-height:1.6;
-    margin:-7px 0 16px
+    margin:-8px 0 16px
 }
-.giveaway-grid {
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:12px
-}
-.giveaway-grid input {margin-bottom:15px}
 .giveaway-results {
     display:none;margin-top:18px;padding:16px;
-    border:1px solid var(--border);border-radius:10px;
-    background:var(--panel2)
+    border:1px solid #4b5c35;background:#151c10;border-radius:10px
 }
-.giveaway-table-wrap {overflow-x:auto;margin-top:14px}
-.giveaway-table {
-    width:100%;border-collapse:collapse;font-size:12px;
-    min-width:540px
+.giveaway-account {
+    padding:13px;margin-top:12px;background:#090d07;
+    border:1px solid #293322;border-radius:8px
 }
-.giveaway-table th,.giveaway-table td {
-    padding:10px;text-align:left;border-bottom:1px solid var(--border);
-    vertical-align:top
+.giveaway-account h4 {font-size:12px;margin:0 0 10px;color:#b8c5a6}
+.giveaway-field {margin:8px 0}
+.giveaway-field span {
+    display:block;font-size:10px;color:var(--muted);margin-bottom:4px
 }
-.giveaway-table th {color:var(--muted);font-size:10px}
-.giveaway-table td {font-family:monospace;overflow-wrap:anywhere}
-.result-count {color:var(--muted);font-size:12px;margin-top:8px}
-@media(max-width:600px) {
-    body {padding:12px}
-    .panel {padding:14px}
-    .giveaway-grid {grid-template-columns:1fr}
-    .tabs {gap:5px}
-    .tab {padding:11px 5px;font-size:10px}
+.giveaway-field code {
+    display:block;font-size:13px;color:white;
+    overflow-wrap:anywhere;font-family:monospace
 }
+.giveaway-toolbar {
+    display:flex;gap:8px;flex-wrap:wrap;margin-top:14px
+}
+.giveaway-toolbar button {flex:1}
 </style>
 </head>
 
@@ -178,7 +170,6 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
 <div class="tabs">
     <button class="tab active" id="createTab" onclick="switchTab('create')" data-i18n="createTab">CREATE</button>
-    <button class="tab" id="giveawayTab" onclick="switchTab('giveaway')" data-i18n="giveawayTab">GIVEAWAY</button>
     <button class="tab" id="customersTab" onclick="switchTab('customers')" data-i18n="customersTab">CUSTOMERS</button>
 </div>
 
@@ -227,71 +218,63 @@ button:disabled {opacity:.5;cursor:not-allowed}
         <button class="secondary" onclick="copyCredentials()" data-i18n="copyAll">COPY ALL CREDENTIALS</button>
         <p class="warning" data-i18n="saveCredentials">Save these credentials now. The activation code is displayed only once.</p>
     </div>
-</section>
 
-<section class="panel" id="giveawayPanel">
-    <h2 data-i18n="giveawayTitle">GENERATE GIVEAWAY ACCOUNTS</h2>
-    <p class="section-note" data-i18n="giveawayDescription">
+    <div class="section-divider"></div>
+
+    <h2 data-i18n="giveawayTitle">GIVEAWAY ACCOUNT GENERATOR</h2>
+    <p class="section-description" data-i18n="giveawayDescription">
         Generate multiple accounts with random usernames, passwords and activation codes.
-        This does not change the normal manual account creation process.
     </p>
 
-    <div class="giveaway-grid">
-        <div>
-            <label for="giveawayQuantity" data-i18n="giveawayQuantity">Number of accounts</label>
-            <input id="giveawayQuantity" type="number" min="1" max="100" step="1" value="10">
-        </div>
+    <label data-i18n="giveawayQuantity">Number of accounts</label>
+    <input
+        id="giveawayQuantity"
+        type="number"
+        min="1"
+        max="100"
+        step="1"
+        value="10"
+    >
 
-        <div>
-            <label for="giveawayCodeLength" data-i18n="giveawayCodeLength">Activation code length</label>
-            <input id="giveawayCodeLength" type="number" min="8" max="32" step="1" value="12">
-        </div>
+    <label data-i18n="giveawayCodeLength">Activation code length</label>
+    <input
+        id="giveawayCodeLength"
+        type="number"
+        min="8"
+        max="32"
+        step="1"
+        value="12"
+    >
 
-        <div>
-            <label for="giveawayDuration" data-i18n="giveawayDuration">License duration</label>
-            <select id="giveawayDuration">
-                <option value="7">7 days</option>
-                <option value="14">14 days</option>
-                <option value="30" selected>30 days</option>
-                <option value="60">60 days</option>
-                <option value="90">90 days</option>
-                <option value="180">180 days</option>
-                <option value="365">365 days</option>
-                <option value="3650">3650 days</option>
-            </select>
-        </div>
-    </div>
+    <label data-i18n="giveawayDuration">License duration</label>
+    <select id="giveawayDuration">
+        <option value="7" data-i18n="days7">7 days</option>
+        <option value="14" data-i18n="days14">14 days</option>
+        <option value="30" selected data-i18n="days30">30 days</option>
+        <option value="60" data-i18n="days60">60 days</option>
+        <option value="90" data-i18n="days90">90 days</option>
+        <option value="180" data-i18n="days180">180 days</option>
+        <option value="365" data-i18n="days365">365 days</option>
+        <option value="3650" data-i18n="days3650">3650 days</option>
+    </select>
 
-    <button class="primary" id="giveawayButton" onclick="generateGiveaway()" data-i18n="generateGiveaway">
+    <button class="primary" id="giveawayButton" onclick="generateGiveaway()" data-i18n="giveawayGenerate">
         GENERATE GIVEAWAY ACCOUNTS
     </button>
 
     <div id="giveawayMessage" class="message"></div>
 
     <div id="giveawayResults" class="giveaway-results">
-        <h3 data-i18n="giveawayGenerated">GIVEAWAY ACCOUNTS GENERATED</h3>
-        <div id="giveawaySummary" class="result-count"></div>
-
-        <button class="secondary" style="margin-top:12px" onclick="copyGiveawayCredentials()" data-i18n="copyGiveaway">
-            COPY ALL GENERATED CREDENTIALS
-        </button>
-
-        <div class="giveaway-table-wrap">
-            <table class="giveaway-table">
-                <thead>
-                    <tr>
-                        <th data-i18n="usernameUpper">USERNAME</th>
-                        <th data-i18n="passwordUpper">PASSWORD</th>
-                        <th data-i18n="activationCode">ACTIVATION CODE</th>
-                    </tr>
-                </thead>
-                <tbody id="giveawayTableBody"></tbody>
-            </table>
-        </div>
-
+        <h3 data-i18n="giveawayGenerated">GENERATED ACCOUNTS</h3>
         <p class="warning" data-i18n="giveawayWarning">
-            Save or copy these credentials now. Passwords and activation codes are shown only in this response and cannot be retrieved later.
+            Save these credentials now. They are displayed only in this result and will not be available again after leaving or refreshing this page.
         </p>
+        <div id="giveawayAccounts"></div>
+        <div class="giveaway-toolbar">
+            <button class="secondary" onclick="copyGiveawayCredentials()" data-i18n="giveawayCopyAll">
+                COPY ALL ACCOUNTS
+            </button>
+        </div>
     </div>
 </section>
 
@@ -351,41 +334,21 @@ if (tg) {
 const translations = {
 en: {
     owner:"OWNER PANEL",
-    createTab:"CREATE",
-    giveawayTab:"GIVEAWAY",
-    customersTab:"CUSTOMERS",
+    createTab:"CREATE",customersTab:"CUSTOMERS",
     createTitle:"CREATE CUSTOMER ACCOUNT",
-    usernameLabel:"Username",
-    passwordLabel:"Password",
+    usernameLabel:"Username",passwordLabel:"Password",
     durationLabel:"License duration",
     usernamePlaceholder:"Enter username",
     passwordPlaceholder:"Minimum 8 characters",
     days7:"7 days",days14:"14 days",days30:"30 days",
     days60:"60 days",days90:"90 days",days180:"180 days",
     days365:"365 days",days3650:"3650 days",
-    createButton:"CREATE ACCOUNT",
-    creating:"CREATING...",
+    createButton:"CREATE ACCOUNT",creating:"CREATING...",
     accountCreated:"ACCOUNT CREATED",
-    usernameUpper:"USERNAME",
-    passwordUpper:"PASSWORD",
+    usernameUpper:"USERNAME",passwordUpper:"PASSWORD",
     activationCode:"ACTIVATION CODE",
     copyAll:"COPY ALL CREDENTIALS",
     saveCredentials:"Save these credentials now. The activation code is displayed only once.",
-    giveawayTitle:"GENERATE GIVEAWAY ACCOUNTS",
-    giveawayDescription:"Generate multiple accounts with random usernames, passwords and activation codes. This does not change the normal manual account creation process.",
-    giveawayQuantity:"Number of accounts",
-    giveawayCodeLength:"Activation code length",
-    giveawayDuration:"License duration",
-    generateGiveaway:"GENERATE GIVEAWAY ACCOUNTS",
-    generatingGiveaway:"GENERATING ACCOUNTS...",
-    giveawayGenerated:"GIVEAWAY ACCOUNTS GENERATED",
-    giveawaySummary:"Generated {count} accounts. License duration: {days} days.",
-    copyGiveaway:"COPY ALL GENERATED CREDENTIALS",
-    giveawayWarning:"Save or copy these credentials now. Passwords and activation codes are shown only in this response and cannot be retrieved later.",
-    giveawayInvalidQuantity:"Enter a whole number between 1 and 100.",
-    giveawayInvalidLength:"Enter a code length between 8 and 32.",
-    giveawayFailed:"Giveaway generation failed:",
-    giveawaySuccess:"Giveaway accounts generated successfully.",
     customerManagement:"CUSTOMER MANAGEMENT",
     refreshCustomers:"REFRESH CUSTOMERS",
     loadingCustomers:"Loading customers...",
@@ -395,21 +358,13 @@ en: {
     copyCredentials:"COPY CREDENTIALS",
     resetWarning:"Save these credentials now. The new password is shown only once. All previous sessions have been invalidated.",
     backCustomers:"BACK TO CUSTOMERS",
-    loading:"Loading...",
-    noCustomers:"No customer accounts found.",
-    protected:"PROTECTED",
-    duration:"Duration",
-    lifetime:"Lifetime",
-    expiration:"Expiration",
-    never:"Never",
-    expires:"Expires",
-    permission:"Permission",
-    permanentView:"Permanent VIEW MATCHES",
+    loading:"Loading...",noCustomers:"No customer accounts found.",
+    protected:"PROTECTED",duration:"Duration",lifetime:"Lifetime",
+    expiration:"Expiration",never:"Never",expires:"Expires",
+    permission:"Permission",permanentView:"Permanent VIEW MATCHES",
     standardLicense:"Standard license",
     protectedInfo:"Protected owner account. Password reset, license extension, revocation and account recreation are disabled.",
-    resetPassword:"RESET PASSWORD",
-    extend30:"+30 DAYS",
-    revoke:"REVOKE",
+    resetPassword:"RESET PASSWORD",extend30:"+30 DAYS",revoke:"REVOKE",
     notActivated:"Not activated",
     protectedMissing:"The protected baseball account was not returned by the server. No account recreation will be attempted.",
     enterCredentials:"Enter a username and password.",
@@ -428,170 +383,115 @@ en: {
     revokeProtected:"The protected account cannot be revoked.",
     confirmRevoke:"Revoke account",
     accountRevoked:"Account revoked.",
-    copied:"Copied.",
-    copyPrompt:"Copy your credentials:",
+    copied:"Copied.",copyPrompt:"Copy your credentials:",
     accessDenied:"ADMIN ACCESS DENIED",
     telegramUnavailable:"Telegram authorization unavailable. Open the Mini App through Telegram.",
     serverInvalid:"Server returned HTTP",
     invalidResponse:"with an invalid response:",
-    httpError:"HTTP",
-    daysSuffix:"days",
-    durationLabelText:"Duration:",
-    expirationLabel:"Expiration:",
-    permissionLabel:"Permission:"
+    httpError:"HTTP",daysSuffix:"days",
+    durationLabelText:"Duration:",expirationLabel:"Expiration:",
+    permissionLabel:"Permission:",
+    giveawayTitle:"GIVEAWAY ACCOUNT GENERATOR",
+    giveawayDescription:"Generate multiple accounts with random usernames, passwords and activation codes.",
+    giveawayQuantity:"Number of accounts",
+    giveawayCodeLength:"Activation code length",
+    giveawayDuration:"License duration",
+    giveawayGenerate:"GENERATE GIVEAWAY ACCOUNTS",
+    giveawayGenerating:"GENERATING ACCOUNTS...",
+    giveawayGenerated:"GENERATED ACCOUNTS",
+    giveawayWarning:"Save these credentials now. They are displayed only in this result and will not be available again after leaving or refreshing this page.",
+    giveawayCopyAll:"COPY ALL ACCOUNTS",
+    giveawaySuccess:"Giveaway accounts generated successfully.",
+    giveawayInvalidQuantity:"Enter a quantity between 1 and 100.",
+    giveawayInvalidLength:"Enter a code length between 8 and 32.",
+    giveawayInvalidDuration:"Enter a duration between 1 and 3650 days.",
+    giveawayFailed:"Giveaway generation failed:",
+    giveawayAccount:"ACCOUNT",
+    giveawayDurationLabel:"LICENSE",
+    giveawaySaved:"Credentials copied."
 },
 es: {
-    owner:"PANEL DEL PROPIETARIO",
-    createTab:"CREAR",
-    giveawayTab:"SORTEO",
-    customersTab:"CLIENTES",
-    createTitle:"CREAR CUENTA DE CLIENTE",
-    usernameLabel:"Usuario",
-    passwordLabel:"Contraseña",
-    durationLabel:"Duración de la licencia",
-    usernamePlaceholder:"Introduce el usuario",
-    passwordPlaceholder:"Mínimo 8 caracteres",
-    days7:"7 días",days14:"14 días",days30:"30 días",
-    days60:"60 días",days90:"90 días",days180:"180 días",
-    days365:"365 días",days3650:"3650 días",
-    createButton:"CREAR CUENTA",
-    creating:"CREANDO...",
-    accountCreated:"CUENTA CREADA",
-    usernameUpper:"USUARIO",
-    passwordUpper:"CONTRASEÑA",
-    activationCode:"CÓDIGO DE ACTIVACIÓN",
-    copyAll:"COPIAR TODAS LAS CREDENCIALES",
+    owner:"PANEL DEL PROPIETARIO",createTab:"CREAR",customersTab:"CLIENTES",
+    createTitle:"CREAR CUENTA DE CLIENTE",usernameLabel:"Usuario",
+    passwordLabel:"Contraseña",durationLabel:"Duración de la licencia",
+    usernamePlaceholder:"Introduce el usuario",passwordPlaceholder:"Mínimo 8 caracteres",
+    days7:"7 días",days14:"14 días",days30:"30 días",days60:"60 días",
+    days90:"90 días",days180:"180 días",days365:"365 días",days3650:"3650 días",
+    createButton:"CREAR CUENTA",creating:"CREANDO...",accountCreated:"CUENTA CREADA",
+    usernameUpper:"USUARIO",passwordUpper:"CONTRASEÑA",
+    activationCode:"CÓDIGO DE ACTIVACIÓN",copyAll:"COPIAR TODAS LAS CREDENCIALES",
     saveCredentials:"Guarda estas credenciales ahora. El código de activación solo se muestra una vez.",
-    giveawayTitle:"GENERAR CUENTAS PARA SORTEO",
-    giveawayDescription:"Genera varias cuentas con nombres de usuario, contraseñas y códigos de activación aleatorios. Esto no cambia el proceso normal de creación manual.",
-    giveawayQuantity:"Número de cuentas",
-    giveawayCodeLength:"Longitud del código de activación",
-    giveawayDuration:"Duración de la licencia",
-    generateGiveaway:"GENERAR CUENTAS",
-    generatingGiveaway:"GENERANDO CUENTAS...",
-    giveawayGenerated:"CUENTAS GENERADAS",
-    giveawaySummary:"Se generaron {count} cuentas. Duración de la licencia: {days} días.",
-    copyGiveaway:"COPIAR TODAS LAS CREDENCIALES",
-    giveawayWarning:"Guarda o copia estas credenciales ahora. Las contraseñas y los códigos solo se muestran en esta respuesta y no se podrán recuperar más tarde.",
-    giveawayInvalidQuantity:"Introduce un número entero entre 1 y 100.",
-    giveawayInvalidLength:"Introduce una longitud entre 8 y 32.",
-    giveawayFailed:"Error al generar las cuentas:",
-    giveawaySuccess:"Las cuentas del sorteo se generaron correctamente.",
-    customerManagement:"GESTIÓN DE CLIENTES",
-    refreshCustomers:"ACTUALIZAR CLIENTES",
-    loadingCustomers:"Cargando clientes...",
-    resetTitle:"RESTABLECER CREDENCIALES",
-    newPassword:"NUEVA CONTRASEÑA",
-    newActivationCode:"NUEVO CÓDIGO DE ACTIVACIÓN",
+    customerManagement:"GESTIÓN DE CLIENTES",refreshCustomers:"ACTUALIZAR CLIENTES",
+    loadingCustomers:"Cargando clientes...",resetTitle:"RESTABLECER CREDENCIALES",
+    newPassword:"NUEVA CONTRASEÑA",newActivationCode:"NUEVO CÓDIGO DE ACTIVACIÓN",
     copyCredentials:"COPIAR CREDENCIALES",
     resetWarning:"Guarda estas credenciales ahora. La nueva contraseña solo se muestra una vez. Todas las sesiones anteriores han sido invalidadas.",
-    backCustomers:"VOLVER A CLIENTES",
-    loading:"Cargando...",
-    noCustomers:"No se encontraron cuentas de clientes.",
-    protected:"PROTEGIDA",
-    duration:"Duración",
-    lifetime:"De por vida",
-    expiration:"Caducidad",
-    never:"Nunca",
-    expires:"Caduca",
-    permission:"Permiso",
-    permanentView:"VIEW MATCHES permanente",
-    standardLicense:"Licencia estándar",
+    backCustomers:"VOLVER A CLIENTES",loading:"Cargando...",
+    noCustomers:"No se encontraron cuentas de clientes.",protected:"PROTEGIDA",
+    duration:"Duración",lifetime:"De por vida",expiration:"Caducidad",
+    never:"Nunca",expires:"Caduca",permission:"Permiso",
+    permanentView:"VIEW MATCHES permanente",standardLicense:"Licencia estándar",
     protectedInfo:"Cuenta protegida del propietario. El restablecimiento de contraseña, la ampliación, la revocación y la recreación están deshabilitados.",
-    resetPassword:"RESTABLECER CONTRASEÑA",
-    extend30:"+30 DÍAS",
-    revoke:"REVOCAR",
+    resetPassword:"RESTABLECER CONTRASEÑA",extend30:"+30 DÍAS",revoke:"REVOCAR",
     notActivated:"No activada",
     protectedMissing:"El servidor no devolvió la cuenta protegida baseball. No se intentará recrearla.",
     enterCredentials:"Introduce un usuario y una contraseña.",
     reservedUsername:"Este nombre de usuario está reservado y no se puede crear como cuenta de cliente.",
     accountCreatedSuccess:"Cuenta creada correctamente.",
     resetProtected:"No se puede restablecer la contraseña de la cuenta protegida.",
-    confirmReset:"¿Restablecer la contraseña de",
-    resetWarningConfirm:"La contraseña anterior y todas las sesiones activas dejarán de funcionar.",
+    confirmReset:"¿Restablecer la contraseña de",resetWarningConfirm:"La contraseña anterior y todas las sesiones activas dejarán de funcionar.",
     missingCredentials:"El servidor no devolvió las nuevas credenciales.",
     resetSuccess:"Contraseña restablecida. Guarda las nuevas credenciales ahora.",
     resetFailed:"Error al restablecer la contraseña:",
     extendProtected:"No se puede ampliar la cuenta protegida.",
-    askDays:"¿Cuántos días deseas añadir a",
-    invalidDays:"Introduce un número entre 1 y 3650.",
-    licenseExtended:"Licencia ampliada.",
-    revokeProtected:"No se puede revocar la cuenta protegida.",
-    confirmRevoke:"¿Revocar la cuenta",
-    accountRevoked:"Cuenta revocada.",
-    copied:"Copiado.",
-    copyPrompt:"Copia tus credenciales:",
+    askDays:"¿Cuántos días deseas añadir a",invalidDays:"Introduce un número entre 1 y 3650.",
+    licenseExtended:"Licencia ampliada.",revokeProtected:"No se puede revocar la cuenta protegida.",
+    confirmRevoke:"¿Revocar la cuenta",accountRevoked:"Cuenta revocada.",
+    copied:"Copiado.",copyPrompt:"Copia tus credenciales:",
     accessDenied:"ACCESO DE ADMINISTRADOR DENEGADO",
     telegramUnavailable:"Autorización de Telegram no disponible. Abre la Mini App desde Telegram.",
-    serverInvalid:"El servidor devolvió HTTP",
-    invalidResponse:"con una respuesta no válida:",
-    httpError:"HTTP",
-    daysSuffix:"días",
-    durationLabelText:"Duración:",
-    expirationLabel:"Caducidad:",
-    permissionLabel:"Permiso:"
+    serverInvalid:"El servidor devolvió HTTP",invalidResponse:"con una respuesta no válida:",
+    httpError:"HTTP",daysSuffix:"días",durationLabelText:"Duración:",
+    expirationLabel:"Caducidad:",permissionLabel:"Permiso:",
+    giveawayTitle:"GENERADOR DE CUENTAS PARA SORTEOS",
+    giveawayDescription:"Genera varias cuentas con nombres de usuario, contraseñas y códigos de activación aleatorios.",
+    giveawayQuantity:"Número de cuentas",giveawayCodeLength:"Longitud del código de activación",
+    giveawayDuration:"Duración de la licencia",
+    giveawayGenerate:"GENERAR CUENTAS PARA SORTEO",
+    giveawayGenerating:"GENERANDO CUENTAS...",giveawayGenerated:"CUENTAS GENERADAS",
+    giveawayWarning:"Guarda estas credenciales ahora. Solo se muestran en este resultado y no estarán disponibles después de salir o actualizar esta página.",
+    giveawayCopyAll:"COPIAR TODAS LAS CUENTAS",
+    giveawaySuccess:"Cuentas para el sorteo generadas correctamente.",
+    giveawayInvalidQuantity:"Introduce una cantidad entre 1 y 100.",
+    giveawayInvalidLength:"Introduce una longitud entre 8 y 32.",
+    giveawayInvalidDuration:"Introduce una duración entre 1 y 3650 días.",
+    giveawayFailed:"Error al generar las cuentas:",
+    giveawayAccount:"CUENTA",giveawayDurationLabel:"LICENCIA",
+    giveawaySaved:"Credenciales copiadas."
 },
 it: {
-    owner:"PANNELLO PROPRIETARIO",
-    createTab:"CREA",
-    giveawayTab:"GIVEAWAY",
-    customersTab:"CLIENTI",
-    createTitle:"CREA ACCOUNT CLIENTE",
-    usernameLabel:"Nome utente",
-    passwordLabel:"Password",
-    durationLabel:"Durata licenza",
-    usernamePlaceholder:"Inserisci il nome utente",
-    passwordPlaceholder:"Minimo 8 caratteri",
-    days7:"7 giorni",days14:"14 giorni",days30:"30 giorni",
-    days60:"60 giorni",days90:"90 giorni",days180:"180 giorni",
-    days365:"365 giorni",days3650:"3650 giorni",
-    createButton:"CREA ACCOUNT",
-    creating:"CREAZIONE...",
-    accountCreated:"ACCOUNT CREATO",
-    usernameUpper:"NOME UTENTE",
-    passwordUpper:"PASSWORD",
-    activationCode:"CODICE DI ATTIVAZIONE",
-    copyAll:"COPIA TUTTE LE CREDENZIALI",
+    owner:"PANNELLO PROPRIETARIO",createTab:"CREA",customersTab:"CLIENTI",
+    createTitle:"CREA ACCOUNT CLIENTE",usernameLabel:"Nome utente",
+    passwordLabel:"Password",durationLabel:"Durata licenza",
+    usernamePlaceholder:"Inserisci il nome utente",passwordPlaceholder:"Minimo 8 caratteri",
+    days7:"7 giorni",days14:"14 giorni",days30:"30 giorni",days60:"60 giorni",
+    days90:"90 giorni",days180:"180 giorni",days365:"365 giorni",days3650:"3650 giorni",
+    createButton:"CREA ACCOUNT",creating:"CREAZIONE...",accountCreated:"ACCOUNT CREATO",
+    usernameUpper:"NOME UTENTE",passwordUpper:"PASSWORD",
+    activationCode:"CODICE DI ATTIVAZIONE",copyAll:"COPIA TUTTE LE CREDENZIALI",
     saveCredentials:"Salva subito queste credenziali. Il codice di attivazione viene mostrato una sola volta.",
-    giveawayTitle:"GENERA ACCOUNT GIVEAWAY",
-    giveawayDescription:"Genera più account con nomi utente, password e codici di attivazione casuali. La normale creazione manuale degli account rimane invariata.",
-    giveawayQuantity:"Numero di account",
-    giveawayCodeLength:"Lunghezza del codice di attivazione",
-    giveawayDuration:"Durata licenza",
-    generateGiveaway:"GENERA ACCOUNT GIVEAWAY",
-    generatingGiveaway:"GENERAZIONE ACCOUNT...",
-    giveawayGenerated:"ACCOUNT GIVEAWAY GENERATI",
-    giveawaySummary:"Generati {count} account. Durata licenza: {days} giorni.",
-    copyGiveaway:"COPIA TUTTE LE CREDENZIALI",
-    giveawayWarning:"Salva o copia subito queste credenziali. Le password e i codici vengono mostrati solo in questa risposta e non potranno essere recuperati in seguito.",
-    giveawayInvalidQuantity:"Inserisci un numero intero tra 1 e 100.",
-    giveawayInvalidLength:"Inserisci una lunghezza tra 8 e 32.",
-    giveawayFailed:"Generazione giveaway non riuscita:",
-    giveawaySuccess:"Account giveaway generati correttamente.",
-    customerManagement:"GESTIONE CLIENTI",
-    refreshCustomers:"AGGIORNA CLIENTI",
-    loadingCustomers:"Caricamento clienti...",
-    resetTitle:"REIMPOSTA CREDENZIALI ACCOUNT",
-    newPassword:"NUOVA PASSWORD",
-    newActivationCode:"NUOVO CODICE DI ATTIVAZIONE",
+    customerManagement:"GESTIONE CLIENTI",refreshCustomers:"AGGIORNA CLIENTI",
+    loadingCustomers:"Caricamento clienti...",resetTitle:"REIMPOSTA CREDENZIALI ACCOUNT",
+    newPassword:"NUOVA PASSWORD",newActivationCode:"NUOVO CODICE DI ATTIVAZIONE",
     copyCredentials:"COPIA CREDENZIALI",
     resetWarning:"Salva subito queste credenziali. La nuova password viene mostrata una sola volta. Tutte le sessioni precedenti sono state invalidate.",
-    backCustomers:"TORNA AI CLIENTI",
-    loading:"Caricamento...",
-    noCustomers:"Nessun account cliente trovato.",
-    protected:"PROTETTO",
-    duration:"Durata",
-    lifetime:"A vita",
-    expiration:"Scadenza",
-    never:"Mai",
-    expires:"Scade",
-    permission:"Permesso",
-    permanentView:"VIEW MATCHES permanente",
+    backCustomers:"TORNA AI CLIENTI",loading:"Caricamento...",
+    noCustomers:"Nessun account cliente trovato.",protected:"PROTETTO",
+    duration:"Durata",lifetime:"A vita",expiration:"Scadenza",never:"Mai",
+    expires:"Scade",permission:"Permesso",permanentView:"VIEW MATCHES permanente",
     standardLicense:"Licenza standard",
     protectedInfo:"Account proprietario protetto. Reimpostazione password, estensione licenza, revoca e ricreazione account sono disabilitate.",
-    resetPassword:"REIMPOSTA PASSWORD",
-    extend30:"+30 GIORNI",
-    revoke:"REVOCA",
+    resetPassword:"REIMPOSTA PASSWORD",extend30:"+30 GIORNI",revoke:"REVOCA",
     notActivated:"Non attivato",
     protectedMissing:"L'account protetto baseball non è stato restituito dal server. Non verrà tentata alcuna ricreazione.",
     enterCredentials:"Inserisci nome utente e password.",
@@ -608,81 +508,52 @@ it: {
     invalidDays:"Inserisci un numero tra 1 e 3650.",
     licenseExtended:"Licenza estesa.",
     revokeProtected:"L'account protetto non può essere revocato.",
-    confirmRevoke:"Revocare l'account",
-    accountRevoked:"Account revocato.",
-    copied:"Copiato.",
-    copyPrompt:"Copia le tue credenziali:",
+    confirmRevoke:"Revocare l'account",accountRevoked:"Account revocato.",
+    copied:"Copiato.",copyPrompt:"Copia le tue credenziali:",
     accessDenied:"ACCESSO AMMINISTRATORE NEGATO",
     telegramUnavailable:"Autorizzazione Telegram non disponibile. Apri la Mini App tramite Telegram.",
-    serverInvalid:"Il server ha restituito HTTP",
-    invalidResponse:"con una risposta non valida:",
-    httpError:"HTTP",
-    daysSuffix:"giorni",
-    durationLabelText:"Durata:",
-    expirationLabel:"Scadenza:",
-    permissionLabel:"Permesso:"
+    serverInvalid:"Il server ha restituito HTTP",invalidResponse:"con una risposta non valida:",
+    httpError:"HTTP",daysSuffix:"giorni",durationLabelText:"Durata:",
+    expirationLabel:"Scadenza:",permissionLabel:"Permesso:",
+    giveawayTitle:"GENERATORE ACCOUNT GIVEAWAY",
+    giveawayDescription:"Genera più account con nomi utente, password e codici di attivazione casuali.",
+    giveawayQuantity:"Numero di account",giveawayCodeLength:"Lunghezza codice di attivazione",
+    giveawayDuration:"Durata licenza",
+    giveawayGenerate:"GENERA ACCOUNT GIVEAWAY",
+    giveawayGenerating:"GENERAZIONE ACCOUNT...",giveawayGenerated:"ACCOUNT GENERATI",
+    giveawayWarning:"Salva subito queste credenziali. Sono mostrate solo in questo risultato e non saranno più disponibili dopo aver lasciato o aggiornato la pagina.",
+    giveawayCopyAll:"COPIA TUTTI GLI ACCOUNT",
+    giveawaySuccess:"Account giveaway generati correttamente.",
+    giveawayInvalidQuantity:"Inserisci un numero tra 1 e 100.",
+    giveawayInvalidLength:"Inserisci una lunghezza tra 8 e 32.",
+    giveawayInvalidDuration:"Inserisci una durata tra 1 e 3650 giorni.",
+    giveawayFailed:"Generazione giveaway non riuscita:",
+    giveawayAccount:"ACCOUNT",giveawayDurationLabel:"LICENZA",
+    giveawaySaved:"Credenziali copiate."
 },
 ru: {
-    owner:"ПАНЕЛЬ ВЛАДЕЛЬЦА",
-    createTab:"СОЗДАТЬ",
-    giveawayTab:"РОЗЫГРЫШ",
-    customersTab:"КЛИЕНТЫ",
-    createTitle:"СОЗДАТЬ АККАУНТ КЛИЕНТА",
-    usernameLabel:"Имя пользователя",
-    passwordLabel:"Пароль",
-    durationLabel:"Срок лицензии",
-    usernamePlaceholder:"Введите имя пользователя",
-    passwordPlaceholder:"Минимум 8 символов",
-    days7:"7 дней",days14:"14 дней",days30:"30 дней",
-    days60:"60 дней",days90:"90 дней",days180:"180 дней",
-    days365:"365 дней",days3650:"3650 дней",
-    createButton:"СОЗДАТЬ АККАУНТ",
-    creating:"СОЗДАНИЕ...",
-    accountCreated:"АККАУНТ СОЗДАН",
-    usernameUpper:"ИМЯ ПОЛЬЗОВАТЕЛЯ",
-    passwordUpper:"ПАРОЛЬ",
-    activationCode:"КОД АКТИВАЦИИ",
-    copyAll:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
+    owner:"ПАНЕЛЬ ВЛАДЕЛЬЦА",createTab:"СОЗДАТЬ",customersTab:"КЛИЕНТЫ",
+    createTitle:"СОЗДАТЬ АККАУНТ КЛИЕНТА",usernameLabel:"Имя пользователя",
+    passwordLabel:"Пароль",durationLabel:"Срок лицензии",
+    usernamePlaceholder:"Введите имя пользователя",passwordPlaceholder:"Минимум 8 символов",
+    days7:"7 дней",days14:"14 дней",days30:"30 дней",days60:"60 дней",
+    days90:"90 дней",days180:"180 дней",days365:"365 дней",days3650:"3650 дней",
+    createButton:"СОЗДАТЬ АККАУНТ",creating:"СОЗДАНИЕ...",accountCreated:"АККАУНТ СОЗДАН",
+    usernameUpper:"ИМЯ ПОЛЬЗОВАТЕЛЯ",passwordUpper:"ПАРОЛЬ",
+    activationCode:"КОД АКТИВАЦИИ",copyAll:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
     saveCredentials:"Сохраните эти данные сейчас. Код активации отображается только один раз.",
-    giveawayTitle:"СОЗДАТЬ АККАУНТЫ ДЛЯ РОЗЫГРЫША",
-    giveawayDescription:"Создайте несколько аккаунтов со случайными именами пользователей, паролями и кодами активации. Обычное создание аккаунта вручную не изменяется.",
-    giveawayQuantity:"Количество аккаунтов",
-    giveawayCodeLength:"Длина кода активации",
-    giveawayDuration:"Срок лицензии",
-    generateGiveaway:"СОЗДАТЬ АККАУНТЫ",
-    generatingGiveaway:"СОЗДАНИЕ АККАУНТОВ...",
-    giveawayGenerated:"АККАУНТЫ СОЗДАНЫ",
-    giveawaySummary:"Создано аккаунтов: {count}. Срок лицензии: {days} дней.",
-    copyGiveaway:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
-    giveawayWarning:"Сохраните или скопируйте данные сейчас. Пароли и коды отображаются только в этом ответе и не могут быть восстановлены позже.",
-    giveawayInvalidQuantity:"Введите целое число от 1 до 100.",
-    giveawayInvalidLength:"Введите длину от 8 до 32.",
-    giveawayFailed:"Не удалось создать аккаунты:",
-    giveawaySuccess:"Аккаунты для розыгрыша успешно созданы.",
-    customerManagement:"УПРАВЛЕНИЕ КЛИЕНТАМИ",
-    refreshCustomers:"ОБНОВИТЬ СПИСОК",
-    loadingCustomers:"Загрузка клиентов...",
-    resetTitle:"СБРОС ДАННЫХ АККАУНТА",
-    newPassword:"НОВЫЙ ПАРОЛЬ",
-    newActivationCode:"НОВЫЙ КОД АКТИВАЦИИ",
+    customerManagement:"УПРАВЛЕНИЕ КЛИЕНТАМИ",refreshCustomers:"ОБНОВИТЬ СПИСОК",
+    loadingCustomers:"Загрузка клиентов...",resetTitle:"СБРОС ДАННЫХ АККАУНТА",
+    newPassword:"НОВЫЙ ПАРОЛЬ",newActivationCode:"НОВЫЙ КОД АКТИВАЦИИ",
     copyCredentials:"КОПИРОВАТЬ ДАННЫЕ",
     resetWarning:"Сохраните эти данные сейчас. Новый пароль отображается только один раз. Все предыдущие сеансы завершены.",
-    backCustomers:"НАЗАД К КЛИЕНТАМ",
-    loading:"Загрузка...",
-    noCustomers:"Аккаунты клиентов не найдены.",
-    protected:"ЗАЩИЩЁН",
-    duration:"Срок",
-    lifetime:"Бессрочно",
-    expiration:"Истечение",
-    never:"Никогда",
-    expires:"Истекает",
-    permission:"Доступ",
-    permanentView:"Постоянный VIEW MATCHES",
+    backCustomers:"НАЗАД К КЛИЕНТАМ",loading:"Загрузка...",
+    noCustomers:"Аккаунты клиентов не найдены.",protected:"ЗАЩИЩЁН",
+    duration:"Срок",lifetime:"Бессрочно",expiration:"Истечение",never:"Никогда",
+    expires:"Истекает",permission:"Доступ",permanentView:"Постоянный VIEW MATCHES",
     standardLicense:"Стандартная лицензия",
     protectedInfo:"Защищённый аккаунт владельца. Сброс пароля, продление лицензии, отзыв доступа и пересоздание аккаунта отключены.",
-    resetPassword:"СБРОСИТЬ ПАРОЛЬ",
-    extend30:"+30 ДНЕЙ",
-    revoke:"ОТОЗВАТЬ",
+    resetPassword:"СБРОСИТЬ ПАРОЛЬ",extend30:"+30 ДНЕЙ",revoke:"ОТОЗВАТЬ",
     notActivated:"Не активирован",
     protectedMissing:"Защищённый аккаунт baseball не был возвращён сервером. Пересоздание аккаунта выполняться не будет.",
     enterCredentials:"Введите имя пользователя и пароль.",
@@ -699,81 +570,52 @@ ru: {
     invalidDays:"Введите число от 1 до 3650.",
     licenseExtended:"Лицензия продлена.",
     revokeProtected:"Защищённый аккаунт нельзя отключить.",
-    confirmRevoke:"Отозвать доступ к аккаунту",
-    accountRevoked:"Доступ к аккаунту отозван.",
-    copied:"Скопировано.",
-    copyPrompt:"Скопируйте данные для входа:",
+    confirmRevoke:"Отозвать доступ к аккаунту",accountRevoked:"Доступ к аккаунту отозван.",
+    copied:"Скопировано.",copyPrompt:"Скопируйте данные для входа:",
     accessDenied:"ДОСТУП АДМИНИСТРАТОРА ЗАПРЕЩЁН",
     telegramUnavailable:"Авторизация Telegram недоступна. Откройте Mini App через Telegram.",
-    serverInvalid:"Сервер вернул HTTP",
-    invalidResponse:"с некорректным ответом:",
-    httpError:"HTTP",
-    daysSuffix:"дней",
-    durationLabelText:"Срок:",
-    expirationLabel:"Истечение:",
-    permissionLabel:"Доступ:"
+    serverInvalid:"Сервер вернул HTTP",invalidResponse:"с некорректным ответом:",
+    httpError:"HTTP",daysSuffix:"дней",durationLabelText:"Срок:",
+    expirationLabel:"Истечение:",permissionLabel:"Доступ:",
+    giveawayTitle:"ГЕНЕРАТОР АККАУНТОВ ДЛЯ РОЗЫГРЫША",
+    giveawayDescription:"Создавайте несколько аккаунтов со случайными именами, паролями и кодами активации.",
+    giveawayQuantity:"Количество аккаунтов",giveawayCodeLength:"Длина кода активации",
+    giveawayDuration:"Срок лицензии",
+    giveawayGenerate:"СОЗДАТЬ АККАУНТЫ ДЛЯ РОЗЫГРЫША",
+    giveawayGenerating:"СОЗДАНИЕ АККАУНТОВ...",giveawayGenerated:"СОЗДАННЫЕ АККАУНТЫ",
+    giveawayWarning:"Сохраните данные сейчас. Они отображаются только в этом результате и исчезнут после выхода или обновления страницы.",
+    giveawayCopyAll:"КОПИРОВАТЬ ВСЕ АККАУНТЫ",
+    giveawaySuccess:"Аккаунты для розыгрыша успешно созданы.",
+    giveawayInvalidQuantity:"Введите число от 1 до 100.",
+    giveawayInvalidLength:"Введите длину от 8 до 32.",
+    giveawayInvalidDuration:"Введите срок от 1 до 3650 дней.",
+    giveawayFailed:"Не удалось создать аккаунты:",
+    giveawayAccount:"АККАУНТ",giveawayDurationLabel:"ЛИЦЕНЗИЯ",
+    giveawaySaved:"Данные скопированы."
 },
 fr: {
-    owner:"PANNEAU PROPRIÉTAIRE",
-    createTab:"CRÉER",
-    giveawayTab:"CADEAU",
-    customersTab:"CLIENTS",
-    createTitle:"CRÉER UN COMPTE CLIENT",
-    usernameLabel:"Nom d'utilisateur",
-    passwordLabel:"Mot de passe",
-    durationLabel:"Durée de licence",
-    usernamePlaceholder:"Saisir le nom d'utilisateur",
-    passwordPlaceholder:"8 caractères minimum",
-    days7:"7 jours",days14:"14 jours",days30:"30 jours",
-    days60:"60 jours",days90:"90 jours",days180:"180 jours",
-    days365:"365 jours",days3650:"3650 jours",
-    createButton:"CRÉER LE COMPTE",
-    creating:"CRÉATION...",
-    accountCreated:"COMPTE CRÉÉ",
-    usernameUpper:"NOM D'UTILISATEUR",
-    passwordUpper:"MOT DE PASSE",
-    activationCode:"CODE D'ACTIVATION",
-    copyAll:"COPIER TOUS LES IDENTIFIANTS",
+    owner:"PANNEAU PROPRIÉTAIRE",createTab:"CRÉER",customersTab:"CLIENTS",
+    createTitle:"CRÉER UN COMPTE CLIENT",usernameLabel:"Nom d'utilisateur",
+    passwordLabel:"Mot de passe",durationLabel:"Durée de licence",
+    usernamePlaceholder:"Saisir le nom d'utilisateur",passwordPlaceholder:"8 caractères minimum",
+    days7:"7 jours",days14:"14 jours",days30:"30 jours",days60:"60 jours",
+    days90:"90 jours",days180:"180 jours",days365:"365 jours",days3650:"3650 jours",
+    createButton:"CRÉER LE COMPTE",creating:"CRÉATION...",accountCreated:"COMPTE CRÉÉ",
+    usernameUpper:"NOM D'UTILISATEUR",passwordUpper:"MOT DE PASSE",
+    activationCode:"CODE D'ACTIVATION",copyAll:"COPIER TOUTES LES IDENTIFIANTS",
     saveCredentials:"Enregistrez ces identifiants maintenant. Le code d'activation ne s'affiche qu'une seule fois.",
-    giveawayTitle:"GÉNÉRER DES COMPTES CADEAU",
-    giveawayDescription:"Générez plusieurs comptes avec des noms d'utilisateur, mots de passe et codes d'activation aléatoires. La création manuelle normale reste inchangée.",
-    giveawayQuantity:"Nombre de comptes",
-    giveawayCodeLength:"Longueur du code d'activation",
-    giveawayDuration:"Durée de licence",
-    generateGiveaway:"GÉNÉRER LES COMPTES",
-    generatingGiveaway:"GÉNÉRATION DES COMPTES...",
-    giveawayGenerated:"COMPTES GÉNÉRÉS",
-    giveawaySummary:"{count} comptes générés. Durée de licence : {days} jours.",
-    copyGiveaway:"COPIER TOUS LES IDENTIFIANTS",
-    giveawayWarning:"Enregistrez ou copiez ces identifiants maintenant. Les mots de passe et les codes ne sont affichés que dans cette réponse et ne pourront pas être récupérés ultérieurement.",
-    giveawayInvalidQuantity:"Saisissez un nombre entier entre 1 et 100.",
-    giveawayInvalidLength:"Saisissez une longueur entre 8 et 32.",
-    giveawayFailed:"Échec de la génération des comptes :",
-    giveawaySuccess:"Les comptes cadeau ont été générés.",
-    customerManagement:"GESTION DES CLIENTS",
-    refreshCustomers:"ACTUALISER LES CLIENTS",
-    loadingCustomers:"Chargement des clients...",
-    resetTitle:"RÉINITIALISER LES IDENTIFIANTS",
-    newPassword:"NOUVEAU MOT DE PASSE",
-    newActivationCode:"NOUVEAU CODE D'ACTIVATION",
+    customerManagement:"GESTION DES CLIENTS",refreshCustomers:"ACTUALISER LES CLIENTS",
+    loadingCustomers:"Chargement des clients...",resetTitle:"RÉINITIALISER LES IDENTIFIANTS",
+    newPassword:"NOUVEAU MOT DE PASSE",newActivationCode:"NOUVEAU CODE D'ACTIVATION",
     copyCredentials:"COPIER LES IDENTIFIANTS",
     resetWarning:"Enregistrez ces identifiants maintenant. Le nouveau mot de passe ne s'affiche qu'une seule fois. Toutes les sessions précédentes ont été invalidées.",
-    backCustomers:"RETOUR AUX CLIENTS",
-    loading:"Chargement...",
-    noCustomers:"Aucun compte client trouvé.",
-    protected:"PROTÉGÉ",
-    duration:"Durée",
-    lifetime:"À vie",
-    expiration:"Expiration",
-    never:"Jamais",
-    expires:"Expire",
-    permission:"Autorisation",
-    permanentView:"VIEW MATCHES permanent",
+    backCustomers:"RETOUR AUX CLIENTS",loading:"Chargement...",
+    noCustomers:"Aucun compte client trouvé.",protected:"PROTÉGÉ",
+    duration:"Durée",lifetime:"À vie",expiration:"Expiration",never:"Jamais",
+    expires:"Expire",permission:"Autorisation",permanentView:"VIEW MATCHES permanent",
     standardLicense:"Licence standard",
     protectedInfo:"Compte propriétaire protégé. La réinitialisation du mot de passe, la prolongation de licence, la révocation et la recréation du compte sont désactivées.",
-    resetPassword:"RÉINITIALISER LE MOT DE PASSE",
-    extend30:"+30 JOURS",
-    revoke:"RÉVOQUER",
+    resetPassword:"RÉINITIALISER LE MOT DE PASSE",extend30:"+30 JOURS",revoke:"RÉVOQUER",
     notActivated:"Non activé",
     protectedMissing:"Le compte protégé baseball n'a pas été renvoyé par le serveur. Aucune recréation ne sera tentée.",
     enterCredentials:"Saisissez un nom d'utilisateur et un mot de passe.",
@@ -786,85 +628,55 @@ fr: {
     resetSuccess:"Mot de passe réinitialisé. Enregistrez les nouveaux identifiants maintenant.",
     resetFailed:"Échec de la réinitialisation du mot de passe :",
     extendProtected:"Le compte protégé ne peut pas être prolongé.",
-    askDays:"Combien de jours ajouter à",
-    invalidDays:"Saisissez un nombre entre 1 et 3650.",
+    askDays:"Combien de jours ajouter à",invalidDays:"Saisissez un nombre entre 1 et 3650.",
     licenseExtended:"Licence prolongée.",
     revokeProtected:"Le compte protégé ne peut pas être révoqué.",
-    confirmRevoke:"Révoquer le compte",
-    accountRevoked:"Compte révoqué.",
-    copied:"Copié.",
-    copyPrompt:"Copiez vos identifiants :",
+    confirmRevoke:"Révoquer le compte",accountRevoked:"Compte révoqué.",
+    copied:"Copié.",copyPrompt:"Copiez vos identifiants :",
     accessDenied:"ACCÈS ADMINISTRATEUR REFUSÉ",
     telegramUnavailable:"Autorisation Telegram indisponible. Ouvrez la Mini App via Telegram.",
-    serverInvalid:"Le serveur a renvoyé HTTP",
-    invalidResponse:"avec une réponse invalide :",
-    httpError:"HTTP",
-    daysSuffix:"jours",
-    durationLabelText:"Durée :",
-    expirationLabel:"Expiration :",
-    permissionLabel:"Autorisation :"
+    serverInvalid:"Le serveur a renvoyé HTTP",invalidResponse:"avec une réponse invalide :",
+    httpError:"HTTP",daysSuffix:"jours",durationLabelText:"Durée :",
+    expirationLabel:"Expiration :",permissionLabel:"Autorisation :",
+    giveawayTitle:"GÉNÉRATEUR DE COMPTES POUR CONCOURS",
+    giveawayDescription:"Générez plusieurs comptes avec des noms d'utilisateur, mots de passe et codes d'activation aléatoires.",
+    giveawayQuantity:"Nombre de comptes",giveawayCodeLength:"Longueur du code d'activation",
+    giveawayDuration:"Durée de licence",
+    giveawayGenerate:"GÉNÉRER LES COMPTES",
+    giveawayGenerating:"GÉNÉRATION DES COMPTES...",giveawayGenerated:"COMPTES GÉNÉRÉS",
+    giveawayWarning:"Enregistrez ces identifiants maintenant. Ils ne sont affichés que dans ce résultat et ne seront plus disponibles après avoir quitté ou actualisé cette page.",
+    giveawayCopyAll:"COPIER TOUS LES COMPTES",
+    giveawaySuccess:"Les comptes du concours ont été générés.",
+    giveawayInvalidQuantity:"Saisissez un nombre entre 1 et 100.",
+    giveawayInvalidLength:"Saisissez une longueur entre 8 et 32.",
+    giveawayInvalidDuration:"Saisissez une durée entre 1 et 3650 jours.",
+    giveawayFailed:"Échec de la génération des comptes :",
+    giveawayAccount:"COMPTE",giveawayDurationLabel:"LICENCE",
+    giveawaySaved:"Identifiants copiés."
 },
 pl: {
-    owner:"PANEL WŁAŚCICIELA",
-    createTab:"UTWÓRZ",
-    giveawayTab:"GIVEAWAY",
-    customersTab:"KLIENCI",
-    createTitle:"UTWÓRZ KONTO KLIENTA",
-    usernameLabel:"Nazwa użytkownika",
-    passwordLabel:"Hasło",
-    durationLabel:"Czas trwania licencji",
-    usernamePlaceholder:"Wpisz nazwę użytkownika",
-    passwordPlaceholder:"Minimum 8 znaków",
-    days7:"7 dni",days14:"14 dni",days30:"30 dni",
-    days60:"60 dni",days90:"90 dni",days180:"180 dni",
-    days365:"365 dni",days3650:"3650 dni",
-    createButton:"UTWÓRZ KONTO",
-    creating:"TWORZENIE...",
-    accountCreated:"KONTO UTWORZONE",
-    usernameUpper:"NAZWA UŻYTKOWNIKA",
-    passwordUpper:"HASŁO",
-    activationCode:"KOD AKTYWACYJNY",
-    copyAll:"KOPIUJ WSZYSTKIE DANE",
+    owner:"PANEL WŁAŚCICIELA",createTab:"UTWÓRZ",customersTab:"KLIENCI",
+    createTitle:"UTWÓRZ KONTO KLIENTA",usernameLabel:"Nazwa użytkownika",
+    passwordLabel:"Hasło",durationLabel:"Czas trwania licencji",
+    usernamePlaceholder:"Wpisz nazwę użytkownika",passwordPlaceholder:"Minimum 8 znaków",
+    days7:"7 dni",days14:"14 dni",days30:"30 dni",days60:"60 dni",
+    days90:"90 dni",days180:"180 dni",days365:"365 dni",days3650:"3650 dni",
+    createButton:"UTWÓRZ KONTO",creating:"TWORZENIE...",accountCreated:"KONTO UTWORZONE",
+    usernameUpper:"NAZWA UŻYTKOWNIKA",passwordUpper:"HASŁO",
+    activationCode:"KOD AKTYWACYJNY",copyAll:"KOPIUJ WSZYSTKIE DANE",
     saveCredentials:"Zapisz dane logowania teraz. Kod aktywacyjny jest wyświetlany tylko raz.",
-    giveawayTitle:"GENERUJ KONTA GIVEAWAY",
-    giveawayDescription:"Wygeneruj wiele kont z losowymi nazwami użytkownika, hasłami i kodami aktywacyjnymi. Zwykłe ręczne tworzenie kont pozostaje bez zmian.",
-    giveawayQuantity:"Liczba kont",
-    giveawayCodeLength:"Długość kodu aktywacyjnego",
-    giveawayDuration:"Czas trwania licencji",
-    generateGiveaway:"GENERUJ KONTA GIVEAWAY",
-    generatingGiveaway:"GENEROWANIE KONT...",
-    giveawayGenerated:"KONTA GIVEAWAY WYGENEROWANE",
-    giveawaySummary:"Wygenerowano {count} kont. Czas trwania licencji: {days} dni.",
-    copyGiveaway:"KOPIUJ WSZYSTKIE DANE LOGOWANIA",
-    giveawayWarning:"Zapisz lub skopiuj te dane teraz. Hasła i kody są wyświetlane tylko w tej odpowiedzi i nie będzie można ich później odzyskać.",
-    giveawayInvalidQuantity:"Wpisz liczbę całkowitą od 1 do 100.",
-    giveawayInvalidLength:"Wpisz długość kodu od 8 do 32.",
-    giveawayFailed:"Nie udało się wygenerować kont:",
-    giveawaySuccess:"Konta giveaway zostały wygenerowane.",
-    customerManagement:"ZARZĄDZANIE KLIENTAMI",
-    refreshCustomers:"ODŚWIEŻ KLIENTÓW",
-    loadingCustomers:"Ładowanie klientów...",
-    resetTitle:"RESETOWANIE DANYCH KONTA",
-    newPassword:"NOWE HASŁO",
-    newActivationCode:"NOWY KOD AKTYWACYJNY",
+    customerManagement:"ZARZĄDZANIE KLIENTAMI",refreshCustomers:"ODŚWIEŻ KLIENTÓW",
+    loadingCustomers:"Ładowanie klientów...",resetTitle:"RESETOWANIE DANYCH KONTA",
+    newPassword:"NOWE HASŁO",newActivationCode:"NOWY KOD AKTYWACYJNY",
     copyCredentials:"KOPIUJ DANE",
     resetWarning:"Zapisz dane logowania teraz. Nowe hasło jest wyświetlane tylko raz. Wszystkie poprzednie sesje zostały unieważnione.",
-    backCustomers:"WRÓĆ DO KLIENTÓW",
-    loading:"Ładowanie...",
-    noCustomers:"Nie znaleziono kont klientów.",
-    protected:"CHRONIONE",
-    duration:"Czas trwania",
-    lifetime:"Bezterminowo",
-    expiration:"Wygaśnięcie",
-    never:"Nigdy",
-    expires:"Wygasa",
-    permission:"Uprawnienie",
-    permanentView:"Bezterminowy dostęp VIEW MATCHES",
-    standardLicense:"Standardowa licencja",
+    backCustomers:"WRÓĆ DO KLIENTÓW",loading:"Ładowanie...",
+    noCustomers:"Nie znaleziono kont klientów.",protected:"CHRONIONE",
+    duration:"Czas trwania",lifetime:"Bezterminowo",expiration:"Wygaśnięcie",
+    never:"Nigdy",expires:"Wygasa",permission:"Uprawnienie",
+    permanentView:"Bezterminowy dostęp VIEW MATCHES",standardLicense:"Standardowa licencja",
     protectedInfo:"Chronione konto właściciela. Reset hasła, przedłużenie licencji, cofnięcie dostępu i ponowne utworzenie konta są wyłączone.",
-    resetPassword:"RESETUJ HASŁO",
-    extend30:"+30 DNI",
-    revoke:"COFNIJ DOSTĘP",
+    resetPassword:"RESETUJ HASŁO",extend30:"+30 DNI",revoke:"COFNIJ DOSTĘP",
     notActivated:"Nieaktywowane",
     protectedMissing:"Serwer nie zwrócił chronionego konta baseball. Nie zostanie podjęta próba jego ponownego utworzenia.",
     enterCredentials:"Wpisz nazwę użytkownika i hasło.",
@@ -881,19 +693,28 @@ pl: {
     invalidDays:"Wpisz liczbę od 1 do 3650.",
     licenseExtended:"Licencja została przedłużona.",
     revokeProtected:"Nie można cofnąć dostępu do chronionego konta.",
-    confirmRevoke:"Czy cofnąć dostęp do konta",
-    accountRevoked:"Dostęp do konta został cofnięty.",
-    copied:"Skopiowano.",
-    copyPrompt:"Skopiuj dane logowania:",
+    confirmRevoke:"Czy cofnąć dostęp do konta",accountRevoked:"Dostęp do konta został cofnięty.",
+    copied:"Skopiowano.",copyPrompt:"Skopiuj dane logowania:",
     accessDenied:"ODMOWA DOSTĘPU ADMINISTRATORA",
     telegramUnavailable:"Autoryzacja Telegrama jest niedostępna. Otwórz Mini App przez Telegram.",
-    serverInvalid:"Serwer zwrócił HTTP",
-    invalidResponse:"z nieprawidłową odpowiedzią:",
-    httpError:"HTTP",
-    daysSuffix:"dni",
-    durationLabelText:"Czas trwania:",
-    expirationLabel:"Wygaśnięcie:",
-    permissionLabel:"Uprawnienie:"
+    serverInvalid:"Serwer zwrócił HTTP",invalidResponse:"z nieprawidłową odpowiedzią:",
+    httpError:"HTTP",daysSuffix:"dni",durationLabelText:"Czas trwania:",
+    expirationLabel:"Wygaśnięcie:",permissionLabel:"Uprawnienie:",
+    giveawayTitle:"GENERATOR KONT GIVEAWAY",
+    giveawayDescription:"Generuj wiele kont z losowymi nazwami użytkownika, hasłami i kodami aktywacyjnymi.",
+    giveawayQuantity:"Liczba kont",giveawayCodeLength:"Długość kodu aktywacyjnego",
+    giveawayDuration:"Czas trwania licencji",
+    giveawayGenerate:"GENERUJ KONTA GIVEAWAY",
+    giveawayGenerating:"GENEROWANIE KONT...",giveawayGenerated:"WYGENEROWANE KONTA",
+    giveawayWarning:"Zapisz dane teraz. Są wyświetlane tylko w tym wyniku i nie będą dostępne po opuszczeniu lub odświeżeniu strony.",
+    giveawayCopyAll:"KOPIUJ WSZYSTKIE KONTA",
+    giveawaySuccess:"Konta giveaway zostały wygenerowane.",
+    giveawayInvalidQuantity:"Wpisz liczbę od 1 do 100.",
+    giveawayInvalidLength:"Wpisz długość od 8 do 32.",
+    giveawayInvalidDuration:"Wpisz czas od 1 do 3650 dni.",
+    giveawayFailed:"Nie udało się wygenerować kont:",
+    giveawayAccount:"KONTO",giveawayDurationLabel:"LICENCJA",
+    giveawaySaved:"Dane zostały skopiowane."
 }
 };
 
@@ -922,24 +743,21 @@ function applyLanguage() {
     document.getElementById("ownerLabel").textContent = t("owner");
     document.getElementById("newUsername").placeholder = t("usernamePlaceholder");
     document.getElementById("newPassword").placeholder = t("passwordPlaceholder");
-    document.getElementById("languageSelect").value = currentLanguage;
 
     const createButton = document.getElementById("createButton");
     if (!createButton.disabled) createButton.textContent = t("createButton");
 
     const giveawayButton = document.getElementById("giveawayButton");
-    if (!giveawayButton.disabled) giveawayButton.textContent = t("generateGiveaway");
+    if (!giveawayButton.disabled) giveawayButton.textContent = t("giveawayGenerate");
 
-    if (currentTab === "customers") {
+    document.getElementById("languageSelect").value = currentLanguage;
+
+    // Re-render generated accounts using the selected language.
+    if (giveawayAccounts.length) renderGiveawayAccounts();
+
+    if (document.getElementById("customersPanel").classList.contains("active")) {
         renderUserLoadingState();
         loadUsers();
-    }
-
-    if (giveawayAccounts.length) {
-        renderGiveawayResults(
-            giveawayAccounts,
-            Number(document.getElementById("giveawayDuration").value)
-        );
     }
 }
 
@@ -989,7 +807,9 @@ function initData() {
 async function adminRequest(url, options = {}) {
     const data = initData();
 
-    if (!data) throw new Error(t("telegramUnavailable"));
+    if (!data) {
+        throw new Error(t("telegramUnavailable"));
+    }
 
     const response = await fetch(url, {
         ...options,
@@ -1026,24 +846,19 @@ async function adminRequest(url, options = {}) {
 function switchTab(tab) {
     currentTab = tab;
 
-    ["create", "giveaway", "customers", "resetCredentials"].forEach(name => {
+    ["create","customers","resetCredentials"].forEach(name => {
         document.getElementById(name + "Panel").classList.toggle(
-            "active",
-            name === tab
+            "active",name === tab
         );
     });
 
-    ["create", "giveaway", "customers"].forEach(name => {
-        document.getElementById(name + "Tab").classList.toggle(
-            "active",
-            name === tab
-        );
-    });
+    document.getElementById("createTab").classList.toggle("active",tab === "create");
+    document.getElementById("customersTab").classList.toggle("active",tab === "customers");
 
     if (tab === "customers") loadUsers();
 }
 
-function showMessage(id, message, type) {
+function showMessage(id,message,type) {
     const element = document.getElementById(id);
     element.textContent = message;
     element.className = "message " + type;
@@ -1059,10 +874,10 @@ function renderUserLoadingState() {
     const list = document.getElementById("usersList");
     list.replaceChildren();
 
-    const loading = document.createElement("div");
-    loading.className = "empty";
-    loading.textContent = t("loading");
-    list.append(loading);
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = t("loading");
+    list.append(empty);
 }
 
 async function createAccount() {
@@ -1073,15 +888,14 @@ async function createAccount() {
 
     document.getElementById("createdCredentials").style.display = "none";
     createdAccount = null;
-    clearMessage("createMessage");
 
     if (!username || !password) {
-        showMessage("createMessage", t("enterCredentials"), "error");
+        showMessage("createMessage",t("enterCredentials"),"error");
         return;
     }
 
     if (username.toLowerCase() === "baseball") {
-        showMessage("createMessage", t("reservedUsername"), "error");
+        showMessage("createMessage",t("reservedUsername"),"error");
         return;
     }
 
@@ -1089,7 +903,7 @@ async function createAccount() {
     button.textContent = t("creating");
 
     try {
-        const result = await adminRequest("/api/admin/users", {
+        const result = await adminRequest("/api/admin/users",{
             method:"POST",
             body:JSON.stringify({username,password,duration_days})
         });
@@ -1108,103 +922,84 @@ async function createAccount() {
         document.getElementById("newUsername").value = "";
         document.getElementById("newPassword").value = "";
 
-        showMessage("createMessage", t("accountCreatedSuccess"), "success");
+        showMessage("createMessage",t("accountCreatedSuccess"),"success");
+
     } catch (error) {
-        showMessage("createMessage", error.message, "error");
+        showMessage("createMessage",error.message,"error");
     } finally {
         button.disabled = false;
         button.textContent = t("createButton");
     }
 }
 
-function renderGiveawayResults(accounts, durationDays) {
-    const body = document.getElementById("giveawayTableBody");
-    body.replaceChildren();
-
-    accounts.forEach(account => {
-        const row = document.createElement("tr");
-
-        [account.username, account.password, account.activation_code].forEach(value => {
-            const cell = document.createElement("td");
-            cell.textContent = String(value ?? "");
-            row.append(cell);
-        });
-
-        body.append(row);
-    });
-
-    document.getElementById("giveawaySummary").textContent =
-        t("giveawaySummary")
-            .replace("{count}", String(accounts.length))
-            .replace("{days}", String(durationDays));
-
-    document.getElementById("giveawayResults").style.display = "block";
-}
-
 async function generateGiveaway() {
     const button = document.getElementById("giveawayButton");
+
     const quantity = Number(document.getElementById("giveawayQuantity").value);
     const code_length = Number(document.getElementById("giveawayCodeLength").value);
     const duration_days = Number(document.getElementById("giveawayDuration").value);
 
-    clearMessage("giveawayMessage");
-    document.getElementById("giveawayResults").style.display = "none";
+    // Remove previous plaintext results before starting a new request.
     giveawayAccounts = [];
+    document.getElementById("giveawayAccounts").replaceChildren();
+    document.getElementById("giveawayResults").style.display = "none";
+    clearMessage("giveawayMessage");
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-        showMessage("giveawayMessage", t("giveawayInvalidQuantity"), "error");
+        showMessage("giveawayMessage",t("giveawayInvalidQuantity"),"error");
         return;
     }
 
     if (!Number.isInteger(code_length) || code_length < 8 || code_length > 32) {
-        showMessage("giveawayMessage", t("giveawayInvalidLength"), "error");
+        showMessage("giveawayMessage",t("giveawayInvalidLength"),"error");
         return;
     }
 
     if (!Number.isInteger(duration_days) || duration_days < 1 || duration_days > 3650) {
-        showMessage("giveawayMessage", t("invalidDays"), "error");
+        showMessage("giveawayMessage",t("giveawayInvalidDuration"),"error");
         return;
     }
 
-    const confirmed = confirm(
-        t("generateGiveaway") + "\n\n" +
-        quantity + " accounts\n" +
-        code_length + " characters\n" +
-        duration_days + " days"
-    );
-
-    if (!confirmed) return;
-
     button.disabled = true;
-    button.textContent = t("generatingGiveaway");
+    button.textContent = t("giveawayGenerating");
 
     try {
-        const result = await adminRequest("/api/admin/giveaway", {
+        const result = await adminRequest("/api/admin/giveaway",{
             method:"POST",
-            body:JSON.stringify({
-                quantity,
-                code_length,
-                duration_days
-            })
+            body:JSON.stringify({quantity,code_length,duration_days})
         });
 
         if (!result.success || !Array.isArray(result.accounts) ||
             result.accounts.length !== quantity) {
-            throw new Error(result.message || t("giveawayFailed"));
+            throw new Error(t("giveawayFailed") + " " + t("missingCredentials"));
         }
 
-        // Keep plaintext credentials only in this page's memory.
         giveawayAccounts = result.accounts.map(account => ({
-            username:String(account.username),
-            password:String(account.password),
-            activation_code:String(account.activation_code)
+            username:String(account.username || ""),
+            password:String(account.password || ""),
+            activation_code:String(account.activation_code || ""),
+            duration_days:Number(account.duration_days || duration_days)
         }));
 
-        renderGiveawayResults(giveawayAccounts, duration_days);
-        showMessage("giveawayMessage", t("giveawaySuccess"), "success");
+        if (giveawayAccounts.some(account =>
+            !account.username || !account.password || !account.activation_code
+        )) {
+            giveawayAccounts = [];
+            throw new Error(t("giveawayFailed") + " " + t("missingCredentials"));
+        }
+
+        renderGiveawayAccounts();
+        document.getElementById("giveawayResults").style.display = "block";
+
+        showMessage(
+            "giveawayMessage",
+            t("giveawaySuccess") + " (" + giveawayAccounts.length + ")",
+            "success"
+        );
 
     } catch (error) {
         giveawayAccounts = [];
+        document.getElementById("giveawayResults").style.display = "none";
         showMessage(
             "giveawayMessage",
             t("giveawayFailed") + " " + error.message,
@@ -1212,8 +1007,59 @@ async function generateGiveaway() {
         );
     } finally {
         button.disabled = false;
-        button.textContent = t("generateGiveaway");
+        button.textContent = t("giveawayGenerate");
     }
+}
+
+function renderGiveawayAccounts() {
+    const container = document.getElementById("giveawayAccounts");
+    container.replaceChildren();
+
+    giveawayAccounts.forEach((account,index) => {
+        const card = document.createElement("div");
+        card.className = "giveaway-account";
+
+        const heading = document.createElement("h4");
+        heading.textContent = t("giveawayAccount") + " #" + (index + 1);
+        card.append(heading);
+
+        const fields = [
+            [t("usernameUpper"),account.username],
+            [t("passwordUpper"),account.password],
+            [t("activationCode"),account.activation_code],
+            [t("giveawayDurationLabel"),account.duration_days + " " + t("daysSuffix")]
+        ];
+
+        fields.forEach(([label,value]) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "giveaway-field";
+
+            const title = document.createElement("span");
+            title.textContent = label;
+
+            const content = document.createElement("code");
+            content.textContent = value;
+
+            wrapper.append(title,content);
+            card.append(wrapper);
+        });
+
+        container.append(card);
+    });
+}
+
+function copyGiveawayCredentials() {
+    if (!giveawayAccounts.length) return;
+
+    const output = giveawayAccounts.map((account,index) =>
+        t("giveawayAccount") + " #" + (index + 1) +
+        "\nUsername: " + account.username +
+        "\nPassword: " + account.password +
+        "\nActivation code: " + account.activation_code +
+        "\nLicense: " + account.duration_days + " " + t("daysSuffix")
+    ).join("\n\n--------------------\n\n");
+
+    copyText(output,t("giveawaySaved"));
 }
 
 async function loadUsers() {
@@ -1262,16 +1108,14 @@ async function loadUsers() {
 
             if (isProtected) status.classList.add("protected");
 
-            top.append(username, status);
+            top.append(username,status);
 
             const meta = document.createElement("div");
             meta.className = "meta";
 
             const duration = document.createElement("div");
             duration.textContent = t("durationLabelText") + " " +
-                (isProtected
-                    ? t("lifetime")
-                    : user.duration_days + " " + t("daysSuffix"));
+                (isProtected ? t("lifetime") : user.duration_days + " " + t("daysSuffix"));
 
             const expiry = document.createElement("div");
             expiry.textContent = isProtected
@@ -1284,8 +1128,8 @@ async function loadUsers() {
                     ? t("permanentView")
                     : t("standardLicense"));
 
-            meta.append(duration, expiry, permission);
-            card.append(top, meta);
+            meta.append(duration,expiry,permission);
+            card.append(top,meta);
 
             if (isProtected) {
                 const info = document.createElement("div");
@@ -1311,7 +1155,7 @@ async function loadUsers() {
                 revoke.textContent = t("revoke");
                 revoke.onclick = () => revokeUser(user.username);
 
-                actions.append(reset, extend, revoke);
+                actions.append(reset,extend,revoke);
                 card.append(actions);
             }
 
@@ -1319,11 +1163,12 @@ async function loadUsers() {
         });
 
         if (!protectedFound) {
-            showMessage("usersMessage", t("protectedMissing"), "error");
+            showMessage("usersMessage",t("protectedMissing"),"error");
         }
+
     } catch (error) {
         list.replaceChildren();
-        showMessage("usersMessage", error.message, "error");
+        showMessage("usersMessage",error.message,"error");
     }
 }
 
@@ -1369,8 +1214,7 @@ async function resetUserPassword(username) {
         const codeRow = document.getElementById("resetCodeRow");
 
         if (resetAccount.activation_code) {
-            document.getElementById("resetCode").textContent =
-                resetAccount.activation_code;
+            document.getElementById("resetCode").textContent = resetAccount.activation_code;
             codeRow.style.display = "block";
         } else {
             codeRow.style.display = "none";
@@ -1379,6 +1223,7 @@ async function resetUserPassword(username) {
         switchTab("resetCredentials");
         alert(t("resetSuccess"));
         await loadUsers();
+
     } catch (error) {
         alert(t("resetFailed") + " " + error.message);
     }
@@ -1411,6 +1256,7 @@ async function extendUser(username) {
 
         alert(t("licenseExtended"));
         await loadUsers();
+
     } catch (error) {
         alert(error.message);
     }
@@ -1432,17 +1278,18 @@ async function revokeUser(username) {
 
         alert(t("accountRevoked"));
         await loadUsers();
+
     } catch (error) {
         alert(error.message);
     }
 }
 
-async function copyText(text) {
+async function copyText(text,successMessage = null) {
     try {
         await navigator.clipboard.writeText(text);
-        alert(t("copied"));
+        alert(successMessage || t("copied"));
     } catch {
-        prompt(t("copyPrompt"), text);
+        prompt(t("copyPrompt"),text);
     }
 }
 
@@ -1470,27 +1317,13 @@ function copyResetCredentials() {
     copyText(text);
 }
 
-function copyGiveawayCredentials() {
-    if (!giveawayAccounts.length) return;
-
-    const text = giveawayAccounts.map((account, index) => {
-        return (
-            "ACCOUNT " + (index + 1) +
-            "\nUsername: " + account.username +
-            "\nPassword: " + account.password +
-            "\nActivation code: " + account.activation_code
-        );
-    }).join("\n\n--------------------\n\n");
-
-    copyText(text);
-}
-
 (async function initialize() {
     loadSavedLanguage();
 
     try {
         await adminRequest("/api/admin/session");
         await loadUsers();
+
     } catch (error) {
         document.body.replaceChildren();
 
