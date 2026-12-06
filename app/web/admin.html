@@ -6,469 +6,244 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080808">
 <title>Sales / Admin</title>
-
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
 :root {
     color-scheme: dark;
-    --bg: #080808;
-    --panel: #111;
-    --panel2: #171717;
-    --border: #292929;
-    --text: #f5f5f5;
-    --muted: #929292;
-    --accent: #fff;
-    --danger: #ff5555;
-    --success: #56d68b;
+    --bg:#080808;
+    --panel:#111;
+    --panel2:#171717;
+    --border:#292929;
+    --text:#f5f5f5;
+    --muted:#929292;
+    --danger:#ff5555;
+    --success:#56d68b;
 }
-
-* {
-    box-sizing: border-box;
-}
-
+* {box-sizing:border-box}
 body {
-    margin: 0;
-    padding: 18px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: Arial, sans-serif;
+    margin:0;padding:18px;background:var(--bg);
+    color:var(--text);font-family:Arial,sans-serif
 }
-
-.container {
-    max-width: 900px;
-    margin: auto;
-}
-
+.container {max-width:900px;margin:auto}
 .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 24px;
+    display:flex;justify-content:space-between;
+    align-items:center;gap:12px;margin-bottom:24px
 }
-
-.header h1 {
-    font-size: 22px;
-    margin: 0;
-    letter-spacing: 1px;
-}
-
-.header span {
-    color: var(--muted);
-    font-size: 11px;
-}
-
-.tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 20px;
-}
-
+.header h1 {font-size:22px;margin:0;letter-spacing:1px}
+.header span {color:var(--muted);font-size:11px}
+.tabs {display:flex;gap:8px;margin-bottom:20px}
 .tab {
-    flex: 1;
-    padding: 13px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    color: var(--muted);
-    font-weight: bold;
-    cursor: pointer;
+    flex:1;padding:13px;background:var(--panel);
+    border:1px solid var(--border);border-radius:9px;
+    color:var(--muted);font-weight:bold;cursor:pointer
 }
-
-.tab.active {
-    background: white;
-    color: black;
-}
-
+.tab.active {background:white;color:black}
 .panel {
-    display: none;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px;
-    margin-bottom: 16px;
+    display:none;background:var(--panel);
+    border:1px solid var(--border);border-radius:12px;
+    padding:18px;margin-bottom:16px
 }
-
-.panel.active {
-    display: block;
-}
-
-h2 {
-    font-size: 16px;
-    margin: 0 0 18px;
-}
-
-h3 {
-    font-size: 14px;
-    margin: 0 0 12px;
-}
-
+.panel.active {display:block}
+h2 {font-size:16px;margin:0 0 18px}
+h3 {font-size:14px;margin:0 0 12px}
 label {
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 7px;
+    display:block;font-size:12px;color:var(--muted);
+    margin-bottom:7px
 }
-
-input, select {
-    width: 100%;
-    padding: 13px;
-    margin-bottom: 15px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--panel2);
-    color: white;
-    outline: none;
-    font-size: 14px;
+input,select {
+    width:100%;padding:13px;margin-bottom:15px;
+    border-radius:8px;border:1px solid var(--border);
+    background:var(--panel2);color:white;outline:none;
+    font-size:14px
 }
-
 button {
-    border: 0;
-    border-radius: 8px;
-    padding: 12px 15px;
-    font-weight: bold;
-    cursor: pointer;
+    border:0;border-radius:8px;padding:12px 15px;
+    font-weight:bold;cursor:pointer
 }
-
-.primary {
-    width: 100%;
-    background: white;
-    color: black;
-}
-
+button:disabled {opacity:.5;cursor:not-allowed}
+.primary {width:100%;background:white;color:black}
 .secondary {
-    background: var(--panel2);
-    border: 1px solid var(--border);
-    color: white;
+    background:var(--panel2);border:1px solid var(--border);
+    color:white
 }
-
 .danger {
-    background: #351414;
-    border: 1px solid #6d2929;
-    color: #ff7777;
+    background:#351414;border:1px solid #6d2929;color:#ff7777
 }
-
-.small {
-    padding: 8px 11px;
-    font-size: 11px;
-}
-
+.small {padding:8px 11px;font-size:11px}
 .message {
-    display: none;
-    padding: 12px;
-    margin-top: 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+    display:none;padding:12px;margin-top:12px;
+    border-radius:8px;font-size:13px;line-height:1.5;
+    overflow-wrap:anywhere;white-space:pre-wrap
 }
-
-.message.error {
-    display: block;
-    background: #301313;
-    color: #ff8888;
-}
-
-.message.success {
-    display: block;
-    background: #102719;
-    color: var(--success);
-}
-
+.message.error {display:block;background:#301313;color:#ff8888}
+.message.success {display:block;background:#102719;color:var(--success)}
 .user-card {
-    padding: 15px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--panel2);
-    margin-bottom: 10px;
+    padding:15px;border:1px solid var(--border);
+    border-radius:9px;background:var(--panel2);margin-bottom:10px
 }
-
 .user-top {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 10px;
+    display:flex;justify-content:space-between;
+    gap:10px;align-items:center;margin-bottom:10px
 }
-
-.username {
-    font-size: 15px;
-    font-weight: bold;
-    overflow-wrap: anywhere;
-}
-
+.username {font-size:15px;font-weight:bold;overflow-wrap:anywhere}
 .status {
-    font-size: 10px;
-    padding: 5px 8px;
-    border-radius: 20px;
-    background: #292929;
-    color: #ddd;
-    text-transform: uppercase;
+    font-size:10px;padding:5px 8px;border-radius:20px;
+    background:#292929;color:#ddd;text-transform:uppercase
 }
-
-.status.protected {
-    background: #28351f;
-    color: #b7ee85;
-}
-
-.meta {
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.8;
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 12px;
-}
-
+.status.protected {background:#28351f;color:#b7ee85}
+.meta {font-size:12px;color:var(--muted);line-height:1.8}
+.actions {display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
 .protected-box {
-    border: 1px solid #4b5c35;
-    background: #151c10;
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 18px;
+    border:1px solid #4b5c35;background:#151c10;
+    border-radius:10px;padding:16px;margin-bottom:18px
 }
-
 .protected-box p {
-    color: #b8c5a6;
-    font-size: 12px;
-    line-height: 1.6;
+    color:#b8c5a6;font-size:12px;line-height:1.6
 }
-
-.protected-box h3 {
-    color: #c4ee91;
-}
-
+.protected-box h3 {color:#c4ee91}
 .credentials {
-    display: none;
-    margin-top: 18px;
-    padding: 16px;
-    border: 1px solid #4b5c35;
-    background: #151c10;
-    border-radius: 10px;
+    display:none;margin-top:18px;padding:16px;
+    border:1px solid #4b5c35;background:#151c10;border-radius:10px
 }
-
-.credential-row {
-    margin-bottom: 14px;
-}
-
-.credential-label {
-    color: #a4b393;
-    font-size: 11px;
-    margin-bottom: 5px;
-}
-
+.credential-row {margin-bottom:14px}
+.credential-label {color:#a4b393;font-size:11px;margin-bottom:5px}
 .credential-value {
-    font-family: monospace;
-    font-size: 14px;
-    overflow-wrap: anywhere;
-    padding: 10px;
-    background: #090d07;
-    border-radius: 6px;
+    font-family:monospace;font-size:14px;overflow-wrap:anywhere;
+    padding:10px;background:#090d07;border-radius:6px
 }
-
-.warning {
-    color: #e6b96b;
-    font-size: 12px;
-    line-height: 1.6;
-    margin-top: 12px;
+.warning {color:#e6b96b;font-size:12px;line-height:1.6;margin-top:12px}
+.empty {color:var(--muted);font-size:13px;padding:15px 0}
+.footer {text-align:center;font-size:10px;color:#555;margin-top:25px}
+.diagnostic {
+    background:#151515;border:1px solid #333;border-radius:8px;
+    padding:12px;margin-top:14px;font-size:12px;
+    line-height:1.7;overflow-wrap:anywhere
 }
-
-.empty {
-    color: var(--muted);
-    font-size: 13px;
-    padding: 15px 0;
-}
-
-.footer {
-    text-align: center;
-    font-size: 10px;
-    color: #555;
-    margin-top: 25px;
-}
-
-.loading {
-    opacity: .5;
-    pointer-events: none;
-}
+.diagnostic strong {color:#ddd}
 </style>
 </head>
 
 <body>
 <div class="container">
 
-    <div class="header">
-        <h1>SALES / ADMIN</h1>
-        <span>OWNER PANEL</span>
+<div class="header">
+    <h1>SALES / ADMIN</h1>
+    <span>OWNER PANEL</span>
+</div>
+
+<div class="tabs">
+    <button class="tab active" id="createTab" onclick="switchTab('create')">CREATE</button>
+    <button class="tab" id="customersTab" onclick="switchTab('customers')">CUSTOMERS</button>
+</div>
+
+<section class="panel active" id="createPanel">
+    <h2>CREATE CUSTOMER ACCOUNT</h2>
+
+    <label>Username</label>
+    <input id="newUsername" placeholder="Enter username" autocomplete="off">
+
+    <label>Password</label>
+    <input id="newPassword" placeholder="Minimum 8 characters" autocomplete="new-password">
+
+    <label>License duration</label>
+    <select id="duration">
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+        <option value="30" selected>30 days</option>
+        <option value="60">60 days</option>
+        <option value="90">90 days</option>
+        <option value="180">180 days</option>
+        <option value="365">365 days</option>
+        <option value="3650">3650 days</option>
+    </select>
+
+    <button class="primary" id="createButton" onclick="createAccount()">CREATE ACCOUNT</button>
+    <div id="createMessage" class="message"></div>
+
+    <div id="createdCredentials" class="credentials">
+        <h3>ACCOUNT CREATED</h3>
+        <div class="credential-row">
+            <div class="credential-label">USERNAME</div>
+            <div class="credential-value" id="createdUsername"></div>
+        </div>
+        <div class="credential-row">
+            <div class="credential-label">PASSWORD</div>
+            <div class="credential-value" id="createdPassword"></div>
+        </div>
+        <div class="credential-row">
+            <div class="credential-label">ACTIVATION CODE</div>
+            <div class="credential-value" id="createdCode"></div>
+        </div>
+        <button class="secondary" onclick="copyCredentials()">COPY ALL CREDENTIALS</button>
+        <p class="warning">Save these credentials now. The activation code is displayed only once.</p>
+    </div>
+</section>
+
+<section class="panel" id="customersPanel">
+    <h2>CUSTOMER MANAGEMENT</h2>
+    <button class="secondary" onclick="loadUsers()">REFRESH CUSTOMERS</button>
+    <div id="usersMessage" class="message"></div>
+    <div id="usersList" style="margin-top:15px">
+        <div class="empty">Loading customers...</div>
+    </div>
+</section>
+
+<section class="panel" id="protectedPanel">
+    <div class="protected-box">
+        <h3>PERMANENT ACCOUNT</h3>
+        <p>
+            Username: <strong>baseball</strong><br>
+            Permission: <strong>VIEW MATCHES — PERMANENT</strong><br>
+            License expiration: <strong>NONE</strong><br>
+            Protection: <strong>OWNER ONLY</strong>
+        </p>
+
+        <button class="danger" id="recreateButton" onclick="recreateProtectedAccount()">
+            DELETE & RECREATE BASEBALL ACCOUNT
+        </button>
+
+        <p class="warning">
+            This operation replaces the existing protected account and
+            deletes its sessions. Other customer accounts are not affected.
+        </p>
     </div>
 
-    <div class="tabs">
-        <button class="tab active" id="createTab"
-            onclick="switchTab('create')">
-            CREATE
-        </button>
+    <div id="protectedMessage" class="message"></div>
 
-        <button class="tab" id="customersTab"
-            onclick="switchTab('customers')">
-            CUSTOMERS
-        </button>
+    <div class="diagnostic" id="diagnostic">
+        <strong>DIAGNOSTICS</strong><br>
+        Status: Waiting for action.
     </div>
 
-    <!-- CREATE ACCOUNT -->
-
-    <section class="panel active" id="createPanel">
-        <h2>CREATE CUSTOMER ACCOUNT</h2>
-
-        <label>Username</label>
-        <input id="newUsername"
-            placeholder="Enter username"
-            autocomplete="off">
-
-        <label>Password</label>
-        <input id="newPassword"
-            placeholder="Minimum 8 characters"
-            autocomplete="new-password">
-
-        <label>License duration</label>
-        <select id="duration">
-            <option value="7">7 days</option>
-            <option value="14">14 days</option>
-            <option value="30" selected>30 days</option>
-            <option value="60">60 days</option>
-            <option value="90">90 days</option>
-            <option value="180">180 days</option>
-            <option value="365">365 days</option>
-            <option value="3650">3650 days</option>
-        </select>
-
-        <button class="primary" id="createButton"
-            onclick="createAccount()">
-            CREATE ACCOUNT
-        </button>
-
-        <div id="createMessage" class="message"></div>
-
-        <div id="createdCredentials" class="credentials">
-            <h3>ACCOUNT CREATED</h3>
-
-            <div class="credential-row">
-                <div class="credential-label">USERNAME</div>
-                <div class="credential-value" id="createdUsername"></div>
-            </div>
-
-            <div class="credential-row">
-                <div class="credential-label">PASSWORD</div>
-                <div class="credential-value" id="createdPassword"></div>
-            </div>
-
-            <div class="credential-row">
-                <div class="credential-label">ACTIVATION CODE</div>
-                <div class="credential-value" id="createdCode"></div>
-            </div>
-
-            <button class="secondary" onclick="copyCredentials()">
-                COPY ALL CREDENTIALS
-            </button>
-
-            <p class="warning">
-                Save these credentials now. The activation code is
-                displayed only once and cannot be recovered later.
-            </p>
+    <div id="protectedCredentials" class="credentials">
+        <h3>NEW BASEBALL ACCOUNT</h3>
+        <div class="credential-row">
+            <div class="credential-label">USERNAME</div>
+            <div class="credential-value" id="protectedUsername"></div>
         </div>
-    </section>
-
-    <!-- CUSTOMERS -->
-
-    <section class="panel" id="customersPanel">
-        <h2>CUSTOMER MANAGEMENT</h2>
-
-        <button class="secondary" onclick="loadUsers()">
-            REFRESH CUSTOMERS
-        </button>
-
-        <div id="usersMessage" class="message"></div>
-        <div id="usersList" style="margin-top:15px">
-            <div class="empty">Loading customers...</div>
+        <div class="credential-row">
+            <div class="credential-label">PASSWORD</div>
+            <div class="credential-value" id="protectedPassword"></div>
         </div>
-    </section>
-
-    <!-- PROTECTED ACCOUNT -->
-
-    <section class="panel" id="protectedPanel">
-        <div class="protected-box">
-            <h3>PERMANENT ACCOUNT</h3>
-
-            <p>
-                Username: <strong>baseball</strong><br>
-                Permission: <strong>VIEW MATCHES — PERMANENT</strong><br>
-                License expiration: <strong>NONE</strong><br>
-                Protection: <strong>OWNER ONLY</strong>
-            </p>
-
-            <button class="danger" id="recreateButton"
-                onclick="recreateProtectedAccount()">
-                DELETE & RECREATE BASEBALL ACCOUNT
-            </button>
-
-            <p class="warning">
-                This replaces the existing protected account with a
-                completely new account. Its old password, activation
-                code and sessions will stop working. Other customers
-                are not affected.
-            </p>
+        <div class="credential-row">
+            <div class="credential-label">ACTIVATION CODE</div>
+            <div class="credential-value" id="protectedCode"></div>
         </div>
-
-        <div id="protectedMessage" class="message"></div>
-
-        <div id="protectedCredentials" class="credentials">
-            <h3>NEW BASEBALL ACCOUNT</h3>
-
-            <div class="credential-row">
-                <div class="credential-label">USERNAME</div>
-                <div class="credential-value" id="protectedUsername"></div>
-            </div>
-
-            <div class="credential-row">
-                <div class="credential-label">PASSWORD</div>
-                <div class="credential-value" id="protectedPassword"></div>
-            </div>
-
-            <div class="credential-row">
-                <div class="credential-label">ACTIVATION CODE</div>
-                <div class="credential-value" id="protectedCode"></div>
-            </div>
-
-            <div class="credential-row">
-                <div class="credential-label">PERMISSION</div>
-                <div class="credential-value">
-                    PERMANENT VIEW MATCHES
-                </div>
-            </div>
-
-            <button class="secondary" onclick="copyProtectedCredentials()">
-                COPY ALL CREDENTIALS
-            </button>
-
-            <p class="warning">
-                Save these credentials immediately. The activation code
-                will not be shown again.
-            </p>
+        <div class="credential-row">
+            <div class="credential-label">PERMISSION</div>
+            <div class="credential-value">PERMANENT VIEW MATCHES</div>
         </div>
-    </section>
-
-    <div class="footer">
-        Made by @baseballerss
+        <button class="secondary" onclick="copyProtectedCredentials()">COPY ALL CREDENTIALS</button>
+        <p class="warning">Save these credentials immediately. The activation code cannot be recovered later.</p>
     </div>
+</section>
 
+<div class="footer">Made by @baseballerss</div>
 </div>
 
 <script>
 const tg = window.Telegram?.WebApp;
-
 if (tg) {
     tg.ready();
     tg.expand();
@@ -476,6 +251,14 @@ if (tg) {
 
 let createdAccount = null;
 let protectedAccount = null;
+
+function diagnostic(message) {
+    const element = document.getElementById("diagnostic");
+    if (element) {
+        element.innerHTML = "<strong>DIAGNOSTICS</strong><br>";
+        element.appendChild(document.createTextNode("Status: " + message));
+    }
+}
 
 function initData() {
     return tg?.initData || "";
@@ -485,10 +268,10 @@ async function adminRequest(url, options = {}) {
     const data = initData();
 
     if (!data) {
-        throw new Error(
-            "Telegram authorization unavailable. Reopen the Mini App through Telegram."
-        );
+        throw new Error("Telegram authorization unavailable. Open the Mini App through Telegram.");
     }
+
+    diagnostic("Sending request: " + url);
 
     const response = await fetch(url, {
         ...options,
@@ -499,47 +282,31 @@ async function adminRequest(url, options = {}) {
         }
     });
 
+    const raw = await response.text();
     let result;
 
     try {
-        result = await response.json();
+        result = JSON.parse(raw);
     } catch {
-        throw new Error("The server returned an invalid response.");
+        throw new Error("Server returned HTTP " + response.status + " with an invalid response: " + raw.slice(0, 300));
     }
 
     if (!response.ok) {
-        throw new Error(
-            result.detail || result.message || "Request failed."
-        );
+        throw new Error("HTTP " + response.status + ": " + (result.detail || result.message || raw));
     }
 
     return result;
 }
 
 function switchTab(tab) {
-    document.getElementById("createPanel").classList.toggle(
-        "active", tab === "create"
-    );
+    ["create", "customers", "protected"].forEach(name => {
+        document.getElementById(name + "Panel").classList.toggle("active", name === tab);
+    });
 
-    document.getElementById("customersPanel").classList.toggle(
-        "active", tab === "customers"
-    );
+    document.getElementById("createTab").classList.toggle("active", tab === "create");
+    document.getElementById("customersTab").classList.toggle("active", tab === "customers");
 
-    document.getElementById("protectedPanel").classList.toggle(
-        "active", tab === "protected"
-    );
-
-    document.getElementById("createTab").classList.toggle(
-        "active", tab === "create"
-    );
-
-    document.getElementById("customersTab").classList.toggle(
-        "active", tab === "customers"
-    );
-
-    if (tab === "customers") {
-        loadUsers();
-    }
+    if (tab === "customers") loadUsers();
 }
 
 function showMessage(id, message, type) {
@@ -550,21 +317,14 @@ function showMessage(id, message, type) {
 
 async function createAccount() {
     const button = document.getElementById("createButton");
-
     const username = document.getElementById("newUsername").value.trim();
     const password = document.getElementById("newPassword").value;
-    const duration_days = Number(
-        document.getElementById("duration").value
-    );
+    const duration_days = Number(document.getElementById("duration").value);
 
     document.getElementById("createdCredentials").style.display = "none";
 
     if (!username || !password) {
-        showMessage(
-            "createMessage",
-            "Enter a username and password.",
-            "error"
-        );
+        showMessage("createMessage", "Enter a username and password.", "error");
         return;
     }
 
@@ -574,11 +334,7 @@ async function createAccount() {
     try {
         const result = await adminRequest("/api/admin/users", {
             method: "POST",
-            body: JSON.stringify({
-                username,
-                password,
-                duration_days
-            })
+            body: JSON.stringify({ username, password, duration_days })
         });
 
         createdAccount = {
@@ -587,33 +343,17 @@ async function createAccount() {
             activation_code: result.activation_code
         };
 
-        document.getElementById("createdUsername").textContent =
-            createdAccount.username;
-
-        document.getElementById("createdPassword").textContent =
-            createdAccount.password;
-
-        document.getElementById("createdCode").textContent =
-            createdAccount.activation_code;
-
-        document.getElementById("createdCredentials").style.display =
-            "block";
+        document.getElementById("createdUsername").textContent = createdAccount.username;
+        document.getElementById("createdPassword").textContent = createdAccount.password;
+        document.getElementById("createdCode").textContent = createdAccount.activation_code;
+        document.getElementById("createdCredentials").style.display = "block";
 
         document.getElementById("newUsername").value = "";
         document.getElementById("newPassword").value = "";
 
-        showMessage(
-            "createMessage",
-            "Account created successfully.",
-            "success"
-        );
-
+        showMessage("createMessage", "Account created successfully.", "success");
     } catch (error) {
-        showMessage(
-            "createMessage",
-            error.message,
-            "error"
-        );
+        showMessage("createMessage", error.message, "error");
     } finally {
         button.disabled = false;
         button.textContent = "CREATE ACCOUNT";
@@ -622,29 +362,23 @@ async function createAccount() {
 
 async function loadUsers() {
     const list = document.getElementById("usersList");
-
     list.innerHTML = '<div class="empty">Loading...</div>';
 
     try {
         const result = await adminRequest("/api/admin/users");
-
         list.innerHTML = "";
 
         const users = result.users || [];
 
         if (!users.length) {
-            list.innerHTML =
-                '<div class="empty">No customer accounts found.</div>';
+            list.innerHTML = '<div class="empty">No customer accounts found.</div>';
             return;
         }
 
         let protectedFound = false;
 
         users.forEach(user => {
-            if (
-                user.username.toLowerCase() === "baseball" &&
-                user.protected
-            ) {
+            if (user.username.toLowerCase() === "baseball" && user.protected) {
                 protectedFound = true;
             }
 
@@ -662,22 +396,16 @@ async function loadUsers() {
             status.className = "status";
             status.textContent = user.status || "unknown";
 
-            if (user.protected) {
-                status.classList.add("protected");
-            }
+            if (user.protected) status.classList.add("protected");
 
             top.append(username, status);
 
             const meta = document.createElement("div");
             meta.className = "meta";
-
-            meta.textContent =
-                "Duration: " + user.duration_days + " days";
+            meta.textContent = "Duration: " + user.duration_days + " days";
 
             const expiry = document.createElement("div");
-            expiry.textContent = user.protected
-                ? "Expiration: Never"
-                : "Expires: " + formatDate(user.expires_at);
+            expiry.textContent = user.protected ? "Expiration: Never" : "Expires: " + formatDate(user.expires_at);
 
             const permission = document.createElement("div");
             permission.textContent = user.view_matches_permanent
@@ -708,151 +436,116 @@ async function loadUsers() {
             list.append(card);
         });
 
-        const protectedTab = document.getElementById("protectedPanel");
-        protectedTab.style.display = "block";
+        document.getElementById("protectedPanel").style.display = "block";
 
         if (!protectedFound) {
-            showMessage(
-                "usersMessage",
-                "Protected baseball account was not found. Do not recreate until the database has been checked.",
-                "error"
-            );
+            showMessage("usersMessage", "Protected baseball account not found. Do not recreate it yet.", "error");
         } else {
             const message = document.getElementById("usersMessage");
             message.className = "message";
             message.textContent = "";
         }
-
     } catch (error) {
         list.innerHTML = "";
-        showMessage(
-            "usersMessage",
-            error.message,
-            "error"
-        );
+        showMessage("usersMessage", error.message, "error");
     }
 }
 
 function formatDate(timestamp) {
     if (!timestamp) return "Not activated";
-
     return new Date(timestamp * 1000).toLocaleString();
 }
 
 async function extendUser(username) {
-    const answer = prompt(
-        "How many days should be added to " + username + "?"
-    );
-
+    const answer = prompt("How many days should be added to " + username + "?");
     if (answer === null) return;
 
     const days = Number(answer);
-
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
         alert("Enter a number between 1 and 3650.");
         return;
     }
 
     try {
-        await adminRequest(
-            "/api/admin/users/" + encodeURIComponent(username) + "/extend",
-            {
-                method: "POST",
-                body: JSON.stringify({ days })
-            }
-        );
-
+        await adminRequest("/api/admin/users/" + encodeURIComponent(username) + "/extend", {
+            method: "POST",
+            body: JSON.stringify({ days })
+        });
         alert("License extended.");
         await loadUsers();
-
     } catch (error) {
         alert(error.message);
     }
 }
 
 async function revokeUser(username) {
-    if (!confirm("Revoke account " + username + "?")) {
-        return;
-    }
+    if (!confirm("Revoke account " + username + "?")) return;
 
     try {
-        await adminRequest(
-            "/api/admin/users/" + encodeURIComponent(username) + "/revoke",
-            { method: "POST" }
-        );
-
+        await adminRequest("/api/admin/users/" + encodeURIComponent(username) + "/revoke", {
+            method: "POST"
+        });
         alert("Account revoked.");
         await loadUsers();
-
     } catch (error) {
         alert(error.message);
     }
 }
 
 async function recreateProtectedAccount() {
-    const first = confirm(
-        "WARNING: This will permanently delete the current baseball account and all its sessions. Continue?"
-    );
+    diagnostic("RECREATE FUNCTION STARTED.");
 
-    if (!first) return;
+    alert("RECREATE FUNCTION STARTED");
 
-    const second = prompt(
-        'Type RECREATE BASEBALL to confirm this operation.'
-    );
+    if (!confirm("WARNING: This will delete the current baseball account and all its sessions. Continue?")) {
+        diagnostic("Cancelled at first confirmation.");
+        return;
+    }
 
-    if (second !== "RECREATE BASEBALL") {
+    const confirmation = prompt('Type "RECREATE BASEBALL" to confirm.');
+
+    if (confirmation?.trim().toUpperCase() !== "RECREATE BASEBALL") {
+        diagnostic("Confirmation text did not match.");
         alert("Confirmation did not match. Nothing was changed.");
         return;
     }
 
-    const button = document.getElementById("recreateButton");
+    diagnostic("Confirmation accepted. Preparing request.");
 
+    const button = document.getElementById("recreateButton");
     button.disabled = true;
     button.textContent = "RECREATING...";
 
-    document.getElementById("protectedCredentials").style.display =
-        "none";
+    document.getElementById("protectedCredentials").style.display = "none";
 
     try {
-        const result = await adminRequest(
-            "/api/admin/protected-account/recreate",
-            { method: "POST" }
-        );
+        diagnostic("Sending protected-account recreation request.");
+
+        const result = await adminRequest("/api/admin/protected-account/recreate", {
+            method: "POST"
+        });
+
+        diagnostic("Server response received.");
 
         if (!result.success || !result.credentials) {
-            throw new Error(
-                "The server did not confirm successful recreation."
-            );
+            throw new Error("Server did not confirm successful recreation.");
         }
 
         protectedAccount = result.credentials;
 
-        document.getElementById("protectedUsername").textContent =
-            protectedAccount.username;
+        document.getElementById("protectedUsername").textContent = protectedAccount.username;
+        document.getElementById("protectedPassword").textContent = protectedAccount.password;
+        document.getElementById("protectedCode").textContent = protectedAccount.activation_code;
+        document.getElementById("protectedCredentials").style.display = "block";
 
-        document.getElementById("protectedPassword").textContent =
-            protectedAccount.password;
-
-        document.getElementById("protectedCode").textContent =
-            protectedAccount.activation_code;
-
-        document.getElementById("protectedCredentials").style.display =
-            "block";
-
-        showMessage(
-            "protectedMessage",
-            "The protected account was recreated successfully.",
-            "success"
-        );
+        showMessage("protectedMessage", "Account recreated successfully.", "success");
+        diagnostic("SUCCESS. New credentials received.");
 
         await loadUsers();
 
     } catch (error) {
-        showMessage(
-            "protectedMessage",
-            error.message,
-            "error"
-        );
+        diagnostic("ERROR: " + error.message);
+        showMessage("protectedMessage", error.message, "error");
     } finally {
         button.disabled = false;
         button.textContent = "DELETE & RECREATE BASEBALL ACCOUNT";
@@ -870,7 +563,6 @@ async function copyText(text) {
 
 function copyCredentials() {
     if (!createdAccount) return;
-
     copyText(
         "Username: " + createdAccount.username +
         "\nPassword: " + createdAccount.password +
@@ -880,7 +572,6 @@ function copyCredentials() {
 
 function copyProtectedCredentials() {
     if (!protectedAccount) return;
-
     copyText(
         "Username: " + protectedAccount.username +
         "\nPassword: " + protectedAccount.password +
@@ -889,20 +580,21 @@ function copyProtectedCredentials() {
     );
 }
 
-// Verify administrator access before loading sensitive data.
 (async function initialize() {
     try {
+        diagnostic("Checking administrator session.");
+
         await adminRequest("/api/admin/session");
 
+        diagnostic("Administrator session verified.");
         await loadUsers();
 
     } catch (error) {
-        document.body.innerHTML =
-            '<div style="padding:25px;color:#ff7777;font-family:Arial">' +
-            '<h2>ADMIN ACCESS DENIED</h2>' +
-            '<p></p></div>';
-
-        document.querySelector("p").textContent = error.message;
+        document.body.innerHTML = "";
+        const box = document.createElement("div");
+        box.style.cssText = "padding:25px;color:#ff7777;font-family:Arial;white-space:pre-wrap";
+        box.textContent = "ADMIN ACCESS DENIED\n\n" + error.message;
+        document.body.append(box);
     }
 })();
 </script>
