@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090b10">
+<title>Sales | Admin Panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #090b10;
+    color: #f4f5f7;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+    padding: 22px 16px 50px;
+}
+
+.brand {
+    color: #9299a8;
+    font-size: 12px;
+    letter-spacing: 3px;
+    font-weight: bold;
+    margin-bottom: 28px;
+}
+
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+h1 { font-size: 26px; margin: 0 0 6px; }
+
+.subtitle {
+    color: #9299a8;
+    font-size: 13px;
+}
+
+button {
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 15px;
+    background: #3478f6;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled { opacity: .5; }
+
+.secondary { background: #252d3b; }
+.danger { background: #a93642; }
+
+.tabs {
+    display: flex;
+    gap: 9px;
+    margin-bottom: 18px;
+}
+
+.tab {
+    background: #151a24;
+    border: 1px solid #293142;
+    color: #aab1bf;
+    flex: 1;
+}
+
+.tab.active {
+    background: #1a2c4b;
+    border-color: #3478f6;
+    color: white;
+}
+
+.panel {
+    background: #11151d;
+    border: 1px solid #252b37;
+    border-radius: 13px;
+    padding: 18px;
+    margin-bottom: 17px;
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0 0 17px;
+}
+
+label {
+    display: block;
+    color: #aab1bf;
+    font-size: 12px;
+    margin: 13px 0 7px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    background: #090c12;
+    color: white;
+    border: 1px solid #303746;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+}
+
+input:focus { border-color: #3478f6; }
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.message {
+    font-size: 13px;
+    margin-top: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.error { color: #ff6868; }
+.success { color: #51d69a; }
+
+.hidden { display: none !important; }
+
+.user {
+    border: 1px solid #293142;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+}
+
+.user-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+}
+
+.username {
+    font-size: 15px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 5px 8px;
+    border-radius: 20px;
+    background: #293142;
+    color: #c3cada;
+}
+
+.status.active { color: #51d69a; background: #153326; }
+.status.pending { color: #f0c46a; background: #382d17; }
+.status.expired { color: #ff9a76; background: #3a241c; }
+.status.revoked { color: #ff7777; background: #3a1c22; }
+
+.details {
+    font-size: 12px;
+    color: #9299a8;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.actions button {
+    flex: 1;
+    font-size: 11px;
+    padding: 10px 8px;
+}
+
+.activation {
+    background: #090c12;
+    border: 1px dashed #3478f6;
+    border-radius: 9px;
+    padding: 13px;
+    margin-top: 14px;
+    overflow-wrap: anywhere;
+}
+
+.activation strong {
+    color: #52a5ff;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.small {
+    font-size: 11px;
+    color: #9299a8;
+}
+
+@media (max-width: 480px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .top { align-items: flex-start; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="brand">BASKETBALL INTELLIGENCE</div>
+
+    <div class="top">
+        <div>
+            <h1>Sales</h1>
+            <div class="subtitle">License and customer management</div>
+        </div>
+        <button class="secondary" onclick="goBack()">Back</button>
+    </div>
+
+    <div class="tabs">
+        <button id="createTab" class="tab active" onclick="showTab('create')">
+            Create account
+        </button>
+        <button id="usersTab" class="tab" onclick="showTab('users')">
+            Customers
+        </button>
+    </div>
+
+    <section id="createSection">
+        <div class="panel">
+            <h2>Generate customer access</h2>
+
+            <form id="createForm">
+                <div class="form-grid">
+                    <div>
+                        <label for="newUsername">Custom username</label>
+                        <input id="newUsername"
+                               minlength="3"
+                               maxlength="32"
+                               pattern="[A-Za-z0-9_.-]+"
+                               placeholder="customer123"
+                               required>
+                    </div>
+
+                    <div>
+                        <label for="newPassword">Custom password</label>
+                        <input id="newPassword"
+                               type="text"
+                               minlength="8"
+                               placeholder="Minimum 8 characters"
+                               required>
+                    </div>
+                </div>
+
+                <label for="duration">License duration (days)</label>
+                <input id="duration"
+                       type="number"
+                       min="1"
+                       max="3650"
+                       value="30"
+                       required>
+
+                <button id="createButton" type="submit"
+                        style="width:100%;margin-top:17px">
+                    Generate access
+                </button>
+
+                <div id="createMessage" class="message"></div>
+            </form>
+
+            <div id="activationResult" class="activation hidden">
+                <strong>New activation code</strong>
+                <div id="activationCode"></div>
+                <button class="secondary"
+                        style="width:100%;margin-top:12px"
+                        onclick="copyActivationCode()">
+                    Copy activation code
+                </button>
+                <div class="small" style="margin-top:9px">
+                    Save this code now. It is shown only once.
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="usersSection" class="hidden">
+        <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <h2 style="margin:0">Customer accounts</h2>
+                <button class="secondary" onclick="loadUsers()">Refresh</button>
+            </div>
+
+            <div id="usersMessage" class="message"></div>
+            <div id="usersList" style="margin-top:17px"></div>
+        </div>
+    </section>
+
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+    tg.ready();
+    tg.expand();
+}
+
+let latestActivationCode = "";
+
+function showTab(tab) {
+    document.getElementById("createSection").classList.toggle(
+        "hidden", tab !== "create"
+    );
+
+    document.getElementById("usersSection").classList.toggle(
+        "hidden", tab !== "users"
+    );
+
+    document.getElementById("createTab").classList.toggle(
+        "active", tab === "create"
+    );
+
+    document.getElementById("usersTab").classList.toggle(
+        "active", tab === "users"
+    );
+
+    if (tab === "users") loadUsers();
+}
+
+function goBack() {
+    window.location.href = "/";
+}
+
+function showMessage(id, message, type) {
+    const element = document.getElementById(id);
+    element.textContent = message;
+    element.className = "message " + (type || "");
+}
+
+async function adminRequest(path, options = {}) {
+    if (!tg?.initData) {
+        throw new Error("Open this page inside the Telegram Mini App.");
+    }
+
+    const response = await fetch(path, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": tg.initData,
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.detail || "Request failed.");
+    }
+
+    return data;
+}
+
+document.getElementById("createForm").addEventListener(
+    "submit",
+    async (event) => {
+        event.preventDefault();
+
+        const button = document.getElementById("createButton");
+        const result = document.getElementById("activationResult");
+
+        button.disabled = true;
+        button.textContent = "Generating...";
+        result.classList.add("hidden");
+        latestActivationCode = "";
+
+        try {
+            const data = await adminRequest("/api/admin/users", {
+                method: "POST",
+                body: JSON.stringify({
+                    username: document.getElementById("newUsername").value.trim(),
+                    password: document.getElementById("newPassword").value,
+                    duration_days: Number(document.getElementById("duration").value)
+                })
+            });
+
+            latestActivationCode = data.activation_code;
+
+            document.getElementById("activationCode").textContent =
+                latestActivationCode;
+
+            result.classList.remove("hidden");
+
+            document.getElementById("newPassword").value = "";
+
+            showMessage(
+                "createMessage",
+                "Account created successfully. Send the username, password and activation code to the customer securely.",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage("createMessage", error.message, "error");
+        } finally {
+            button.disabled = false;
+            button.textContent = "Generate access";
+        }
+    }
+);
+
+async function copyActivationCode() {
+    if (!latestActivationCode) return;
+
+    try {
+        await navigator.clipboard.writeText(latestActivationCode);
+        showMessage("createMessage", "Activation code copied.", "success");
+    } catch (error) {
+        showMessage(
+            "createMessage",
+            "Clipboard unavailable. Select and copy the code manually.",
+            "error"
+        );
+    }
+}
+
+function formatDate(timestamp) {
+    if (!timestamp) return "Not activated";
+
+    return new Date(timestamp * 1000).toLocaleString();
+}
+
+async function loadUsers() {
+    const list = document.getElementById("usersList");
+
+    list.textContent = "Loading customers...";
+
+    try {
+        const data = await adminRequest("/api/admin/users");
+
+        list.innerHTML = "";
+
+        if (!data.users || data.users.length === 0) {
+            list.textContent = "No customer accounts yet.";
+            return;
+        }
+
+        data.users.forEach(user => {
+            const card = document.createElement("div");
+            card.className = "user";
+
+            const head = document.createElement("div");
+            head.className = "user-head";
+
+            const username = document.createElement("div");
+            username.className = "username";
+            username.textContent = user.username;
+
+            const status = document.createElement("span");
+            status.className = "status " + user.status;
+            status.textContent = user.status;
+
+            head.appendChild(username);
+            head.appendChild(status);
+
+            const details = document.createElement("div");
+            details.className = "details";
+
+            details.textContent =
+                "Created: " + formatDate(user.created_at) +
+                "\nActivated: " + formatDate(user.activated_at) +
+                "\nExpires: " + formatDate(user.expires_at) +
+                "\nOriginal duration: " + user.duration_days + " days";
+
+            card.appendChild(head);
+            card.appendChild(details);
+
+            if (user.status !== "revoked") {
+                const actions = document.createElement("div");
+                actions.className = "actions";
+
+                const extend = document.createElement("button");
+                extend.className = "secondary";
+                extend.textContent = "+30 days";
+                extend.onclick = () => extendUser(user.username, 30);
+
+                const customExtend = document.createElement("button");
+                customExtend.className = "secondary";
+                customExtend.textContent = "Custom extension";
+                customExtend.onclick = () => customExtension(user.username);
+
+                const revoke = document.createElement("button");
+                revoke.className = "danger";
+                revoke.textContent = "Revoke";
+                revoke.onclick = () => revokeUser(user.username);
+
+                actions.appendChild(extend);
+                actions.appendChild(customExtend);
+                actions.appendChild(revoke);
+
+                card.appendChild(actions);
+            }
+
+            list.appendChild(card);
+        });
+
+        showMessage(
+            "usersMessage",
+            data.users.length + " customer accounts found.",
+            "success"
+        );
+
+    } catch (error) {
+        list.textContent = "";
+        showMessage("usersMessage", error.message, "error");
+    }
+}
+
+async function extendUser(username, days) {
+    if (!confirm("Extend " + username + " by " + days + " days?")) return;
+
+    try {
+        await adminRequest(
+            "/api/admin/users/" + encodeURIComponent(username) + "/extend",
+            {
+                method: "POST",
+                body: JSON.stringify({days})
+            }
+        );
+
+        await loadUsers();
+        showMessage("usersMessage", "License extended successfully.", "success");
+
+    } catch (error) {
+        showMessage("usersMessage", error.message, "error");
+    }
+}
+
+async function customExtension(username) {
+    const answer = prompt("How many days should be added?");
+
+    if (answer === null) return;
+
+    const days = Number(answer);
+
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+        alert("Enter a whole number between 1 and 3650.");
+        return;
+    }
+
+    await extendUser(username, days);
+}
+
+async function revokeUser(username) {
+    if (!confirm(
+        "Permanently revoke access for " + username +
+        "? Existing sessions will stop working."
+    )) return;
+
+    try {
+        await adminRequest(
+            "/api/admin/users/" + encodeURIComponent(username) + "/revoke",
+            {method: "POST"}
+        );
+
+        await loadUsers();
+        showMessage("usersMessage", "Account access revoked.", "success");
+
+    } catch (error) {
+        showMessage("usersMessage", error.message, "error");
+    }
+}
+</script>
+</body>
+</html>
