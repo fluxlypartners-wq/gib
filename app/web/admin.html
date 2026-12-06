@@ -94,14 +94,11 @@ button:disabled {opacity:.5;cursor:not-allowed}
 .status.protected {background:#28351f;color:#b7ee85}
 .meta {font-size:12px;color:var(--muted);line-height:1.8}
 .actions {display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.protected-box {
+.protected-info {
     border:1px solid #4b5c35;background:#151c10;
-    border-radius:10px;padding:16px;margin-bottom:18px
+    border-radius:9px;padding:12px;margin-top:12px;
+    color:#b8c5a6;font-size:12px;line-height:1.7
 }
-.protected-box p {
-    color:#b8c5a6;font-size:12px;line-height:1.6
-}
-.protected-box h3 {color:#c4ee91}
 .credentials {
     display:none;margin-top:18px;padding:16px;
     border:1px solid #4b5c35;background:#151c10;border-radius:10px
@@ -115,12 +112,6 @@ button:disabled {opacity:.5;cursor:not-allowed}
 .warning {color:#e6b96b;font-size:12px;line-height:1.6;margin-top:12px}
 .empty {color:var(--muted);font-size:13px;padding:15px 0}
 .footer {text-align:center;font-size:10px;color:#555;margin-top:25px}
-.diagnostic {
-    background:#151515;border:1px solid #333;border-radius:8px;
-    padding:12px;margin-top:14px;font-size:12px;
-    line-height:1.7;overflow-wrap:anywhere
-}
-.diagnostic strong {color:#ddd}
 </style>
 </head>
 
@@ -163,18 +154,22 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
     <div id="createdCredentials" class="credentials">
         <h3>ACCOUNT CREATED</h3>
+
         <div class="credential-row">
             <div class="credential-label">USERNAME</div>
             <div class="credential-value" id="createdUsername"></div>
         </div>
+
         <div class="credential-row">
             <div class="credential-label">PASSWORD</div>
             <div class="credential-value" id="createdPassword"></div>
         </div>
+
         <div class="credential-row">
             <div class="credential-label">ACTIVATION CODE</div>
             <div class="credential-value" id="createdCode"></div>
         </div>
+
         <button class="secondary" onclick="copyCredentials()">COPY ALL CREDENTIALS</button>
         <p class="warning">Save these credentials now. The activation code is displayed only once.</p>
     </div>
@@ -182,81 +177,43 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
 <section class="panel" id="customersPanel">
     <h2>CUSTOMER MANAGEMENT</h2>
+
     <button class="secondary" onclick="loadUsers()">REFRESH CUSTOMERS</button>
+
     <div id="usersMessage" class="message"></div>
+
     <div id="usersList" style="margin-top:15px">
         <div class="empty">Loading customers...</div>
     </div>
 </section>
 
-<section class="panel" id="protectedPanel">
-    <div class="protected-box">
-        <h3>PERMANENT ACCOUNT</h3>
-        <p>
-            Username: <strong>baseball</strong><br>
-            Permission: <strong>VIEW MATCHES — PERMANENT</strong><br>
-            License expiration: <strong>NONE</strong><br>
-            Protection: <strong>OWNER ONLY</strong>
-        </p>
-
-        <button class="danger" id="recreateButton" onclick="recreateProtectedAccount()">
-            DELETE & RECREATE BASEBALL ACCOUNT
-        </button>
-
-        <p class="warning">
-            This operation replaces the existing protected account and
-            deletes its sessions. Other customer accounts are not affected.
-        </p>
-    </div>
-
-    <div id="protectedMessage" class="message"></div>
-
-    <div class="diagnostic" id="diagnostic">
-        <strong>DIAGNOSTICS</strong><br>
-        Status: Waiting for action.
-    </div>
-
-    <div id="protectedCredentials" class="credentials">
-        <h3>NEW BASEBALL ACCOUNT</h3>
-        <div class="credential-row">
-            <div class="credential-label">USERNAME</div>
-            <div class="credential-value" id="protectedUsername"></div>
-        </div>
-        <div class="credential-row">
-            <div class="credential-label">PASSWORD</div>
-            <div class="credential-value" id="protectedPassword"></div>
-        </div>
-        <div class="credential-row">
-            <div class="credential-label">ACTIVATION CODE</div>
-            <div class="credential-value" id="protectedCode"></div>
-        </div>
-        <div class="credential-row">
-            <div class="credential-label">PERMISSION</div>
-            <div class="credential-value">PERMANENT VIEW MATCHES</div>
-        </div>
-        <button class="secondary" onclick="copyProtectedCredentials()">COPY ALL CREDENTIALS</button>
-        <p class="warning">Save these credentials immediately. The activation code cannot be recovered later.</p>
-    </div>
-</section>
-
 <section class="panel" id="resetCredentialsPanel">
     <h2>RESET ACCOUNT CREDENTIALS</h2>
+
     <div class="credentials" id="resetCredentials" style="display:block">
         <div class="credential-row">
             <div class="credential-label">USERNAME</div>
             <div class="credential-value" id="resetUsername"></div>
         </div>
+
         <div class="credential-row">
             <div class="credential-label">NEW PASSWORD</div>
             <div class="credential-value" id="resetPassword"></div>
         </div>
+
         <div class="credential-row" id="resetCodeRow">
             <div class="credential-label">NEW ACTIVATION CODE</div>
             <div class="credential-value" id="resetCode"></div>
         </div>
+
         <button class="secondary" onclick="copyResetCredentials()">COPY CREDENTIALS</button>
-        <p class="warning">Save these credentials now. The new password is shown only once. All previous sessions have been invalidated.</p>
+
+        <p class="warning">
+            Save these credentials now. The new password is shown only once.
+            All previous sessions have been invalidated.
+        </p>
     </div>
+
     <button class="secondary" onclick="switchTab('customers')">BACK TO CUSTOMERS</button>
 </section>
 
@@ -272,16 +229,7 @@ if (tg) {
 }
 
 let createdAccount = null;
-let protectedAccount = null;
 let resetAccount = null;
-
-function diagnostic(message) {
-    const element = document.getElementById("diagnostic");
-    if (element) {
-        element.innerHTML = "<strong>DIAGNOSTICS</strong><br>";
-        element.appendChild(document.createTextNode("Status: " + message));
-    }
-}
 
 function initData() {
     return tg?.initData || "";
@@ -291,7 +239,9 @@ async function adminRequest(url, options = {}) {
     const data = initData();
 
     if (!data) {
-        throw new Error("Telegram authorization unavailable. Open the Mini App through Telegram.");
+        throw new Error(
+            "Telegram authorization unavailable. Open the Mini App through Telegram."
+        );
     }
 
     const response = await fetch(url, {
@@ -309,25 +259,43 @@ async function adminRequest(url, options = {}) {
     try {
         result = JSON.parse(raw);
     } catch {
-        throw new Error("Server returned HTTP " + response.status + " with an invalid response: " + raw.slice(0, 300));
+        throw new Error(
+            "Server returned HTTP " + response.status +
+            " with an invalid response: " + raw.slice(0, 300)
+        );
     }
 
     if (!response.ok) {
-        throw new Error("HTTP " + response.status + ": " + (result.detail || result.message || raw));
+        throw new Error(
+            "HTTP " + response.status + ": " +
+            (result.detail || result.message || raw)
+        );
     }
 
     return result;
 }
 
 function switchTab(tab) {
-    ["create", "customers", "protected", "resetCredentials"].forEach(name => {
-        document.getElementById(name + "Panel").classList.toggle("active", name === tab);
+    ["create", "customers", "resetCredentials"].forEach(name => {
+        document.getElementById(name + "Panel").classList.toggle(
+            "active",
+            name === tab
+        );
     });
 
-    document.getElementById("createTab").classList.toggle("active", tab === "create");
-    document.getElementById("customersTab").classList.toggle("active", tab === "customers");
+    document.getElementById("createTab").classList.toggle(
+        "active",
+        tab === "create"
+    );
 
-    if (tab === "customers") loadUsers();
+    document.getElementById("customersTab").classList.toggle(
+        "active",
+        tab === "customers"
+    );
+
+    if (tab === "customers") {
+        loadUsers();
+    }
 }
 
 function showMessage(id, message, type) {
@@ -336,16 +304,38 @@ function showMessage(id, message, type) {
     element.className = "message " + type;
 }
 
+function clearMessage(id) {
+    const element = document.getElementById(id);
+    element.textContent = "";
+    element.className = "message";
+}
+
 async function createAccount() {
     const button = document.getElementById("createButton");
+
     const username = document.getElementById("newUsername").value.trim();
     const password = document.getElementById("newPassword").value;
-    const duration_days = Number(document.getElementById("duration").value);
+    const duration_days = Number(
+        document.getElementById("duration").value
+    );
 
     document.getElementById("createdCredentials").style.display = "none";
 
     if (!username || !password) {
-        showMessage("createMessage", "Enter a username and password.", "error");
+        showMessage(
+            "createMessage",
+            "Enter a username and password.",
+            "error"
+        );
+        return;
+    }
+
+    if (username.toLowerCase() === "baseball") {
+        showMessage(
+            "createMessage",
+            "This username is reserved and cannot be created as a customer account.",
+            "error"
+        );
         return;
     }
 
@@ -355,7 +345,11 @@ async function createAccount() {
     try {
         const result = await adminRequest("/api/admin/users", {
             method: "POST",
-            body: JSON.stringify({ username, password, duration_days })
+            body: JSON.stringify({
+                username,
+                password,
+                duration_days
+            })
         });
 
         createdAccount = {
@@ -364,17 +358,29 @@ async function createAccount() {
             activation_code: result.activation_code
         };
 
-        document.getElementById("createdUsername").textContent = createdAccount.username;
-        document.getElementById("createdPassword").textContent = createdAccount.password;
-        document.getElementById("createdCode").textContent = createdAccount.activation_code;
+        document.getElementById("createdUsername").textContent =
+            createdAccount.username;
+
+        document.getElementById("createdPassword").textContent =
+            createdAccount.password;
+
+        document.getElementById("createdCode").textContent =
+            createdAccount.activation_code;
+
         document.getElementById("createdCredentials").style.display = "block";
 
         document.getElementById("newUsername").value = "";
         document.getElementById("newPassword").value = "";
 
-        showMessage("createMessage", "Account created successfully.", "success");
+        showMessage(
+            "createMessage",
+            "Account created successfully.",
+            "success"
+        );
+
     } catch (error) {
         showMessage("createMessage", error.message, "error");
+
     } finally {
         button.disabled = false;
         button.textContent = "CREATE ACCOUNT";
@@ -383,23 +389,34 @@ async function createAccount() {
 
 async function loadUsers() {
     const list = document.getElementById("usersList");
+
+    clearMessage("usersMessage");
     list.innerHTML = '<div class="empty">Loading...</div>';
 
     try {
         const result = await adminRequest("/api/admin/users");
+
         list.innerHTML = "";
 
         const users = result.users || [];
 
         if (!users.length) {
-            list.innerHTML = '<div class="empty">No customer accounts found.</div>';
+            list.innerHTML =
+                '<div class="empty">No customer accounts found.</div>';
             return;
         }
 
         let protectedFound = false;
 
         users.forEach(user => {
-            if (user.username.toLowerCase() === "baseball" && user.protected) {
+            const usernameLower = String(user.username || "").toLowerCase();
+
+            // Treat the reserved username as protected even if an old
+            // database row is missing its protected flag.
+            const isProtected =
+                usernameLower === "baseball" || user.protected === true;
+
+            if (usernameLower === "baseball") {
                 protectedFound = true;
             }
 
@@ -415,38 +432,54 @@ async function loadUsers() {
 
             const status = document.createElement("div");
             status.className = "status";
-            status.textContent = user.status || "unknown";
+            status.textContent = isProtected
+                ? "PROTECTED"
+                : (user.status || "unknown");
 
-            if (user.protected) status.classList.add("protected");
+            if (isProtected) {
+                status.classList.add("protected");
+            }
 
             top.append(username, status);
 
             const meta = document.createElement("div");
             meta.className = "meta";
-            meta.textContent = "Duration: " + user.duration_days + " days";
+
+            const duration = document.createElement("div");
+            duration.textContent = isProtected
+                ? "Duration: Lifetime"
+                : "Duration: " + user.duration_days + " days";
 
             const expiry = document.createElement("div");
-            expiry.textContent = user.protected ? "Expiration: Never" : "Expires: " + formatDate(user.expires_at);
+            expiry.textContent = isProtected
+                ? "Expiration: Never"
+                : "Expires: " + formatDate(user.expires_at);
 
             const permission = document.createElement("div");
-            permission.textContent = user.view_matches_permanent
+            permission.textContent = isProtected || user.view_matches_permanent
                 ? "Permission: Permanent VIEW MATCHES"
                 : "Permission: Standard license";
 
-            meta.append(expiry, permission);
+            meta.append(duration, expiry, permission);
             card.append(top, meta);
 
-            const actions = document.createElement("div");
-            actions.className = "actions";
+            if (isProtected) {
+                const info = document.createElement("div");
+                info.className = "protected-info";
+                info.textContent =
+                    "Protected owner account. Password reset, license extension, " +
+                    "revocation and account recreation are disabled.";
+                card.append(info);
 
-            const reset = document.createElement("button");
-            reset.className = "secondary small";
-            reset.textContent = "RESET PASSWORD";
-            reset.onclick = () => resetUserPassword(user.username);
+            } else {
+                const actions = document.createElement("div");
+                actions.className = "actions";
 
-            actions.append(reset);
+                const reset = document.createElement("button");
+                reset.className = "secondary small";
+                reset.textContent = "RESET PASSWORD";
+                reset.onclick = () => resetUserPassword(user.username);
 
-            if (!user.protected) {
                 const extend = document.createElement("button");
                 extend.className = "secondary small";
                 extend.textContent = "+30 DAYS";
@@ -457,22 +490,21 @@ async function loadUsers() {
                 revoke.textContent = "REVOKE";
                 revoke.onclick = () => revokeUser(user.username);
 
-                actions.append(extend, revoke);
+                actions.append(reset, extend, revoke);
+                card.append(actions);
             }
 
-            card.append(actions);
             list.append(card);
         });
 
-        document.getElementById("protectedPanel").style.display = "block";
-
         if (!protectedFound) {
-            showMessage("usersMessage", "Protected baseball account not found. Do not recreate it yet.", "error");
-        } else {
-            const message = document.getElementById("usersMessage");
-            message.className = "message";
-            message.textContent = "";
+            showMessage(
+                "usersMessage",
+                "The protected baseball account was not returned by the server. No account recreation will be attempted.",
+                "error"
+            );
         }
+
     } catch (error) {
         list.innerHTML = "";
         showMessage("usersMessage", error.message, "error");
@@ -481,34 +513,52 @@ async function loadUsers() {
 
 function formatDate(timestamp) {
     if (!timestamp) return "Not activated";
+
     return new Date(timestamp * 1000).toLocaleString();
 }
 
 async function resetUserPassword(username) {
+    // Client-side protection. The server independently enforces this too.
+    if (String(username).trim().toLowerCase() === "baseball") {
+        alert("The protected account cannot have its password reset.");
+        return;
+    }
+
     if (!confirm(
         "Reset the password for " + username + "?\n\n" +
         "The old password and all active sessions will stop working."
-    )) return;
+    )) {
+        return;
+    }
 
     try {
         const result = await adminRequest(
-            "/api/admin/users/" + encodeURIComponent(username) + "/reset-password",
+            "/api/admin/users/" +
+            encodeURIComponent(username) +
+            "/reset-password",
             { method: "POST" }
         );
 
         if (!result.success || !result.credentials?.password) {
-            throw new Error("The server did not return the new credentials.");
+            throw new Error(
+                "The server did not return the new credentials."
+            );
         }
 
         resetAccount = result.credentials;
 
-        document.getElementById("resetUsername").textContent = resetAccount.username;
-        document.getElementById("resetPassword").textContent = resetAccount.password;
+        document.getElementById("resetUsername").textContent =
+            resetAccount.username;
+
+        document.getElementById("resetPassword").textContent =
+            resetAccount.password;
 
         const codeRow = document.getElementById("resetCodeRow");
 
         if (resetAccount.activation_code) {
-            document.getElementById("resetCode").textContent = resetAccount.activation_code;
+            document.getElementById("resetCode").textContent =
+                resetAccount.activation_code;
+
             codeRow.style.display = "block";
         } else {
             codeRow.style.display = "none";
@@ -526,90 +576,66 @@ async function resetUserPassword(username) {
 }
 
 async function extendUser(username) {
-    const answer = prompt("How many days should be added to " + username + "?");
+    if (String(username).trim().toLowerCase() === "baseball") {
+        alert("The protected account cannot be extended.");
+        return;
+    }
+
+    const answer = prompt(
+        "How many days should be added to " + username + "?"
+    );
+
     if (answer === null) return;
 
     const days = Number(answer);
+
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
         alert("Enter a number between 1 and 3650.");
         return;
     }
 
     try {
-        await adminRequest("/api/admin/users/" + encodeURIComponent(username) + "/extend", {
-            method: "POST",
-            body: JSON.stringify({ days })
-        });
+        await adminRequest(
+            "/api/admin/users/" +
+            encodeURIComponent(username) +
+            "/extend",
+            {
+                method: "POST",
+                body: JSON.stringify({ days })
+            }
+        );
+
         alert("License extended.");
         await loadUsers();
+
     } catch (error) {
         alert(error.message);
     }
 }
 
 async function revokeUser(username) {
-    if (!confirm("Revoke account " + username + "?")) return;
+    if (String(username).trim().toLowerCase() === "baseball") {
+        alert("The protected account cannot be revoked.");
+        return;
+    }
+
+    if (!confirm("Revoke account " + username + "?")) {
+        return;
+    }
 
     try {
-        await adminRequest("/api/admin/users/" + encodeURIComponent(username) + "/revoke", {
-            method: "POST"
-        });
+        await adminRequest(
+            "/api/admin/users/" +
+            encodeURIComponent(username) +
+            "/revoke",
+            { method: "POST" }
+        );
+
         alert("Account revoked.");
         await loadUsers();
+
     } catch (error) {
         alert(error.message);
-    }
-}
-
-async function recreateProtectedAccount() {
-    diagnostic("RECREATE FUNCTION STARTED.");
-
-    if (!confirm("WARNING: This will delete the current baseball account and all its sessions. Continue?")) {
-        diagnostic("Cancelled at first confirmation.");
-        return;
-    }
-
-    const confirmation = prompt('Type "RECREATE BASEBALL" to confirm.');
-
-    if (confirmation?.trim().toUpperCase() !== "RECREATE BASEBALL") {
-        diagnostic("Confirmation text did not match.");
-        alert("Confirmation did not match. Nothing was changed.");
-        return;
-    }
-
-    const button = document.getElementById("recreateButton");
-    button.disabled = true;
-    button.textContent = "RECREATING...";
-
-    document.getElementById("protectedCredentials").style.display = "none";
-
-    try {
-        const result = await adminRequest("/api/admin/protected-account/recreate", {
-            method: "POST"
-        });
-
-        if (!result.success || !result.credentials) {
-            throw new Error("Server did not confirm successful recreation.");
-        }
-
-        protectedAccount = result.credentials;
-
-        document.getElementById("protectedUsername").textContent = protectedAccount.username;
-        document.getElementById("protectedPassword").textContent = protectedAccount.password;
-        document.getElementById("protectedCode").textContent = protectedAccount.activation_code;
-        document.getElementById("protectedCredentials").style.display = "block";
-
-        showMessage("protectedMessage", "Account recreated successfully.", "success");
-        diagnostic("SUCCESS. New credentials received.");
-
-        await loadUsers();
-
-    } catch (error) {
-        diagnostic("ERROR: " + error.message);
-        showMessage("protectedMessage", error.message, "error");
-    } finally {
-        button.disabled = false;
-        button.textContent = "DELETE & RECREATE BASEBALL ACCOUNT";
     }
 }
 
@@ -617,6 +643,7 @@ async function copyText(text) {
     try {
         await navigator.clipboard.writeText(text);
         alert("Copied.");
+
     } catch {
         prompt("Copy your credentials:", text);
     }
@@ -624,20 +651,11 @@ async function copyText(text) {
 
 function copyCredentials() {
     if (!createdAccount) return;
+
     copyText(
         "Username: " + createdAccount.username +
         "\nPassword: " + createdAccount.password +
         "\nActivation code: " + createdAccount.activation_code
-    );
-}
-
-function copyProtectedCredentials() {
-    if (!protectedAccount) return;
-    copyText(
-        "Username: " + protectedAccount.username +
-        "\nPassword: " + protectedAccount.password +
-        "\nActivation code: " + protectedAccount.activation_code +
-        "\nPermission: Permanent VIEW MATCHES"
     );
 }
 
@@ -657,18 +675,19 @@ function copyResetCredentials() {
 
 (async function initialize() {
     try {
-        diagnostic("Checking administrator session.");
-
         await adminRequest("/api/admin/session");
-
-        diagnostic("Administrator session verified.");
         await loadUsers();
 
     } catch (error) {
         document.body.innerHTML = "";
+
         const box = document.createElement("div");
-        box.style.cssText = "padding:25px;color:#ff7777;font-family:Arial;white-space:pre-wrap";
-        box.textContent = "ADMIN ACCESS DENIED\n\n" + error.message;
+        box.style.cssText =
+            "padding:25px;color:#ff7777;font-family:Arial;white-space:pre-wrap";
+
+        box.textContent =
+            "ADMIN ACCESS DENIED\n\n" + error.message;
+
         document.body.append(box);
     }
 })();
