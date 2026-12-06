@@ -115,27 +115,40 @@ class ExtendUserRequest(BaseModel):
 # --------------------------------------------------
 
 def verify_telegram_init_data(init_data: str) -> dict:
+    """
+    Verify Telegram Mini App initData using the bot token.
+
+    This function also verifies that the Telegram user is
+    the configured administrator.
+    """
 
     if not init_data:
         raise HTTPException(
-            401,
-            "Telegram authorization required."
+            status_code=401,
+            detail="Telegram authorization required.",
         )
 
     try:
-        values = dict(
-            parse_qsl(
-                init_data,
-                keep_blank_values=True,
-            )
+        pairs = parse_qsl(
+            init_data,
+            keep_blank_values=True,
+            strict_parsing=True,
         )
+
+        values = {}
+
+        for key, value in pairs:
+            if key in values:
+                raise ValueError("Duplicate Telegram field.")
+
+            values[key] = value
 
         received_hash = values.pop("hash")
 
     except (ValueError, KeyError):
         raise HTTPException(
-            401,
-            "Invalid Telegram authorization."
+            status_code=401,
+            detail="Invalid Telegram authorization data.",
         )
 
     data_check_string = "\n".join(
@@ -143,17 +156,19 @@ def verify_telegram_init_data(init_data: str) -> dict:
         for key, value in sorted(values.items())
     )
 
-    # Correct Telegram Web App HMAC verification
+    # Telegram Web App HMAC:
+    # key = "WebAppData"
+    # message = bot token
 
     secret_key = hmac.new(
-        settings.telegram_bot_token.encode(),
         b"WebAppData",
+        settings.telegram_bot_token.encode("utf-8"),
         hashlib.sha256,
     ).digest()
 
     calculated_hash = hmac.new(
         secret_key,
-        data_check_string.encode(),
+        data_check_string.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
 
@@ -162,25 +177,29 @@ def verify_telegram_init_data(init_data: str) -> dict:
         received_hash,
     ):
         raise HTTPException(
-            401,
-            "Invalid Telegram signature."
+            status_code=401,
+            detail="Invalid Telegram signature.",
         )
 
     try:
-        auth_date = int(
-            values.get("auth_date", "0")
-        )
+        auth_date = int(values.get("auth_date", "0"))
 
     except ValueError:
         raise HTTPException(
-            401,
-            "Invalid Telegram authorization date."
+            status_code=401,
+            detail="Invalid Telegram authorization date.",
         )
 
-    if auth_date <= 0 or time.time() - auth_date > 86400:
+    current_time = int(time.time())
+
+    if (
+        auth_date <= 0
+        or current_time - auth_date > 86400
+        or auth_date > current_time + 60
+    ):
         raise HTTPException(
-            401,
-            "Telegram authorization expired."
+            status_code=401,
+            detail="Telegram authorization expired. Reopen the Mini App.",
         )
 
     try:
@@ -194,8 +213,8 @@ def verify_telegram_init_data(init_data: str) -> dict:
         json.JSONDecodeError,
     ):
         raise HTTPException(
-            401,
-            "Invalid Telegram user."
+            status_code=401,
+            detail="Invalid Telegram user.",
         )
 
     if user_id != settings.telegram_admin_id:
@@ -205,8 +224,8 @@ def verify_telegram_init_data(init_data: str) -> dict:
         )
 
         raise HTTPException(
-            403,
-            "Administrator access required."
+            status_code=403,
+            detail="Administrator access required.",
         )
 
     logger.info(
@@ -217,12 +236,12 @@ def verify_telegram_init_data(init_data: str) -> dict:
     return user
 
 
-def require_admin(init_data: str | None):
+def require_admin(init_data: str | None) -> dict:
 
     if not init_data:
         raise HTTPException(
-            401,
-            "Telegram authorization required."
+            status_code=401,
+            detail="Telegram authorization required.",
         )
 
     return verify_telegram_init_data(init_data)
@@ -241,8 +260,8 @@ def require_member(
         or not authorization.startswith("Bearer ")
     ):
         raise HTTPException(
-            401,
-            "Please log in."
+            status_code=401,
+            detail="Please log in.",
         )
 
     token = authorization[7:].strip()
@@ -251,8 +270,8 @@ def require_member(
 
     if not user:
         raise HTTPException(
-            401,
-            "Session expired or license inactive."
+            status_code=401,
+            detail="Session expired or license inactive.",
         )
 
     return user
@@ -424,8 +443,8 @@ async def build_report(
 
     if not fixture:
         raise HTTPException(
-            404,
-            "Match not found. Refresh the fixtures list."
+            status_code=404,
+            detail="Match not found. Refresh the fixtures list.",
         )
 
     cache_key = fixture["id"]
@@ -457,16 +476,16 @@ async def build_report(
         )
 
         raise HTTPException(
-            502,
-            "Injury data is temporarily unavailable."
+            status_code=502,
+            detail="Injury data is temporarily unavailable.",
         )
 
     errors = result.get("errors") or []
 
     if errors:
         raise HTTPException(
-            502,
-            "The injury provider returned an error. Please try again later."
+            status_code=502,
+            detail="The injury provider returned an error. Please try again later.",
         )
 
     injuries = result.get("injuries") or []
@@ -503,6 +522,9 @@ async def index():
 @api.get("/admin")
 async def admin_page():
 
+    # The HTML itself contains no customer records.
+    # All sensitive operations are protected by admin API checks.
+
     return FileResponse(
         WEB_DIR / "admin.html"
     )
@@ -529,6 +551,36 @@ async def public_config():
 
 
 # --------------------------------------------------
+# ADMIN SESSION CHECK
+# --------------------------------------------------
+
+@api.get("/api/admin/session")
+async def admin_session(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    """
+    Called as soon as the Mini App opens.
+
+    This endpoint does not require a customer login.
+    It only grants admin access to the configured Telegram ID.
+    """
+
+    telegram_user = require_admin(
+        x_telegram_init_data
+    )
+
+    return {
+        "authenticated": True,
+        "is_admin": True,
+        "telegram_user": {
+            "id": telegram_user["id"],
+            "username": telegram_user.get("username"),
+            "first_name": telegram_user.get("first_name"),
+        },
+    }
+
+
+# --------------------------------------------------
 # MEMBER LOGIN
 # --------------------------------------------------
 
@@ -547,8 +599,8 @@ async def login(data: LoginRequest):
     except ValueError as exc:
 
         raise HTTPException(
-            401,
-            str(exc),
+            status_code=401,
+            detail=str(exc),
         )
 
     return {
@@ -615,8 +667,8 @@ async def games(
         )
 
         raise HTTPException(
-            502,
-            "Fixtures are temporarily unavailable."
+            status_code=502,
+            detail="Fixtures are temporarily unavailable.",
         )
 
     return {
@@ -656,6 +708,12 @@ async def publish(
         x_telegram_init_data
     )
 
+    if telegram_app is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Telegram bot is not ready.",
+        )
+
     report_data = await build_report(
         data.fixture_id
     )
@@ -674,8 +732,8 @@ async def publish(
         )
 
         raise HTTPException(
-            502,
-            "Could not publish the report."
+            status_code=502,
+            detail="Could not publish the report.",
         )
 
     return {
@@ -727,8 +785,8 @@ async def admin_create_user(
     except ValueError as exc:
 
         raise HTTPException(
-            400,
-            str(exc),
+            status_code=400,
+            detail=str(exc),
         )
 
     return user
@@ -756,8 +814,8 @@ async def admin_extend_user(
     except ValueError as exc:
 
         raise HTTPException(
-            400,
-            str(exc),
+            status_code=400,
+            detail=str(exc),
         )
 
     return result
@@ -783,8 +841,8 @@ async def admin_revoke_user(
     except ValueError as exc:
 
         raise HTTPException(
-            404,
-            str(exc),
+            status_code=404,
+            detail=str(exc),
         )
 
     return {
