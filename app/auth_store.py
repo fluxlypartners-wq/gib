@@ -51,6 +51,13 @@ class AuthStore:
     def _is_protected(username: str) -> bool:
         return username.strip().casefold() == PROTECTED_USERNAME
 
+    @staticmethod
+    def _is_protected_user(user) -> bool:
+        return (
+            bool(user["protected"])
+            or user["username"].strip().casefold() == PROTECTED_USERNAME
+        )
+
     async def init(self):
         with self._connect() as db:
             db.executescript("""
@@ -105,6 +112,8 @@ class AuthStore:
                     ADD COLUMN protected INTEGER NOT NULL DEFAULT 0
                 """)
 
+            # Enforce permanent protection on the reserved account.
+            # This does not recreate the account or change its password.
             db.execute("""
                 UPDATE users
                 SET protected = 1,
@@ -123,108 +132,6 @@ class AuthStore:
             .upper()
         )
         return password, activation_code
-
-    def _insert_protected_account(
-        self,
-        db,
-        username: str,
-        password: str,
-        activation_code: str,
-    ):
-        salt = secrets.token_bytes(16)
-        password_hash = self._hash_password(password, salt)
-        activation_hash = self._hash_value(
-            self._normalize_activation_code(activation_code)
-        )
-
-        now = self._now()
-
-        cursor = db.execute(
-            """
-            INSERT INTO users (
-                username,
-                password_salt,
-                password_hash,
-                activation_hash,
-                duration_days,
-                created_at,
-                activated_at,
-                expires_at,
-                revoked,
-                view_matches_permanent,
-                protected
-            )
-            VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 0, 1, 1)
-            """,
-            (
-                username,
-                salt.hex(),
-                password_hash,
-                activation_hash,
-                3650,
-                now,
-            ),
-        )
-
-        return cursor.lastrowid
-
-    def recreate_protected_account(self) -> dict:
-        username = PROTECTED_USERNAME
-        password, activation_code = self._generate_credentials()
-
-        with self._connect() as db:
-            try:
-                db.execute("BEGIN IMMEDIATE")
-
-                existing = db.execute(
-                    """
-                    SELECT id
-                    FROM users
-                    WHERE username = ? COLLATE NOCASE
-                    """,
-                    (username,),
-                ).fetchone()
-
-                if not existing:
-                    raise ValueError(
-                        "The protected baseball account does not exist."
-                    )
-
-                old_id = existing["id"]
-
-                db.execute(
-                    "DELETE FROM sessions WHERE user_id = ?",
-                    (old_id,),
-                )
-
-                db.execute(
-                    "DELETE FROM users WHERE id = ?",
-                    (old_id,),
-                )
-
-                new_id = self._insert_protected_account(
-                    db,
-                    username,
-                    password,
-                    activation_code,
-                )
-
-                db.commit()
-
-            except Exception:
-                db.rollback()
-                raise
-
-        return {
-            "id": new_id,
-            "username": username,
-            "password": password,
-            "activation_code": activation_code,
-            "duration_days": 3650,
-            "expires_at": None,
-            "protected": True,
-            "view_matches_permanent": True,
-        }
 
     def create_user(
         self,
@@ -247,8 +154,8 @@ class AuthStore:
 
         if self._is_protected(username):
             raise ValueError(
-                "The protected username can only be created "
-                "using the protected-account operation."
+                "The protected account already has reserved ownership. "
+                "It cannot be created through customer management."
             )
 
         if not 1 <= int(duration_days) <= 3650:
@@ -265,6 +172,7 @@ class AuthStore:
             .replace("_", "")
             .upper()
         )
+
         activation_hash = self._hash_value(
             self._normalize_activation_code(activation_code)
         )
@@ -306,17 +214,16 @@ class AuthStore:
         }
 
     def reset_user_password(self, username: str) -> dict:
-        """
-        Generate a new password for an existing account.
-
-        Existing sessions are invalidated.
-        License duration and activation status are preserved.
-        Pending accounts receive a new activation code.
-        """
         username = username.strip()
 
         if not username:
             raise ValueError("Username is required.")
+
+        if self._is_protected(username):
+            raise ValueError(
+                "The protected baseball account cannot have its "
+                "password or credentials reset."
+            )
 
         new_password = secrets.token_urlsafe(18)
         salt = secrets.token_bytes(16)
@@ -328,7 +235,7 @@ class AuthStore:
 
                 user = db.execute(
                     """
-                    SELECT id, username, activated_at
+                    SELECT id, username, activated_at, protected
                     FROM users
                     WHERE username = ? COLLATE NOCASE
                     """,
@@ -337,6 +244,12 @@ class AuthStore:
 
                 if not user:
                     raise ValueError("User not found.")
+
+                if self._is_protected_user(user):
+                    raise ValueError(
+                        "The protected baseball account cannot have its "
+                        "password or credentials reset."
+                    )
 
                 new_activation_code = None
                 new_activation_hash = None
@@ -348,6 +261,7 @@ class AuthStore:
                         .replace("_", "")
                         .upper()
                     )
+
                     new_activation_hash = self._hash_value(
                         self._normalize_activation_code(
                             new_activation_code
@@ -437,7 +351,7 @@ class AuthStore:
             ):
                 raise ValueError("Invalid username or password.")
 
-            protected = bool(user["protected"])
+            protected = self._is_protected_user(user)
 
             if user["revoked"] and not protected:
                 raise ValueError("This account has been revoked.")
@@ -468,10 +382,21 @@ class AuthStore:
                     UPDATE users
                     SET activated_at = ?,
                         expires_at = ?,
-                        activation_hash = NULL
+                        activation_hash = NULL,
+                        protected = CASE WHEN ? THEN 1 ELSE protected END,
+                        view_matches_permanent =
+                            CASE WHEN ? THEN 1 ELSE view_matches_permanent END,
+                        revoked = CASE WHEN ? THEN 0 ELSE revoked END
                     WHERE id = ?
                     """,
-                    (now, expires_at, user["id"]),
+                    (
+                        now,
+                        expires_at,
+                        int(protected),
+                        int(protected),
+                        int(protected),
+                        user["id"],
+                    ),
                 )
 
             elif not protected:
@@ -531,7 +456,7 @@ class AuthStore:
             if not row:
                 return None
 
-            protected = bool(row["protected"])
+            protected = self._is_protected_user(row)
 
             if row["revoked"] and not protected:
                 return None
@@ -555,10 +480,11 @@ class AuthStore:
             return {
                 "id": row["id"],
                 "username": row["username"],
-                "expires_at": row["expires_at"],
+                "expires_at": None if protected else row["expires_at"],
                 "protected": protected,
-                "view_matches_permanent": bool(
-                    row["view_matches_permanent"]
+                "view_matches_permanent": (
+                    True if protected
+                    else bool(row["view_matches_permanent"])
                 ),
             }
 
@@ -596,7 +522,7 @@ class AuthStore:
         result = []
 
         for row in rows:
-            protected = bool(row["protected"])
+            protected = self._is_protected_user(row)
 
             if protected:
                 status = "protected"
@@ -615,11 +541,12 @@ class AuthStore:
                 "duration_days": row["duration_days"],
                 "created_at": row["created_at"],
                 "activated_at": row["activated_at"],
-                "expires_at": row["expires_at"],
-                "revoked": bool(row["revoked"]),
+                "expires_at": None if protected else row["expires_at"],
+                "revoked": False if protected else bool(row["revoked"]),
                 "protected": protected,
-                "view_matches_permanent": bool(
-                    row["view_matches_permanent"]
+                "view_matches_permanent": (
+                    True if protected
+                    else bool(row["view_matches_permanent"])
                 ),
                 "status": status,
             })
@@ -649,9 +576,9 @@ class AuthStore:
             if not user:
                 raise ValueError("User not found.")
 
-            if user["protected"]:
+            if self._is_protected_user(user):
                 raise ValueError(
-                    "This protected account has permanent access."
+                    "This protected account already has permanent access."
                 )
 
             if user["revoked"]:
@@ -690,7 +617,7 @@ class AuthStore:
         with self._connect() as db:
             user = db.execute(
                 """
-                SELECT id, protected
+                SELECT id, username, protected
                 FROM users
                 WHERE username = ? COLLATE NOCASE
                 """,
@@ -700,7 +627,7 @@ class AuthStore:
             if not user:
                 raise ValueError("User not found.")
 
-            if user["protected"]:
+            if self._is_protected_user(user):
                 raise ValueError(
                     "This protected account cannot be revoked."
                 )
