@@ -1,0 +1,1 @@
+"""Basketball Injury Dashboard application."""
