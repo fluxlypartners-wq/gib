@@ -1,3 +1,4 @@
+
 import os
 from dataclasses import dataclass
 
@@ -12,6 +13,7 @@ class Settings:
     auth_database_path: str
     timezone: str
     session_days: int
+    contact_username: str
 
 
 def load_settings() -> Settings:
@@ -30,6 +32,11 @@ def load_settings() -> Settings:
             "Missing environment variables: " + ", ".join(missing)
         )
 
+    contact = os.getenv("CONTACT_USERNAME", "@YourContact").strip()
+
+    if contact and not contact.startswith("@"):
+        contact = "@" + contact
+
     return Settings(
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
         telegram_admin_id=int(os.environ["TELEGRAM_ADMIN_ID"]),
@@ -38,8 +45,9 @@ def load_settings() -> Settings:
         sportsapi_api_key=os.environ["SPORTSAPI_API_KEY"],
         auth_database_path=os.getenv(
             "AUTH_DATABASE_PATH",
-            "/data/auth.sqlite3",
+            "/data/auth.sqlite3"
         ),
         timezone=os.getenv("TIMEZONE", "Europe/Warsaw"),
         session_days=int(os.getenv("SESSION_DAYS", "7")),
+        contact_username=contact,
     )
