@@ -115,12 +115,6 @@ class ExtendUserRequest(BaseModel):
 # --------------------------------------------------
 
 def verify_telegram_init_data(init_data: str) -> dict:
-    """
-    Verify Telegram Mini App initData using the bot token.
-
-    This function also verifies that the Telegram user is
-    the configured administrator.
-    """
 
     if not init_data:
         raise HTTPException(
@@ -155,10 +149,6 @@ def verify_telegram_init_data(init_data: str) -> dict:
         f"{key}={value}"
         for key, value in sorted(values.items())
     )
-
-    # Telegram Web App HMAC:
-    # key = "WebAppData"
-    # message = bot token
 
     secret_key = hmac.new(
         b"WebAppData",
@@ -251,9 +241,7 @@ def require_admin(init_data: str | None) -> dict:
 # MEMBER AUTHENTICATION
 # --------------------------------------------------
 
-def require_member(
-    authorization: str | None,
-) -> dict:
+def require_member(authorization: str | None) -> dict:
 
     if (
         not authorization
@@ -426,9 +414,7 @@ def format_injury_report(
 # BUILD REPORT FOR SELECTED MATCH
 # --------------------------------------------------
 
-async def build_report(
-    fixture_id: str,
-) -> dict:
+async def build_report(fixture_id: str) -> dict:
 
     fixtures = await get_today_fixtures()
 
@@ -458,7 +444,6 @@ async def build_report(
         return cached["data"]
 
     try:
-
         result = await sports.get_injuries_for_fixtures([
             {
                 "id": fixture["id"],
@@ -522,9 +507,6 @@ async def index():
 @api.get("/admin")
 async def admin_page():
 
-    # The HTML itself contains no customer records.
-    # All sensitive operations are protected by admin API checks.
-
     return FileResponse(
         WEB_DIR / "admin.html"
     )
@@ -558,12 +540,6 @@ async def public_config():
 async def admin_session(
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    """
-    Called as soon as the Mini App opens.
-
-    This endpoint does not require a customer login.
-    It only grants admin access to the configured Telegram ID.
-    """
 
     telegram_user = require_admin(
         x_telegram_init_data
@@ -588,7 +564,6 @@ async def admin_session(
 async def login(data: LoginRequest):
 
     try:
-
         token = await asyncio.to_thread(
             auth.login,
             data.username,
@@ -597,7 +572,6 @@ async def login(data: LoginRequest):
         )
 
     except ValueError as exc:
-
         raise HTTPException(
             status_code=401,
             detail=str(exc),
@@ -630,7 +604,6 @@ async def logout(
         authorization
         and authorization.startswith("Bearer ")
     ):
-
         await asyncio.to_thread(
             auth.logout,
             authorization[7:].strip(),
@@ -656,7 +629,6 @@ async def games(
     )
 
     try:
-
         fixtures = await get_today_fixtures()
 
     except SportsAPIError as exc:
@@ -719,7 +691,6 @@ async def publish(
     )
 
     try:
-
         await telegram_app.bot.send_message(
             chat_id=settings.telegram_chat_id,
             text=report_data["text"],
@@ -738,6 +709,50 @@ async def publish(
 
     return {
         "ok": True
+    }
+
+
+# --------------------------------------------------
+# ADMIN: RECREATE PROTECTED ACCOUNT
+# --------------------------------------------------
+
+@api.post("/api/admin/protected-account/recreate")
+async def admin_recreate_protected_account(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+
+    require_admin(x_telegram_init_data)
+
+    try:
+        result = await asyncio.to_thread(
+            auth.recreate_protected_account
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except Exception:
+        logger.exception(
+            "Protected account recreation failed."
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Account recreation failed.",
+        )
+
+    logger.warning(
+        "Protected account recreated by administrator. Account ID: %s",
+        result["id"],
+    )
+
+    return {
+        "success": True,
+        "message": "Protected account recreated successfully.",
+        "credentials": result,
     }
 
 
@@ -774,7 +789,6 @@ async def admin_create_user(
     )
 
     try:
-
         user = await asyncio.to_thread(
             auth.create_user,
             data.username,
@@ -783,7 +797,6 @@ async def admin_create_user(
         )
 
     except ValueError as exc:
-
         raise HTTPException(
             status_code=400,
             detail=str(exc),
@@ -804,7 +817,6 @@ async def admin_extend_user(
     )
 
     try:
-
         result = await asyncio.to_thread(
             auth.extend_user,
             username,
@@ -812,7 +824,6 @@ async def admin_extend_user(
         )
 
     except ValueError as exc:
-
         raise HTTPException(
             status_code=400,
             detail=str(exc),
@@ -832,14 +843,12 @@ async def admin_revoke_user(
     )
 
     try:
-
         await asyncio.to_thread(
             auth.revoke_user,
             username,
         )
 
     except ValueError as exc:
-
         raise HTTPException(
             status_code=404,
             detail=str(exc),
