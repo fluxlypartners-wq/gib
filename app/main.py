@@ -498,26 +498,17 @@ async def build_report(fixture_id: str) -> dict:
 
 @api.get("/")
 async def index():
-
-    return FileResponse(
-        WEB_DIR / "index.html"
-    )
+    return FileResponse(WEB_DIR / "index.html")
 
 
 @api.get("/admin")
 async def admin_page():
-
-    return FileResponse(
-        WEB_DIR / "admin.html"
-    )
+    return FileResponse(WEB_DIR / "admin.html")
 
 
 @api.get("/healthz")
 async def health():
-
-    return {
-        "status": "ok"
-    }
+    return {"status": "ok"}
 
 
 # --------------------------------------------------
@@ -526,7 +517,6 @@ async def health():
 
 @api.get("/api/public-config")
 async def public_config():
-
     return {
         "contact_username": settings.contact_username
     }
@@ -540,10 +530,7 @@ async def public_config():
 async def admin_session(
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
-    telegram_user = require_admin(
-        x_telegram_init_data
-    )
+    telegram_user = require_admin(x_telegram_init_data)
 
     return {
         "authenticated": True,
@@ -577,16 +564,13 @@ async def login(data: LoginRequest):
             detail=str(exc),
         )
 
-    return {
-        "token": token
-    }
+    return {"token": token}
 
 
 @api.get("/api/me")
 async def me(
     authorization: str | None = Header(default=None),
 ):
-
     user = await asyncio.to_thread(
         require_member,
         authorization,
@@ -599,7 +583,6 @@ async def me(
 async def logout(
     authorization: str | None = Header(default=None),
 ):
-
     if (
         authorization
         and authorization.startswith("Bearer ")
@@ -609,9 +592,7 @@ async def logout(
             authorization[7:].strip(),
         )
 
-    return {
-        "ok": True
-    }
+    return {"ok": True}
 
 
 # --------------------------------------------------
@@ -622,7 +603,6 @@ async def logout(
 async def games(
     authorization: str | None = Header(default=None),
 ):
-
     await asyncio.to_thread(
         require_member,
         authorization,
@@ -632,20 +612,14 @@ async def games(
         fixtures = await get_today_fixtures()
 
     except SportsAPIError as exc:
-
-        logger.warning(
-            "Fixture API error: %s",
-            exc,
-        )
+        logger.warning("Fixture API error: %s", exc)
 
         raise HTTPException(
             status_code=502,
             detail="Fixtures are temporarily unavailable.",
         )
 
-    return {
-        "games": fixtures
-    }
+    return {"games": fixtures}
 
 
 # --------------------------------------------------
@@ -657,7 +631,6 @@ async def report(
     fixture_id: str,
     authorization: str | None = Header(default=None),
 ):
-
     await asyncio.to_thread(
         require_member,
         authorization,
@@ -675,10 +648,7 @@ async def publish(
     data: PublishRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
-    require_admin(
-        x_telegram_init_data
-    )
+    require_admin(x_telegram_init_data)
 
     if telegram_app is None:
         raise HTTPException(
@@ -686,9 +656,7 @@ async def publish(
             detail="Telegram bot is not ready.",
         )
 
-    report_data = await build_report(
-        data.fixture_id
-    )
+    report_data = await build_report(data.fixture_id)
 
     try:
         await telegram_app.bot.send_message(
@@ -697,19 +665,14 @@ async def publish(
         )
 
     except Exception:
-
-        logger.exception(
-            "Telegram publish failed"
-        )
+        logger.exception("Telegram publish failed")
 
         raise HTTPException(
             status_code=502,
             detail="Could not publish the report.",
         )
 
-    return {
-        "ok": True
-    }
+    return {"ok": True}
 
 
 # --------------------------------------------------
@@ -720,7 +683,6 @@ async def publish(
 async def admin_recreate_protected_account(
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
     require_admin(x_telegram_init_data)
 
     try:
@@ -757,6 +719,52 @@ async def admin_recreate_protected_account(
 
 
 # --------------------------------------------------
+# ADMIN: RESET USER PASSWORD
+# --------------------------------------------------
+
+@api.post("/api/admin/users/{username}/reset-password")
+async def admin_reset_user_password(
+    username: str,
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+
+    try:
+        result = await asyncio.to_thread(
+            auth.reset_user_password,
+            username,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except Exception:
+        logger.exception(
+            "Password reset failed for username: %s",
+            username,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Password reset failed.",
+        )
+
+    logger.warning(
+        "Administrator reset password for account: %s",
+        result["username"],
+    )
+
+    return {
+        "success": True,
+        "message": "Password reset successfully. Existing sessions have been invalidated.",
+        "credentials": result,
+    }
+
+
+# --------------------------------------------------
 # ADMIN: SALES / USERS
 # --------------------------------------------------
 
@@ -764,18 +772,11 @@ async def admin_recreate_protected_account(
 async def admin_users(
     x_telegram_init_data: str | None = Header(default=None),
 ):
+    require_admin(x_telegram_init_data)
 
-    require_admin(
-        x_telegram_init_data
-    )
+    users = await asyncio.to_thread(auth.list_users)
 
-    users = await asyncio.to_thread(
-        auth.list_users
-    )
-
-    return {
-        "users": users
-    }
+    return {"users": users}
 
 
 @api.post("/api/admin/users")
@@ -783,10 +784,7 @@ async def admin_create_user(
     data: CreateUserRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
-    require_admin(
-        x_telegram_init_data
-    )
+    require_admin(x_telegram_init_data)
 
     try:
         user = await asyncio.to_thread(
@@ -811,10 +809,7 @@ async def admin_extend_user(
     data: ExtendUserRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
-    require_admin(
-        x_telegram_init_data
-    )
+    require_admin(x_telegram_init_data)
 
     try:
         result = await asyncio.to_thread(
@@ -837,10 +832,7 @@ async def admin_revoke_user(
     username: str,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-
-    require_admin(
-        x_telegram_init_data
-    )
+    require_admin(x_telegram_init_data)
 
     try:
         await asyncio.to_thread(
@@ -854,9 +846,7 @@ async def admin_revoke_user(
             detail=str(exc),
         )
 
-    return {
-        "ok": True
-    }
+    return {"ok": True}
 
 
 # --------------------------------------------------
@@ -867,14 +857,11 @@ async def start_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
-
     keyboard = InlineKeyboardMarkup([
         [
             InlineKeyboardButton(
                 "Open Injury Dashboard",
-                web_app=WebAppInfo(
-                    url=settings.webapp_url
-                ),
+                web_app=WebAppInfo(url=settings.webapp_url),
             )
         ]
     ])
@@ -889,7 +876,6 @@ async def myid_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
-
     if not update.effective_user:
         return
 
@@ -902,9 +888,7 @@ async def myid_command(
 # START WEB SERVER
 # --------------------------------------------------
 
-async def post_init(
-    application: Application,
-):
+async def post_init(application: Application):
 
     global web_server, web_task
 
@@ -913,33 +897,20 @@ async def post_init(
     config = uvicorn.Config(
         api,
         host="0.0.0.0",
-        port=int(
-            os.getenv("PORT", "8000")
-        ),
+        port=int(os.getenv("PORT", "8000")),
         log_level="info",
     )
 
     web_server = uvicorn.Server(config)
 
-    web_task = asyncio.create_task(
-        web_server.serve()
-    )
+    web_task = asyncio.create_task(web_server.serve())
 
     await application.bot.set_my_commands([
-        BotCommand(
-            "start",
-            "Open the injury dashboard",
-        ),
-        BotCommand(
-            "myid",
-            "Show your Telegram ID",
-        ),
+        BotCommand("start", "Open the injury dashboard"),
+        BotCommand("myid", "Show your Telegram ID"),
     ])
 
-    logger.info(
-        "Bot and web server initialized."
-    )
-
+    logger.info("Bot and web server initialized.")
     logger.info(
         "Configured admin Telegram ID: %s",
         settings.telegram_admin_id,
@@ -950,9 +921,7 @@ async def post_init(
 # SHUTDOWN
 # --------------------------------------------------
 
-async def post_shutdown(
-    application: Application,
-):
+async def post_shutdown(application: Application):
 
     global web_server, web_task
 
@@ -982,17 +951,11 @@ def main():
     )
 
     telegram_app.add_handler(
-        CommandHandler(
-            "start",
-            start_command,
-        )
+        CommandHandler("start", start_command)
     )
 
     telegram_app.add_handler(
-        CommandHandler(
-            "myid",
-            myid_command,
-        )
+        CommandHandler("myid", myid_command)
     )
 
     telegram_app.run_polling(
