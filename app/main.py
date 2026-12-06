@@ -1,18 +1,21 @@
+
 import asyncio
 import hashlib
 import hmac
 import json
 import logging
+import os
 import time
+
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
-import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
 from telegram import (
     BotCommand,
     InlineKeyboardButton,
@@ -25,6 +28,7 @@ from telegram.ext import (
     CommandHandler,
     ContextTypes,
 )
+
 import uvicorn
 
 from app.auth_store import AuthStore
@@ -32,18 +36,34 @@ from app.config import load_settings
 from app.providers.sportsapi import SportsAPI, SportsAPIError
 
 
+# --------------------------------------------------
+# LOGGING
+# --------------------------------------------------
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
+
 logger = logging.getLogger("injury-bot")
 
+
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
+
 settings = load_settings()
+
 auth = AuthStore(settings.auth_database_path)
 sports = SportsAPI(settings.sportsapi_api_key)
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
+
+
+# --------------------------------------------------
+# FASTAPI
+# --------------------------------------------------
 
 api = FastAPI(title="Sports Injury Report API")
 
@@ -51,11 +71,24 @@ telegram_app = None
 web_server = None
 web_task = None
 
-fixture_cache = {"expires": 0, "data": None}
+
+# --------------------------------------------------
+# CACHE
+# --------------------------------------------------
+
+fixture_cache = {
+    "expires": 0,
+    "data": None,
+}
+
 report_cache = {}
 
 CACHE_SECONDS = 300
 
+
+# --------------------------------------------------
+# REQUEST MODELS
+# --------------------------------------------------
 
 class LoginRequest(BaseModel):
     username: str
@@ -77,18 +110,36 @@ class ExtendUserRequest(BaseModel):
     days: int = Field(ge=1, le=3650)
 
 
+# --------------------------------------------------
+# TELEGRAM ADMIN AUTHENTICATION
+# --------------------------------------------------
+
 def verify_telegram_init_data(init_data: str) -> dict:
     if not init_data:
-        raise HTTPException(401, "Telegram authorization required.")
+        raise HTTPException(
+            401,
+            "Telegram authorization required."
+        )
 
     try:
-        values = dict(parse_qsl(init_data, keep_blank_values=True))
+        values = dict(
+            parse_qsl(
+                init_data,
+                keep_blank_values=True,
+            )
+        )
+
         received_hash = values.pop("hash")
+
     except (ValueError, KeyError):
-        raise HTTPException(401, "Invalid Telegram authorization.")
+        raise HTTPException(
+            401,
+            "Invalid Telegram authorization."
+        )
 
     data_check_string = "\n".join(
-        f"{key}={value}" for key, value in sorted(values.items())
+        f"{key}={value}"
+        for key, value in sorted(values.items())
     )
 
     secret_key = hmac.new(
@@ -103,58 +154,113 @@ def verify_telegram_init_data(init_data: str) -> dict:
         hashlib.sha256,
     ).hexdigest()
 
-    if not hmac.compare_digest(calculated_hash, received_hash):
-        raise HTTPException(401, "Invalid Telegram signature.")
+    if not hmac.compare_digest(
+        calculated_hash,
+        received_hash,
+    ):
+        raise HTTPException(
+            401,
+            "Invalid Telegram signature."
+        )
 
     try:
-        auth_date = int(values.get("auth_date", "0"))
+        auth_date = int(
+            values.get("auth_date", "0")
+        )
+
     except ValueError:
-        raise HTTPException(401, "Invalid Telegram authorization date.")
+        raise HTTPException(
+            401,
+            "Invalid Telegram authorization date."
+        )
 
     if time.time() - auth_date > 86400:
-        raise HTTPException(401, "Telegram authorization expired.")
+        raise HTTPException(
+            401,
+            "Telegram authorization expired."
+        )
 
     try:
         user = json.loads(values["user"])
         user_id = int(user["id"])
-    except (KeyError, ValueError, TypeError, json.JSONDecodeError):
-        raise HTTPException(401, "Invalid Telegram user.")
+
+    except (
+        KeyError,
+        ValueError,
+        TypeError,
+        json.JSONDecodeError,
+    ):
+        raise HTTPException(
+            401,
+            "Invalid Telegram user."
+        )
 
     if user_id != settings.telegram_admin_id:
-        raise HTTPException(403, "Administrator access required.")
+        raise HTTPException(
+            403,
+            "Administrator access required."
+        )
 
     return user
 
 
 def require_admin(init_data: str | None):
     if not init_data:
-        raise HTTPException(401, "Telegram authorization required.")
+        raise HTTPException(
+            401,
+            "Telegram authorization required."
+        )
+
     return verify_telegram_init_data(init_data)
 
 
-def require_member(authorization: str | None) -> dict:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Please log in.")
+# --------------------------------------------------
+# MEMBER AUTHENTICATION
+# --------------------------------------------------
+
+def require_member(
+    authorization: str | None,
+) -> dict:
+
+    if (
+        not authorization
+        or not authorization.startswith("Bearer ")
+    ):
+        raise HTTPException(
+            401,
+            "Please log in."
+        )
 
     token = authorization[7:].strip()
+
     user = auth.authenticate(token)
 
     if not user:
-        raise HTTPException(401, "Session expired or license inactive.")
+        raise HTTPException(
+            401,
+            "Session expired or license inactive."
+        )
 
     return user
 
 
+# --------------------------------------------------
+# FIXTURE NORMALIZATION
+# --------------------------------------------------
+
 def normalize_fixture(fixture: dict) -> dict:
+
     league = fixture.get("league") or {}
     home = fixture.get("home") or {}
     away = fixture.get("away") or {}
     status = fixture.get("status") or {}
 
     if isinstance(status, dict):
-        status = status.get("name") or status.get("shortName") or "Scheduled"
-
-    start_time = fixture.get("startTime")
+        status = (
+            status.get("name")
+            or status.get("shortName")
+            or "Scheduled"
+        )
 
     return {
         "id": str(fixture.get("id", "")),
@@ -162,15 +268,23 @@ def normalize_fixture(fixture: dict) -> dict:
         "league": league.get("name", "Unknown league"),
         "home": home.get("name", "Home"),
         "away": away.get("name", "Away"),
-        "start_time": start_time,
+        "start_time": fixture.get("startTime"),
         "status": str(status),
     }
 
 
+# --------------------------------------------------
+# FIXTURES
+# --------------------------------------------------
+
 async def get_today_fixtures() -> list[dict]:
+
     now = time.time()
 
-    if fixture_cache["data"] is not None and fixture_cache["expires"] > now:
+    if (
+        fixture_cache["data"] is not None
+        and fixture_cache["expires"] > now
+    ):
         return fixture_cache["data"]
 
     local_date = datetime.now(
@@ -186,7 +300,10 @@ async def get_today_fixtures() -> list[dict]:
     normalized = [
         normalize_fixture(item)
         for item in fixtures
-        if item.get("id") and (item.get("league") or {}).get("id")
+        if (
+            item.get("id")
+            and (item.get("league") or {}).get("id")
+        )
     ]
 
     fixture_cache["data"] = normalized
@@ -195,7 +312,15 @@ async def get_today_fixtures() -> list[dict]:
     return normalized
 
 
-def format_injury_report(fixture: dict, injuries: list[dict]) -> str:
+# --------------------------------------------------
+# INJURY REPORT FORMATTING
+# --------------------------------------------------
+
+def format_injury_report(
+    fixture: dict,
+    injuries: list[dict],
+) -> str:
+
     lines = [
         "🏀 BASKETBALL INJURY REPORT",
         "",
@@ -205,68 +330,129 @@ def format_injury_report(fixture: dict, injuries: list[dict]) -> str:
     ]
 
     if not injuries:
-        lines.append("No reported injuries found for this league.")
+        lines.append(
+            "No reported injuries found for this league."
+        )
+
         return "\n".join(lines)
 
     grouped = {}
 
     for injury in injuries:
-        team = injury.get("team") or {}
-        player = injury.get("player") or {}
 
-        team_name = team.get("name", "Unknown team")
-        grouped.setdefault(team_name, []).append(injury)
+        team = injury.get("team") or {}
+
+        team_name = team.get(
+            "name",
+            "Unknown team",
+        )
+
+        grouped.setdefault(
+            team_name,
+            [],
+        ).append(injury)
 
     for team_name, rows in grouped.items():
-        lines.append(f"**{team_name}**")
+
+        lines.append(team_name.upper())
 
         for injury in rows:
-            player = injury.get("player") or {}
-            name = player.get("name", "Unknown player")
-            status = injury.get("status", "Unknown")
-            reason = injury.get("reason") or "Not specified"
 
-            lines.append(f"• {name} — {status}")
-            lines.append(f"  {reason}")
+            player = injury.get("player") or {}
+
+            name = player.get(
+                "name",
+                "Unknown player",
+            )
+
+            status = injury.get(
+                "status",
+                "Unknown",
+            )
+
+            reason = injury.get(
+                "reason"
+            ) or "Not specified"
+
+            lines.append(
+                f"• {name} — {status}"
+            )
+
+            lines.append(
+                f"  {reason}"
+            )
 
         lines.append("")
 
     lines.append("Source: SportsAPI")
+
     return "\n".join(lines)
 
 
-async def build_report(fixture_id: str) -> dict:
+# --------------------------------------------------
+# BUILD REPORT FOR SELECTED MATCH
+# --------------------------------------------------
+
+async def build_report(
+    fixture_id: str,
+) -> dict:
+
     fixtures = await get_today_fixtures()
 
     fixture = next(
-        (item for item in fixtures if item["id"] == fixture_id),
+        (
+            item
+            for item in fixtures
+            if item["id"] == fixture_id
+        ),
         None,
     )
 
     if not fixture:
-        raise HTTPException(404, "Match not found. Refresh the fixtures list.")
+        raise HTTPException(
+            404,
+            "Match not found. Refresh the fixtures list."
+        )
 
     cache_key = fixture["id"]
+
     cached = report_cache.get(cache_key)
 
-    if cached and cached["expires"] > time.time():
+    if (
+        cached
+        and cached["expires"] > time.time()
+    ):
         return cached["data"]
 
     try:
-        result = await sports.get_injuries_for_fixtures([{
-            "id": fixture["id"],
-            "league": {"id": fixture["league_id"]},
-        }])
+
+        result = await sports.get_injuries_for_fixtures([
+            {
+                "id": fixture["id"],
+                "league": {
+                    "id": fixture["league_id"]
+                },
+            }
+        ])
+
     except SportsAPIError as exc:
-        logger.warning("Injury API error: %s", exc)
-        raise HTTPException(502, "Injury data is temporarily unavailable.")
+
+        logger.warning(
+            "Injury API error: %s",
+            exc,
+        )
+
+        raise HTTPException(
+            502,
+            "Injury data is temporarily unavailable."
+        )
 
     errors = result.get("errors") or []
 
     if errors:
         raise HTTPException(
             502,
-            "The injury provider returned an error. Please try again later.",
+            "The injury provider returned an error. Please try again later."
         )
 
     injuries = result.get("injuries") or []
@@ -274,7 +460,10 @@ async def build_report(fixture_id: str) -> dict:
     report = {
         "fixture": fixture,
         "injuries": injuries,
-        "text": format_injury_report(fixture, injuries),
+        "text": format_injury_report(
+            fixture,
+            injuries,
+        ),
     }
 
     report_cache[cache_key] = {
@@ -285,100 +474,218 @@ async def build_report(fixture_id: str) -> dict:
     return report
 
 
+# --------------------------------------------------
+# PUBLIC PAGES
+# --------------------------------------------------
+
 @api.get("/")
 async def index():
-    return FileResponse(WEB_DIR / "index.html")
+    return FileResponse(
+        WEB_DIR / "index.html"
+    )
 
 
 @api.get("/admin")
 async def admin_page():
-    return FileResponse(WEB_DIR / "admin.html")
+    return FileResponse(
+        WEB_DIR / "admin.html"
+    )
 
 
 @api.get("/healthz")
 async def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok"
+    }
 
+
+# --------------------------------------------------
+# PUBLIC CONFIG
+# --------------------------------------------------
+
+@api.get("/api/public-config")
+async def public_config():
+
+    return {
+        "contact_username": settings.contact_username
+    }
+
+
+# --------------------------------------------------
+# MEMBER LOGIN
+# --------------------------------------------------
 
 @api.post("/api/login")
 async def login(data: LoginRequest):
+
     try:
+
         token = await asyncio.to_thread(
             auth.login,
             data.username,
             data.password,
             data.activation_code,
         )
-    except ValueError as exc:
-        raise HTTPException(401, str(exc))
 
-    return {"token": token}
+    except ValueError as exc:
+
+        raise HTTPException(
+            401,
+            str(exc),
+        )
+
+    return {
+        "token": token
+    }
 
 
 @api.get("/api/me")
-async def me(authorization: str | None = Header(default=None)):
-    user = await asyncio.to_thread(require_member, authorization)
+async def me(
+    authorization: str | None = Header(default=None),
+):
+
+    user = await asyncio.to_thread(
+        require_member,
+        authorization,
+    )
+
     return user
 
 
 @api.post("/api/logout")
-async def logout(authorization: str | None = Header(default=None)):
-    if authorization and authorization.startswith("Bearer "):
-        await asyncio.to_thread(auth.logout, authorization[7:].strip())
+async def logout(
+    authorization: str | None = Header(default=None),
+):
 
-    return {"ok": True}
+    if (
+        authorization
+        and authorization.startswith("Bearer ")
+    ):
 
+        await asyncio.to_thread(
+            auth.logout,
+            authorization[7:].strip(),
+        )
+
+    return {
+        "ok": True
+    }
+
+
+# --------------------------------------------------
+# GAMES
+# --------------------------------------------------
 
 @api.get("/api/games")
-async def games(authorization: str | None = Header(default=None)):
-    await asyncio.to_thread(require_member, authorization)
+async def games(
+    authorization: str | None = Header(default=None),
+):
+
+    await asyncio.to_thread(
+        require_member,
+        authorization,
+    )
 
     try:
+
         fixtures = await get_today_fixtures()
+
     except SportsAPIError as exc:
-        logger.warning("Fixture API error: %s", exc)
-        raise HTTPException(502, "Fixtures are temporarily unavailable.")
 
-    return {"games": fixtures}
+        logger.warning(
+            "Fixture API error: %s",
+            exc,
+        )
 
+        raise HTTPException(
+            502,
+            "Fixtures are temporarily unavailable."
+        )
+
+    return {
+        "games": fixtures
+    }
+
+
+# --------------------------------------------------
+# SELECTED MATCH REPORT
+# --------------------------------------------------
 
 @api.get("/api/report/{fixture_id}")
 async def report(
     fixture_id: str,
     authorization: str | None = Header(default=None),
 ):
-    await asyncio.to_thread(require_member, authorization)
+
+    await asyncio.to_thread(
+        require_member,
+        authorization,
+    )
+
     return await build_report(fixture_id)
 
+
+# --------------------------------------------------
+# PUBLISH REPORT TO TELEGRAM
+# --------------------------------------------------
 
 @api.post("/api/publish")
 async def publish(
     data: PublishRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    require_admin(x_telegram_init_data)
 
-    report_data = await build_report(data.fixture_id)
+    require_admin(
+        x_telegram_init_data
+    )
+
+    report_data = await build_report(
+        data.fixture_id
+    )
 
     try:
+
         await telegram_app.bot.send_message(
             chat_id=settings.telegram_chat_id,
             text=report_data["text"],
         )
-    except Exception as exc:
-        logger.exception("Telegram publish failed")
-        raise HTTPException(502, "Could not publish the report.")
 
-    return {"ok": True}
+    except Exception:
 
+        logger.exception(
+            "Telegram publish failed"
+        )
+
+        raise HTTPException(
+            502,
+            "Could not publish the report."
+        )
+
+    return {
+        "ok": True
+    }
+
+
+# --------------------------------------------------
+# ADMIN: SALES / USERS
+# --------------------------------------------------
 
 @api.get("/api/admin/users")
 async def admin_users(
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    require_admin(x_telegram_init_data)
-    users = await asyncio.to_thread(auth.list_users)
-    return {"users": users}
+
+    require_admin(
+        x_telegram_init_data
+    )
+
+    users = await asyncio.to_thread(
+        auth.list_users
+    )
+
+    return {
+        "users": users
+    }
 
 
 @api.post("/api/admin/users")
@@ -386,17 +693,26 @@ async def admin_create_user(
     data: CreateUserRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    require_admin(x_telegram_init_data)
+
+    require_admin(
+        x_telegram_init_data
+    )
 
     try:
+
         user = await asyncio.to_thread(
             auth.create_user,
             data.username,
             data.password,
             data.duration_days,
         )
+
     except ValueError as exc:
-        raise HTTPException(400, str(exc))
+
+        raise HTTPException(
+            400,
+            str(exc),
+        )
 
     return user
 
@@ -407,16 +723,25 @@ async def admin_extend_user(
     data: ExtendUserRequest,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    require_admin(x_telegram_init_data)
+
+    require_admin(
+        x_telegram_init_data
+    )
 
     try:
+
         result = await asyncio.to_thread(
             auth.extend_user,
             username,
             data.days,
         )
+
     except ValueError as exc:
-        raise HTTPException(400, str(exc))
+
+        raise HTTPException(
+            400,
+            str(exc),
+        )
 
     return result
 
@@ -426,25 +751,46 @@ async def admin_revoke_user(
     username: str,
     x_telegram_init_data: str | None = Header(default=None),
 ):
-    require_admin(x_telegram_init_data)
+
+    require_admin(
+        x_telegram_init_data
+    )
 
     try:
-        await asyncio.to_thread(auth.revoke_user, username)
+
+        await asyncio.to_thread(
+            auth.revoke_user,
+            username,
+        )
+
     except ValueError as exc:
-        raise HTTPException(404, str(exc))
 
-    return {"ok": True}
+        raise HTTPException(
+            404,
+            str(exc),
+        )
 
+    return {
+        "ok": True
+    }
+
+
+# --------------------------------------------------
+# TELEGRAM BOT COMMANDS
+# --------------------------------------------------
 
 async def start_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+
     keyboard = InlineKeyboardMarkup([
         [
             InlineKeyboardButton(
                 "Open Injury Dashboard",
-                web_app=WebAppInfo(url=settings.webapp_url),
+                web_app=WebAppInfo(
+                    url=settings.webapp_url
+                ),
             )
         ]
     ])
@@ -459,12 +805,20 @@ async def myid_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+
     await update.message.reply_text(
         f"Your Telegram ID: {update.effective_user.id}"
     )
 
 
-async def post_init(application: Application):
+# --------------------------------------------------
+# START WEB SERVER
+# --------------------------------------------------
+
+async def post_init(
+    application: Application,
+):
+
     global web_server, web_task
 
     await auth.init()
@@ -472,20 +826,38 @@ async def post_init(application: Application):
     config = uvicorn.Config(
         api,
         host="0.0.0.0",
-        port=int(__import__("os").getenv("PORT", "8000")),
+        port=int(
+            os.getenv("PORT", "8000")
+        ),
         log_level="info",
     )
 
     web_server = uvicorn.Server(config)
-    web_task = asyncio.create_task(web_server.serve())
+
+    web_task = asyncio.create_task(
+        web_server.serve()
+    )
 
     await application.bot.set_my_commands([
-        BotCommand("start", "Open the injury dashboard"),
-        BotCommand("myid", "Show your Telegram ID"),
+        BotCommand(
+            "start",
+            "Open the injury dashboard",
+        ),
+        BotCommand(
+            "myid",
+            "Show your Telegram ID",
+        ),
     ])
 
 
-async def post_shutdown(application: Application):
+# --------------------------------------------------
+# SHUTDOWN
+# --------------------------------------------------
+
+async def post_shutdown(
+    application: Application,
+):
+
     global web_server, web_task
 
     if web_server:
@@ -497,7 +869,12 @@ async def post_shutdown(application: Application):
     await sports.close()
 
 
+# --------------------------------------------------
+# MAIN
+# --------------------------------------------------
+
 def main():
+
     global telegram_app
 
     telegram_app = (
@@ -508,8 +885,19 @@ def main():
         .build()
     )
 
-    telegram_app.add_handler(CommandHandler("start", start_command))
-    telegram_app.add_handler(CommandHandler("myid", myid_command))
+    telegram_app.add_handler(
+        CommandHandler(
+            "start",
+            start_command,
+        )
+    )
+
+    telegram_app.add_handler(
+        CommandHandler(
+            "myid",
+            myid_command,
+        )
+    )
 
     telegram_app.run_polling(
         allowed_updates=Update.ALL_TYPES,
