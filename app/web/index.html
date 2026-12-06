@@ -4,213 +4,367 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#090b10">
+<meta name="theme-color" content="#080808" id="themeColor">
 <title>Basketball Injury Dashboard</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
 :root {
     color-scheme: dark;
-    --bg: #090b10;
-    --panel: #11151d;
-    --panel2: #171d28;
-    --border: #252d3b;
-    --text: #f3f5f8;
-    --muted: #8d98aa;
-    --accent: #55a7ff;
-    --red: #ff626c;
-    --green: #42cf91;
-    --yellow: #f0c66b;
+    --bg: #080808;
+    --panel: #111111;
+    --panel2: #191919;
+    --border: #292929;
+    --text: #f5f5f5;
+    --muted: #929292;
+    --accent: #ffffff;
+    --accent-text: #080808;
+    --red: #ff6262;
+    --green: #64d99b;
+    --yellow: #d6d6d6;
+    --input: #151515;
+    --hover: #222222;
+    --shadow: 0 12px 35px rgba(0,0,0,.18);
 }
 
-* { box-sizing: border-box; }
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f5f5;
+    --panel: #ffffff;
+    --panel2: #f0f0f0;
+    --border: #dedede;
+    --text: #111111;
+    --muted: #777777;
+    --accent: #111111;
+    --accent-text: #ffffff;
+    --red: #d93636;
+    --green: #16834c;
+    --yellow: #777777;
+    --input: #fafafa;
+    --hover: #e8e8e8;
+    --shadow: 0 12px 35px rgba(0,0,0,.045);
+}
+
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
-    padding: 20px;
+    padding: 22px 18px;
     background: var(--bg);
     color: var(--text);
-    font-family: Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     min-height: 100vh;
+    transition: background .2s ease, color .2s ease;
 }
 
 .container {
     max-width: 650px;
     margin: 0 auto;
+    min-height: calc(100vh - 44px);
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    flex: 1;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 38px;
 }
 
 .logo {
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 800;
     letter-spacing: 3px;
     color: var(--muted);
-    margin-bottom: 30px;
     text-transform: uppercase;
 }
 
+.theme-control {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+}
+
+.theme-button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.theme-button.active {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
 h1 {
-    font-size: 25px;
+    font-size: 27px;
+    letter-spacing: -1px;
     margin: 0 0 8px;
+    font-weight: 750;
 }
 
 .subtitle {
     color: var(--muted);
     font-size: 13px;
-    margin-bottom: 25px;
-    line-height: 1.5;
+    margin-bottom: 27px;
+    line-height: 1.6;
 }
 
 .panel {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 20px;
-    margin-bottom: 16px;
+    border-radius: 13px;
+    padding: 21px;
+    margin-bottom: 15px;
+    box-shadow: var(--shadow);
 }
 
 label {
     display: block;
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 700;
     color: var(--muted);
-    margin: 15px 0 7px;
+    margin: 17px 0 8px;
+    letter-spacing: .3px;
 }
 
 input {
     width: 100%;
     padding: 14px;
-    background: var(--panel2);
+    background: var(--input);
     border: 1px solid var(--border);
-    border-radius: 9px;
-    color: white;
+    border-radius: 8px;
+    color: var(--text);
     outline: none;
-    font-size: 15px;
+    font-size: 14px;
+    transition: border .2s ease, background .2s ease;
 }
 
-input:focus { border-color: var(--accent); }
+input:focus {
+    border-color: var(--text);
+}
 
 button {
     border: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     padding: 13px 16px;
-    font-size: 14px;
-    font-weight: bold;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .5px;
     cursor: pointer;
+    transition: opacity .2s ease, background .2s ease;
+}
+
+button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
 }
 
 .primary {
     width: 100%;
-    margin-top: 20px;
+    margin-top: 21px;
     background: var(--accent);
-    color: #07111e;
+    color: var(--accent-text);
+}
+
+.primary:hover,
+.secondary:hover {
+    opacity: .8;
 }
 
 .secondary {
     background: var(--panel2);
-    color: white;
+    color: var(--text);
     border: 1px solid var(--border);
 }
 
 .contact {
     text-align: center;
-    margin-top: 22px;
-    font-size: 13px;
+    margin-top: 24px;
+    font-size: 12px;
     color: var(--muted);
+    line-height: 1.6;
 }
 
 .contact a {
     display: inline-block;
-    margin-top: 8px;
-    color: var(--accent);
+    margin-top: 5px;
+    color: var(--text);
     text-decoration: none;
-    font-weight: bold;
+    font-weight: 800;
+}
+
+.contact a:hover {
+    opacity: .65;
 }
 
 .remember {
-    margin-top: 16px;
-    padding: 12px;
+    margin-top: 17px;
+    padding: 13px;
     border: 1px solid var(--border);
-    border-radius: 9px;
-    color: var(--yellow);
-    font-size: 12px;
-    line-height: 1.6;
+    border-radius: 8px;
+    color: var(--muted);
+    background: var(--panel2);
+    font-size: 11px;
+    line-height: 1.7;
 }
 
-.hidden { display: none !important; }
+.remember strong {
+    color: var(--text);
+    letter-spacing: .5px;
+}
+
+.hidden {
+    display: none !important;
+}
 
 .message {
-    font-size: 13px;
-    margin-top: 14px;
+    font-size: 12px;
+    margin-top: 13px;
     line-height: 1.5;
     color: var(--red);
 }
 
-.message.success { color: var(--green); }
+.message.success {
+    color: var(--green);
+}
 
 .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
 }
 
 .topbar button {
-    padding: 9px 12px;
-    font-size: 12px;
+    padding: 10px 13px;
+    font-size: 10px;
 }
 
 .section-title {
-    font-size: 15px;
-    font-weight: bold;
-    margin-bottom: 14px;
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 16px;
+    letter-spacing: -.2px;
 }
 
 .game {
-    padding: 15px;
+    padding: 16px;
     background: var(--panel2);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    margin-bottom: 10px;
+    border-radius: 9px;
+    margin-bottom: 9px;
     cursor: pointer;
+    transition: border .2s ease, background .2s ease;
 }
 
-.game.selected { border-color: var(--accent); }
+.game:hover {
+    background: var(--hover);
+}
+
+.game.selected {
+    border-color: var(--text);
+}
 
 .game-teams {
-    font-size: 15px;
-    font-weight: bold;
+    font-size: 14px;
+    font-weight: 800;
     margin-bottom: 8px;
 }
 
 .game-meta {
     color: var(--muted);
-    font-size: 12px;
-    line-height: 1.6;
+    font-size: 11px;
+    line-height: 1.7;
 }
 
 .report {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 13px;
-    line-height: 1.7;
-    color: #dce3ed;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text);
 }
 
 .status {
     font-size: 11px;
     color: var(--muted);
+    margin-top: 5px;
 }
 
 .admin-link {
     display: block;
-    color: var(--accent);
+    color: var(--text);
     text-decoration: none;
-    font-size: 13px;
-    margin-top: 15px;
+    font-size: 12px;
+    font-weight: 700;
+    margin: 18px 0;
+}
+
+.admin-link:hover {
+    opacity: .65;
 }
 
 .loading {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 12px;
+    padding: 10px 0;
+}
+
+.app-footer {
+    width: 100%;
+    text-align: center;
+    padding: 30px 12px 12px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .3px;
+}
+
+.app-footer a {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 800;
+}
+
+.app-footer a:hover {
+    opacity: .6;
+}
+
+@media (max-width: 420px) {
+    body {
+        padding: 17px 14px;
+    }
+
+    .panel {
+        padding: 17px;
+    }
+
+    h1 {
+        font-size: 24px;
+    }
+
+    .theme-button {
+        padding: 7px 7px;
+        font-size: 9px;
+    }
 }
 </style>
 </head>
@@ -218,136 +372,157 @@ button {
 <body>
 <div class="container">
 
-    <div class="logo">SPORTS INTELLIGENCE</div>
+    <div class="main-content">
 
-    <!-- LOGIN SCREEN -->
+        <div class="header">
+            <div class="logo">SPORTS INTELLIGENCE</div>
 
-    <section id="loginScreen">
-
-        <h1>Member Login</h1>
-
-        <div class="subtitle">
-            Sign in to access basketball fixtures and injury reports.
+            <div class="theme-control" aria-label="Appearance">
+                <button class="theme-button" data-theme-choice="dark">DARK</button>
+                <button class="theme-button" data-theme-choice="light">LIGHT</button>
+                <button class="theme-button" data-theme-choice="system">SYSTEM</button>
+            </div>
         </div>
 
-        <div class="panel">
+        <!-- LOGIN SCREEN -->
 
-            <form id="loginForm">
+        <section id="loginScreen">
 
-                <label for="username">Username</label>
-                <input
-                    id="username"
-                    autocomplete="username"
-                    required
-                >
+            <h1>Member Login</h1>
 
-                <label for="password">Password</label>
-                <input
-                    id="password"
-                    type="password"
-                    autocomplete="current-password"
-                    required
-                >
+            <div class="subtitle">
+                Sign in to access basketball fixtures and injury reports.
+            </div>
 
-                <label for="activationCode">
-                    Activation Code
-                    <span class="status">(first login only)</span>
-                </label>
+            <div class="panel">
 
-                <input
-                    id="activationCode"
-                    autocomplete="off"
-                    placeholder="Enter your activation code"
-                >
+                <form id="loginForm">
 
-                <button class="primary" type="submit">
-                    LOGIN
+                    <label for="username">USERNAME</label>
+                    <input
+                        id="username"
+                        autocomplete="username"
+                        required
+                    >
+
+                    <label for="password">PASSWORD</label>
+                    <input
+                        id="password"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <label for="activationCode">
+                        ACTIVATION CODE
+                        <span class="status">(first login only)</span>
+                    </label>
+
+                    <input
+                        id="activationCode"
+                        autocomplete="off"
+                        placeholder="Enter your activation code"
+                    >
+
+                    <button class="primary" type="submit">
+                        LOGIN
+                    </button>
+
+                </form>
+
+                <div id="loginMessage" class="message"></div>
+
+                <div class="remember">
+                    <strong>REMEMBER!</strong>
+                    After entering your username and password, save them somewhere safe.
+                    These will be your login credentials whenever you want to access your account again.
+                </div>
+
+                <div class="contact">
+                    <div>To purchase access, contact:</div>
+                    <a
+                        id="contactLink"
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="hidden"
+                    ></a>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- DASHBOARD -->
+
+        <section id="dashboardScreen" class="hidden">
+
+            <div class="topbar">
+                <div>
+                    <h1>Dashboard</h1>
+                    <div class="status" id="memberInfo">
+                        Member account
+                    </div>
+                </div>
+
+                <button class="secondary" id="logoutButton">
+                    LOG OUT
+                </button>
+            </div>
+
+            <div class="panel">
+
+                <div class="section-title">
+                    Basketball Fixtures
+                </div>
+
+                <button class="secondary" id="refreshButton">
+                    REFRESH FIXTURES
                 </button>
 
-            </form>
-
-            <div id="loginMessage" class="message"></div>
-
-            <div class="remember">
-                <strong>REMEMBER!</strong>
-                After entering your username and password, save them somewhere safe.
-                These will be your login credentials whenever you want to access your account again.
-            </div>
-
-            <div class="contact">
-                <div>To purchase access, contact:</div>
-                <a
-                    id="contactLink"
-                    href="#"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="hidden"
-                ></a>
-            </div>
-
-        </div>
-    </section>
-
-
-    <!-- DASHBOARD -->
-
-    <section id="dashboardScreen" class="hidden">
-
-        <div class="topbar">
-            <div>
-                <h1>Dashboard</h1>
-                <div class="status" id="memberInfo">
-                    Member account
+                <div id="gamesList" style="margin-top:16px">
+                    <div class="loading">Loading fixtures...</div>
                 </div>
+
             </div>
 
-            <button class="secondary" id="logoutButton">
-                LOG OUT
-            </button>
-        </div>
+            <div id="reportPanel" class="panel hidden">
 
-        <div class="panel">
+                <div class="section-title">
+                    Injury Report
+                </div>
 
-            <div class="section-title">
-                Basketball Fixtures
+                <div id="reportContent" class="report"></div>
+
+                <button class="primary hidden" id="publishButton">
+                    PUBLISH TO TELEGRAM CHANNEL
+                </button>
+
+                <div id="publishMessage" class="message"></div>
+
             </div>
 
-            <button class="secondary" id="refreshButton">
-                REFRESH FIXTURES
-            </button>
+            <a
+                id="adminLink"
+                class="admin-link hidden"
+                href="/admin"
+                target="_blank"
+            >
+                OPEN SALES / ADMIN PANEL →
+            </a>
 
-            <div id="gamesList" style="margin-top:16px">
-                <div class="loading">Loading fixtures...</div>
-            </div>
+        </section>
 
-        </div>
+    </div>
 
-        <div id="reportPanel" class="panel hidden">
-
-            <div class="section-title">
-                Injury Report
-            </div>
-
-            <div id="reportContent" class="report"></div>
-
-            <button class="primary hidden" id="publishButton">
-                PUBLISH TO TELEGRAM CHANNEL
-            </button>
-
-            <div id="publishMessage" class="message"></div>
-
-        </div>
-
+    <footer class="app-footer">
+        Made by
         <a
-            id="adminLink"
-            class="admin-link hidden"
-            href="/admin"
+            href="https://t.me/baseballerss"
             target="_blank"
-        >
-            Open Sales / Admin Panel →
-        </a>
-
-    </section>
+            rel="noopener noreferrer"
+        >@baseballerss</a>
+    </footer>
 
 </div>
 
@@ -365,6 +540,73 @@ let token = localStorage.getItem("injury_session");
 let selectedFixture = null;
 let isAdmin = false;
 
+
+// THEME MANAGEMENT
+
+const themeButtons = document.querySelectorAll("[data-theme-choice]");
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+function getSavedTheme() {
+    const saved = localStorage.getItem("injury_theme");
+
+    return ["dark", "light", "system"].includes(saved)
+        ? saved
+        : "system";
+}
+
+let currentTheme = getSavedTheme();
+
+function applyTheme() {
+    let effectiveTheme = currentTheme;
+
+    if (currentTheme === "system") {
+        effectiveTheme = systemTheme.matches ? "dark" : "light";
+    }
+
+    document.documentElement.dataset.theme = effectiveTheme;
+
+    document.querySelector('meta[name="theme-color"]').content =
+        effectiveTheme === "dark" ? "#080808" : "#f5f5f5";
+
+    themeButtons.forEach((button) => {
+        const active = button.dataset.themeChoice === currentTheme;
+
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+
+    if (tg) {
+        tg.setHeaderColor(
+            effectiveTheme === "dark" ? "#080808" : "#f5f5f5"
+        );
+
+        tg.setBackgroundColor(
+            effectiveTheme === "dark" ? "#080808" : "#f5f5f5"
+        );
+    }
+}
+
+themeButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+        currentTheme = button.dataset.themeChoice;
+
+        localStorage.setItem("injury_theme", currentTheme);
+
+        applyTheme();
+    });
+});
+
+systemTheme.addEventListener("change", () => {
+    if (currentTheme === "system") {
+        applyTheme();
+    }
+});
+
+applyTheme();
+
+
+// ELEMENTS
+
 const loginScreen = document.getElementById("loginScreen");
 const dashboardScreen = document.getElementById("dashboardScreen");
 const loginMessage = document.getElementById("loginMessage");
@@ -374,6 +616,8 @@ const reportContent = document.getElementById("reportContent");
 const publishButton = document.getElementById("publishButton");
 const publishMessage = document.getElementById("publishMessage");
 
+
+// API REQUESTS
 
 async function apiRequest(path, options = {}) {
     const headers = {
