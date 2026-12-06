@@ -7,6 +7,17 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def get_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw = os.getenv(name, str(default)).strip()
+
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RuntimeError(f"{name} must be a valid integer.")
+
+    return max(minimum, min(maximum, value))
+
+
 @dataclass(frozen=True)
 class Settings:
     telegram_token: str
@@ -34,17 +45,44 @@ def load_settings() -> Settings:
     if not key:
         raise RuntimeError("Missing SPORTSAPI_API_KEY")
 
+    timezone_name = os.getenv(
+        "DISPLAY_TIMEZONE",
+        "Europe/Warsaw"
+    ).strip()
+
+    try:
+        ZoneInfo(timezone_name)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Invalid DISPLAY_TIMEZONE: {timezone_name}"
+        ) from exc
+
     return Settings(
         telegram_token=token,
-        telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip() or None,
-        telegram_user_chat_id=os.getenv("TELEGRAM_USER_CHAT_ID", "").strip() or None,
+        telegram_chat_id=(
+            os.getenv("TELEGRAM_CHAT_ID", "").strip() or None
+        ),
+        telegram_user_chat_id=(
+            os.getenv("TELEGRAM_USER_CHAT_ID", "").strip() or None
+        ),
         sportsapi_key=key,
-        timezone_name=os.getenv("DISPLAY_TIMEZONE", "Europe/Warsaw"),
-        poll_minutes=max(5, int(os.getenv("POLL_MINUTES", "30"))),
-        max_fixture_pages=max(
-            1, min(100, int(os.getenv("MAX_FIXTURE_PAGES", "100")))
+        timezone_name=timezone_name,
+
+        # Default polling interval: 30 minutes.
+        poll_minutes=get_int(
+            "POLL_MINUTES", 30, 15, 1440
         ),
-        request_concurrency=max(
-            1, min(10, int(os.getenv("REQUEST_CONCURRENCY", "5")))
+
+        # Limit pagination to prevent excessive API usage.
+        max_fixture_pages=get_int(
+            "MAX_FIXTURE_PAGES", 20, 1, 100
         ),
+
+        # One request at a time for the Starter plan.
+        request_concurrency=1,
+
+        database_path=os.getenv(
+            "DATABASE_PATH",
+            "/data/injuries.db"
+        ).strip(),
     )
