@@ -32,9 +32,9 @@ from app.db import Database
 from app.formatting import format_fixtures, format_injuries
 
 
-# --------------------------------------------------
+# ==================================================
 # CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,14 +44,21 @@ logging.basicConfig(
 log = logging.getLogger("injury-bot")
 
 cfg = load_settings()
-api = SportsAPI(cfg.sportsapi_key, cfg.request_concurrency)
+
+api = SportsAPI(
+    cfg.sportsapi_key,
+    cfg.request_concurrency
+)
+
 db = Database(cfg.database_path)
 
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
 ADMIN_ID = os.getenv("TELEGRAM_ADMIN_ID", "").strip()
 PORT = int(os.getenv("PORT", "8080"))
 
-web = FastAPI(title="Basketball Injury Intelligence")
+web = FastAPI(
+    title="Basketball Injury Intelligence"
+)
 
 bot_app = None
 web_server = None
@@ -67,44 +74,57 @@ report_cache = {}
 games_lock = asyncio.Lock()
 
 
-# --------------------------------------------------
+# ==================================================
 # TELEGRAM HELPERS
-# --------------------------------------------------
+# ==================================================
 
 def get_notification_targets():
+
     return list(dict.fromkeys(
-        x for x in (
+        chat_id
+        for chat_id in (
             cfg.telegram_chat_id,
             cfg.telegram_user_chat_id
-        ) if x
+        )
+        if chat_id
     ))
 
 
 async def send_chunks(message, values):
+
     for value in values:
+
         await message.reply_text(
             value,
             disable_web_page_preview=True
         )
 
 
-async def send_alert_to_all(context, text):
+async def send_alert_to_all(context, message_text):
+
     for chat_id in get_notification_targets():
+
         try:
+
             await context.bot.send_message(
                 chat_id=chat_id,
-                text=text,
+                text=message_text,
                 disable_web_page_preview=True
             )
+
         except TelegramError:
-            log.exception("Telegram alert delivery failed")
+
+            log.exception(
+                "Telegram alert delivery failed"
+            )
 
 
-# --------------------------------------------------
-# SPORTSAPI
-# --------------------------------------------------
+# ==================================================
+# SPORTSAPI FIXTURES
+# ==================================================
 
 async def load_today():
+
     now = datetime.now(cfg.timezone)
 
     return await api.get_basketball_fixtures(
@@ -115,25 +135,42 @@ async def load_today():
 
 
 async def get_cached_games():
+
     async with games_lock:
 
         if (
             games_cache["data"] is not None
             and time.monotonic() - games_cache["time"] < 300
         ):
+
             return games_cache["data"]
 
         fixtures, meta = await load_today()
 
-        games_cache["data"] = (fixtures, meta)
+        games_cache["data"] = (
+            fixtures,
+            meta
+        )
+
         games_cache["time"] = time.monotonic()
 
         return fixtures, meta
 
 
-# --------------------------------------------------
+# ==================================================
 # FIXTURE NORMALIZATION
-# --------------------------------------------------
+# ==================================================
+
+def fixture_id(fixture):
+
+    value = (
+        fixture.get("id")
+        or fixture.get("fixtureId")
+        or fixture.get("gameId")
+    )
+
+    return str(value) if value is not None else ""
+
 
 def team_info(fixture, side):
 
@@ -145,6 +182,7 @@ def team_info(fixture, side):
     )
 
     if not isinstance(team, dict):
+
         return {
             "id": None,
             "name": str(team)
@@ -160,16 +198,6 @@ def team_info(fixture, side):
     }
 
 
-def fixture_id(fixture):
-    value = (
-        fixture.get("id")
-        or fixture.get("fixtureId")
-        or fixture.get("gameId")
-    )
-
-    return str(value) if value is not None else ""
-
-
 def normalize_fixture(fixture):
 
     home = team_info(fixture, "home")
@@ -178,7 +206,24 @@ def normalize_fixture(fixture):
     league = fixture.get("league") or {}
 
     if not isinstance(league, dict):
-        league = {"name": str(league)}
+
+        league = {
+            "name": str(league)
+        }
+
+    raw_status = fixture.get("status") or {}
+
+    if isinstance(raw_status, dict):
+
+        status = (
+            raw_status.get("description")
+            or raw_status.get("type")
+            or "Scheduled"
+        )
+
+    else:
+
+        status = str(raw_status)
 
     return {
         "id": fixture_id(fixture),
@@ -187,11 +232,7 @@ def normalize_fixture(fixture):
         "league": {
             "name": league.get("name", "Basketball")
         },
-        "status": (
-            fixture.get("status")
-            or fixture.get("state")
-            or "Scheduled"
-        ),
+        "status": status,
         "startTime": (
             fixture.get("startTime")
             or fixture.get("start_time")
@@ -201,20 +242,25 @@ def normalize_fixture(fixture):
     }
 
 
-# --------------------------------------------------
-# INJURY REPORT
-# --------------------------------------------------
+# ==================================================
+# INJURY REPORT GENERATOR
+# ==================================================
 
 def injury_matches_team(injury, team):
 
     injury_team = injury.get("team") or {}
 
     if not isinstance(injury_team, dict):
+
         return False
 
     injury_id = injury_team.get("id")
 
-    if injury_id is not None and team["id"] is not None:
+    if (
+        injury_id is not None
+        and team["id"] is not None
+    ):
+
         return str(injury_id) == str(team["id"])
 
     injury_name = str(
@@ -239,10 +285,16 @@ def make_report(fixture, rows):
 
     league = fixture.get("league") or {}
 
-    if not isinstance(league, dict):
-        league_name = str(league)
+    if isinstance(league, dict):
+
+        league_name = league.get(
+            "name",
+            "Basketball"
+        )
+
     else:
-        league_name = league.get("name", "Basketball")
+
+        league_name = str(league)
 
     start = (
         fixture.get("startTime")
@@ -252,13 +304,19 @@ def make_report(fixture, rows):
     )
 
     try:
+
         start = datetime.fromisoformat(
             start.replace("Z", "+00:00")
         ).astimezone(
             cfg.timezone
         ).strftime("%d %b %Y · %H:%M")
 
-    except (ValueError, TypeError, AttributeError):
+    except (
+        ValueError,
+        TypeError,
+        AttributeError
+    ):
+
         pass
 
     lines = [
@@ -267,7 +325,7 @@ def make_report(fixture, rows):
         f"🏆 {league_name}",
         f"🏠 {home['name']} vs {away['name']}",
         f"🕒 {start}",
-        "",
+        ""
     ]
 
     for team in (home, away):
@@ -277,11 +335,13 @@ def make_report(fixture, rows):
         )
 
         team_rows = [
-            row for row in rows
+            row
+            for row in rows
             if injury_matches_team(row, team)
         ]
 
         if not team_rows:
+
             lines.append(
                 "🟢 No reported injuries found."
             )
@@ -293,7 +353,10 @@ def make_report(fixture, rows):
                 player = item.get("player") or {}
 
                 if not isinstance(player, dict):
-                    player = {"name": str(player)}
+
+                    player = {
+                        "name": str(player)
+                    }
 
                 status = str(
                     item.get("status") or "UNKNOWN"
@@ -302,7 +365,7 @@ def make_report(fixture, rows):
                 lines.extend([
                     f"• {player.get('name', 'Unknown player')} — {status}",
                     f"  Injury: {item.get('reason') or 'Not specified'}",
-                    f"  Expected return: {item.get('until') or 'Not specified'}",
+                    f"  Expected return: {item.get('until') or 'Not specified'}"
                 ])
 
         lines.append("")
@@ -314,13 +377,14 @@ def make_report(fixture, rows):
     return "\n".join(lines)
 
 
-# --------------------------------------------------
+# ==================================================
 # TELEGRAM MINI APP AUTHENTICATION
-# --------------------------------------------------
+# ==================================================
 
 def verify_init_data(init_data):
 
     if not init_data or not ADMIN_ID:
+
         raise HTTPException(
             401,
             "Mini App authentication is not configured."
@@ -344,7 +408,10 @@ def verify_init_data(init_data):
             current_time - auth_date > 86400
             or auth_date > current_time + 60
         ):
-            raise ValueError("Expired authentication")
+
+            raise ValueError(
+                "Expired authentication"
+            )
 
         data_check_string = "\n".join(
             f"{key}={value}"
@@ -367,12 +434,20 @@ def verify_init_data(init_data):
             calculated_hash,
             received_hash
         ):
-            raise ValueError("Invalid signature")
 
-        user = json.loads(parsed["user"])
+            raise ValueError(
+                "Invalid signature"
+            )
+
+        user = json.loads(
+            parsed["user"]
+        )
 
         if str(user.get("id")) != ADMIN_ID:
-            raise ValueError("Unauthorized user")
+
+            raise ValueError(
+                "Unauthorized user"
+            )
 
         return user
 
@@ -390,20 +465,24 @@ def verify_init_data(init_data):
 async def require_admin(
     x_telegram_init_data: str = Header(default="")
 ):
-    return verify_init_data(x_telegram_init_data)
+
+    return verify_init_data(
+        x_telegram_init_data
+    )
 
 
-# --------------------------------------------------
+# ==================================================
 # API MODELS
-# --------------------------------------------------
+# ==================================================
 
 class MatchRequest(BaseModel):
+
     fixture_id: str
 
 
-# --------------------------------------------------
+# ==================================================
 # MINI APP FRONTEND
-# --------------------------------------------------
+# ==================================================
 
 @web.get("/")
 async def mini_app():
@@ -415,6 +494,7 @@ async def mini_app():
     )
 
     if not path.exists():
+
         raise HTTPException(
             503,
             "Mini App frontend has not been installed."
@@ -423,9 +503,9 @@ async def mini_app():
     return FileResponse(path)
 
 
-# --------------------------------------------------
-# API: FIXTURES
-# --------------------------------------------------
+# ==================================================
+# API: GAMES
+# ==================================================
 
 @web.get("/api/games")
 async def api_games(
@@ -436,11 +516,17 @@ async def api_games(
 
         fixtures, meta = await get_cached_games()
 
-        games = [
-            normalized
-            for fixture in fixtures
-            if (normalized := normalize_fixture(fixture))["id"]
-        ]
+        games = []
+
+        for fixture in fixtures:
+
+            normalized = normalize_fixture(
+                fixture
+            )
+
+            if normalized["id"]:
+
+                games.append(normalized)
 
         return {
             "games": games,
@@ -450,7 +536,9 @@ async def api_games(
 
     except SportsAPIError as exc:
 
-        log.exception("Fixture API request failed")
+        log.exception(
+            "Fixture request failed"
+        )
 
         raise HTTPException(
             502,
@@ -458,9 +546,9 @@ async def api_games(
         ) from exc
 
 
-# --------------------------------------------------
-# API: GENERATE REPORT
-# --------------------------------------------------
+# ==================================================
+# API: INJURY REPORT
+# ==================================================
 
 @web.post("/api/report")
 async def api_report(
@@ -474,13 +562,15 @@ async def api_report(
 
         fixture = next(
             (
-                item for item in fixtures
+                item
+                for item in fixtures
                 if fixture_id(item) == request.fixture_id
             ),
             None
         )
 
         if fixture is None:
+
             raise HTTPException(
                 404,
                 "Match not found in today's fixtures."
@@ -491,6 +581,18 @@ async def api_report(
                 [fixture]
             )
         )
+
+        if errors:
+
+            log.error(
+                "Injury report errors: %s",
+                errors
+            )
+
+            raise HTTPException(
+                502,
+                "Could not retrieve the complete injury report. Try again later."
+            )
 
         report = make_report(
             fixture,
@@ -505,12 +607,14 @@ async def api_report(
         return {
             "report": report,
             "league_count": league_count,
-            "errors": len(errors)
+            "errors": 0
         }
 
     except SportsAPIError as exc:
 
-        log.exception("Injury API request failed")
+        log.exception(
+            "Injury request failed"
+        )
 
         raise HTTPException(
             502,
@@ -518,9 +622,9 @@ async def api_report(
         ) from exc
 
 
-# --------------------------------------------------
-# API: PUBLISH REPORT
-# --------------------------------------------------
+# ==================================================
+# API: PUBLISH TO CHANNEL
+# ==================================================
 
 @web.post("/api/publish")
 async def api_publish(
@@ -536,18 +640,21 @@ async def api_publish(
         not cached
         or time.monotonic() - cached["time"] > 600
     ):
+
         raise HTTPException(
             409,
             "Generate the injury report again before publishing."
         )
 
     if not cfg.telegram_chat_id:
+
         raise HTTPException(
             500,
             "TELEGRAM_CHAT_ID is not configured."
         )
 
     if bot_app is None:
+
         raise HTTPException(
             503,
             "Telegram bot is not ready."
@@ -568,7 +675,9 @@ async def api_publish(
 
     except TelegramError as exc:
 
-        log.exception("Channel publication failed")
+        log.exception(
+            "Channel publication failed"
+        )
 
         raise HTTPException(
             502,
@@ -576,9 +685,9 @@ async def api_publish(
         ) from exc
 
 
-# --------------------------------------------------
+# ==================================================
 # TELEGRAM COMMANDS
-# --------------------------------------------------
+# ==================================================
 
 async def start(
     update: Update,
@@ -671,7 +780,9 @@ async def collect():
         )
     )
 
-    changes = await db.record_injuries(rows)
+    changes = await db.record_injuries(
+        rows
+    )
 
     return (
         rows,
@@ -747,9 +858,9 @@ async def health(
         )
 
 
-# --------------------------------------------------
-# SCHEDULED INJURY POLLING
-# --------------------------------------------------
+# ==================================================
+# AUTOMATIC INJURY POLLING
+# ==================================================
 
 async def scheduled_poll(
     context: ContextTypes.DEFAULT_TYPE
@@ -802,20 +913,22 @@ async def scheduled_poll(
             )
 
         if errors:
+
             log.warning(
                 "Some league injury requests failed: %s",
                 errors[:15]
             )
 
     except Exception:
+
         log.exception(
             "Scheduled injury poll failed"
         )
 
 
-# --------------------------------------------------
+# ==================================================
 # FASTAPI SERVER
-# --------------------------------------------------
+# ==================================================
 
 async def run_web_server():
 
@@ -833,9 +946,9 @@ async def run_web_server():
     await web_server.serve()
 
 
-# --------------------------------------------------
-# APPLICATION LIFECYCLE
-# --------------------------------------------------
+# ==================================================
+# STARTUP / SHUTDOWN
+# ==================================================
 
 async def post_init(application: Application):
 
@@ -846,6 +959,7 @@ async def post_init(application: Application):
     await db.init()
 
     if not ADMIN_ID:
+
         log.warning(
             "TELEGRAM_ADMIN_ID is not configured. "
             "Mini App access will be blocked."
@@ -864,17 +978,19 @@ async def post_init(application: Application):
 async def post_shutdown(application: Application):
 
     if web_server:
+
         web_server.should_exit = True
 
     if web_server_task:
+
         await web_server_task
 
     await api.close()
 
 
-# --------------------------------------------------
+# ==================================================
 # MAIN
-# --------------------------------------------------
+# ==================================================
 
 def main():
 
