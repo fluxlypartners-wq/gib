@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Injury Intelligence</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --panel: #141821;
+      --border: #252c39;
+      --muted: #8d98aa;
+      --text: #f3f5f8;
+      --accent: #55d6a0;
+      --red: #ff626e;
+      --orange: #ffb454;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 36px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .header { margin-bottom: 24px; }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+    h1 { font-size: 25px; margin: 8px 0 5px; }
+    .subtitle { color: var(--muted); font-size: 13px; }
+    .section-title {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      margin: 22px 0 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+    select, button {
+      width: 100%;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    select {
+      background: #10141c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      outline: none;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .primary { background: var(--accent); color: #07140e; }
+    .secondary {
+      background: #252d3b;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .game {
+      padding: 15px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .game.selected { border-color: var(--accent); }
+    .teams {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .vs { color: var(--muted); font-size: 11px; }
+    .meta { color: var(--muted); font-size: 11px; margin-top: 9px; }
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 12px 0;
+    }
+    .report {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #dce2ec;
+    }
+    .hidden { display: none; }
+    .error { color: var(--red); }
+    .success { color: var(--accent); }
+    .footer {
+      color: var(--muted);
+      text-align: center;
+      font-size: 11px;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="eyebrow">SPORTS DATA SYSTEM</div>
+    <h1>Injury Intelligence</h1>
+    <div class="subtitle">Administrator control panel</div>
+  </div>
+
+  <div class="section-title">TODAY'S FIXTURES</div>
+  <div id="games" class="status">Loading fixtures...</div>
+
+  <div id="reportSection" class="hidden">
+    <div class="section-title">INJURY REPORT</div>
+    <div class="panel">
+      <div id="report" class="report"></div>
+      <button id="refresh" class="secondary">REFRESH REPORT</button>
+    </div>
+
+    <div class="section-title">CHANNEL PUBLICATION</div>
+    <div class="panel">
+      <div class="subtitle">Review the complete report before publishing it.</div>
+      <button id="publish" class="primary">SEND TO CHANNEL</button>
+      <div id="publishStatus" class="status"></div>
+    </div>
+  </div>
+
+  <div class="footer">INJURY INTELLIGENCE · SPORTSAPI</div>
+
+<script>
+(() => {
+  const tg = window.Telegram?.WebApp;
+  tg?.ready();
+  tg?.expand();
+
+  const state = {
+    games: [],
+    selected: null,
+    report: ""
+  };
+
+  const gamesEl = document.getElementById("games");
+  const reportEl = document.getElementById("report");
+  const reportSection = document.getElementById("reportSection");
+  const publishBtn = document.getElementById("publish");
+  const publishStatus = document.getElementById("publishStatus");
+
+  async function request(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Init-Data": tg?.initData || "",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.detail || `Request failed (${response.status})`);
+    }
+    return data;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function renderGames() {
+    if (!state.games.length) {
+      gamesEl.textContent = "No fixtures found for today.";
+      return;
+    }
+
+    gamesEl.innerHTML = state.games.map((game, index) => {
+      const home = game.home?.name || game.homeTeam?.name || game.homeTeam || "Home";
+      const away = game.away?.name || game.awayTeam?.name || game.awayTeam || "Away";
+      const league = game.league?.name || game.leagueName || "Basketball";
+      const id = game.id ?? game.fixtureId ?? "";
+
+      return `
+        <div class="game ${state.selected === String(id) ? "selected" : ""}"
+             data-index="${index}">
+          <div class="teams">
+            <span>${escapeHtml(away)}</span>
+            <span class="vs">VS</span>
+            <span>${escapeHtml(home)}</span>
+          </div>
+          <div class="meta">${escapeHtml(league)} · ${escapeHtml(game.status || "Scheduled")}</div>
+        </div>`;
+    }).join("");
+
+    gamesEl.querySelectorAll(".game").forEach(element => {
+      element.addEventListener("click", () => {
+        selectGame(state.games[Number(element.dataset.index)]);
+      });
+    });
+  }
+
+  async function loadGames() {
+    gamesEl.textContent = "Loading fixtures from SportsAPI...";
+    try {
+      const data = await request("/api/games");
+      state.games = data.games || data.fixtures || [];
+      renderGames();
+    } catch (error) {
+      gamesEl.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  async function selectGame(game) {
+    const id = String(game.id ?? game.fixtureId ?? "");
+    if (!id) {
+      gamesEl.textContent = "This fixture has no usable ID.";
+      return;
+    }
+
+    state.selected = id;
+    state.report = "";
+    reportSection.classList.remove("hidden");
+    reportEl.textContent = "Fetching injury report...";
+    publishStatus.textContent = "";
+    publishBtn.disabled = true;
+    renderGames();
+
+    try {
+      const data = await request("/api/report", {
+        method: "POST",
+        body: JSON.stringify({ fixture_id: id })
+      });
+
+      state.report = data.report || data.text || "No injury report available.";
+      reportEl.textContent = state.report;
+      publishBtn.disabled = !state.report.trim();
+    } catch (error) {
+      reportEl.textContent = `Unable to load report: ${error.message}`;
+    }
+  }
+
+  document.getElementById("refresh").addEventListener("click", () => {
+    const game = state.games.find(g =>
+      String(g.id ?? g.fixtureId ?? "") === state.selected
+    );
+    if (game) selectGame(game);
+  });
+
+  publishBtn.addEventListener("click", async () => {
+    if (!state.selected || !state.report) return;
+
+    publishBtn.disabled = true;
+    publishStatus.textContent = "Publishing...";
+    publishStatus.className = "status";
+
+    try {
+      const data = await request("/api/publish", {
+        method: "POST",
+        body: JSON.stringify({ fixture_id: state.selected })
+      });
+
+      publishStatus.textContent = data.message || "Report sent to channel.";
+      publishStatus.className = "status success";
+    } catch (error) {
+      publishStatus.textContent = error.message;
+      publishStatus.className = "status error";
+    } finally {
+      publishBtn.disabled = false;
+    }
+  });
+
+  loadGames();
+})();
+</script>
+</body>
+</html>
