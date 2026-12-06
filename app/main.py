@@ -60,6 +60,212 @@ sports = SportsAPI(settings.sportsapi_api_key)
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 
+SUPPORTED_LANGUAGES = {
+    "en",
+    "pl",
+    "es",
+    "it",
+    "ru",
+    "fr",
+}
+
+
+# --------------------------------------------------
+# BACKEND TRANSLATIONS
+# --------------------------------------------------
+
+TRANSLATIONS = {
+    "en": {
+        "report_title": "🏀 BASKETBALL INJURY REPORT",
+        "no_injuries": "No reported injuries found for this league.",
+        "source": "Source",
+        "unknown_league": "Unknown league",
+        "unknown_team": "Unknown team",
+        "unknown_player": "Unknown player",
+        "not_specified": "Not specified",
+        "fixtures_unavailable": "Fixtures are temporarily unavailable.",
+        "injuries_unavailable": "Injury data is temporarily unavailable.",
+        "provider_error": "The injury provider returned an error. Please try again later.",
+        "match_not_found": "Match not found. Refresh the fixtures list.",
+        "login_required": "Please log in.",
+        "session_expired": "Session expired or license inactive.",
+        "invalid_login": "Invalid username or password.",
+        "activation_required": "Activation code is required.",
+        "invalid_activation": "Invalid activation code.",
+        "license_expired": "Your license has expired.",
+        "account_revoked": "This account has been revoked.",
+        "telegram_required": "Telegram authorization required.",
+        "admin_required": "Administrator access required.",
+        "giveaway_success": "Giveaway accounts generated successfully.",
+        "giveaway_error": "Could not generate giveaway accounts.",
+    },
+    "pl": {
+        "report_title": "🏀 RAPORT KONTUZJI KOSZYKARSKICH",
+        "no_injuries": "Nie znaleziono zgłoszonych kontuzji w tej lidze.",
+        "source": "Źródło",
+        "unknown_league": "Nieznana liga",
+        "unknown_team": "Nieznana drużyna",
+        "unknown_player": "Nieznany zawodnik",
+        "not_specified": "Nie podano",
+        "fixtures_unavailable": "Mecze są tymczasowo niedostępne.",
+        "injuries_unavailable": "Dane o kontuzjach są tymczasowo niedostępne.",
+        "provider_error": "Dostawca danych o kontuzjach zwrócił błąd. Spróbuj ponownie później.",
+        "match_not_found": "Nie znaleziono meczu. Odśwież listę spotkań.",
+        "login_required": "Zaloguj się.",
+        "session_expired": "Sesja wygasła lub licencja jest nieaktywna.",
+        "invalid_login": "Nieprawidłowy login lub hasło.",
+        "activation_required": "Kod aktywacyjny jest wymagany.",
+        "invalid_activation": "Nieprawidłowy kod aktywacyjny.",
+        "license_expired": "Twoja licencja wygasła.",
+        "account_revoked": "To konto zostało zablokowane.",
+        "telegram_required": "Wymagana autoryzacja Telegram.",
+        "admin_required": "Wymagany dostęp administratora.",
+        "giveaway_success": "Konta konkursowe zostały wygenerowane.",
+        "giveaway_error": "Nie udało się wygenerować kont konkursowych.",
+    },
+    "es": {
+        "report_title": "🏀 INFORME DE LESIONES DE BALONCESTO",
+        "no_injuries": "No se encontraron lesiones reportadas para esta liga.",
+        "source": "Fuente",
+        "unknown_league": "Liga desconocida",
+        "unknown_team": "Equipo desconocido",
+        "unknown_player": "Jugador desconocido",
+        "not_specified": "No especificado",
+        "fixtures_unavailable": "Los partidos no están disponibles temporalmente.",
+        "injuries_unavailable": "Los datos de lesiones no están disponibles temporalmente.",
+        "provider_error": "El proveedor de lesiones devolvió un error. Inténtalo más tarde.",
+        "match_not_found": "Partido no encontrado. Actualiza la lista.",
+        "login_required": "Inicia sesión.",
+        "session_expired": "La sesión ha caducado o la licencia no está activa.",
+        "invalid_login": "Usuario o contraseña incorrectos.",
+        "activation_required": "Se requiere un código de activación.",
+        "invalid_activation": "Código de activación incorrecto.",
+        "license_expired": "Tu licencia ha caducado.",
+        "account_revoked": "Esta cuenta ha sido revocada.",
+        "telegram_required": "Se requiere autorización de Telegram.",
+        "admin_required": "Se requiere acceso de administrador.",
+        "giveaway_success": "Las cuentas del sorteo se han generado correctamente.",
+        "giveaway_error": "No se pudieron generar las cuentas del sorteo.",
+    },
+    "it": {
+        "report_title": "🏀 RAPPORTO INFORTUNI BASKET",
+        "no_injuries": "Nessun infortunio segnalato per questo campionato.",
+        "source": "Fonte",
+        "unknown_league": "Campionato sconosciuto",
+        "unknown_team": "Squadra sconosciuta",
+        "unknown_player": "Giocatore sconosciuto",
+        "not_specified": "Non specificato",
+        "fixtures_unavailable": "Le partite non sono temporaneamente disponibili.",
+        "injuries_unavailable": "I dati sugli infortuni non sono temporaneamente disponibili.",
+        "provider_error": "Il fornitore dei dati sugli infortuni ha restituito un errore. Riprova più tardi.",
+        "match_not_found": "Partita non trovata. Aggiorna l'elenco.",
+        "login_required": "Effettua l'accesso.",
+        "session_expired": "Sessione scaduta o licenza non attiva.",
+        "invalid_login": "Nome utente o password non validi.",
+        "activation_required": "È richiesto un codice di attivazione.",
+        "invalid_activation": "Codice di attivazione non valido.",
+        "license_expired": "La tua licenza è scaduta.",
+        "account_revoked": "Questo account è stato revocato.",
+        "telegram_required": "È richiesta l'autorizzazione Telegram.",
+        "admin_required": "È richiesto l'accesso amministratore.",
+        "giveaway_success": "Gli account del giveaway sono stati generati.",
+        "giveaway_error": "Impossibile generare gli account del giveaway.",
+    },
+    "ru": {
+        "report_title": "🏀 ОТЧЁТ О ТРАВМАХ В БАСКЕТБОЛЕ",
+        "no_injuries": "Для этой лиги не найдено сообщений о травмах.",
+        "source": "Источник",
+        "unknown_league": "Неизвестная лига",
+        "unknown_team": "Неизвестная команда",
+        "unknown_player": "Неизвестный игрок",
+        "not_specified": "Не указано",
+        "fixtures_unavailable": "Матчи временно недоступны.",
+        "injuries_unavailable": "Данные о травмах временно недоступны.",
+        "provider_error": "Поставщик данных о травмах вернул ошибку. Попробуйте позже.",
+        "match_not_found": "Матч не найден. Обновите список матчей.",
+        "login_required": "Войдите в систему.",
+        "session_expired": "Сессия истекла или лицензия неактивна.",
+        "invalid_login": "Неверное имя пользователя или пароль.",
+        "activation_required": "Требуется код активации.",
+        "invalid_activation": "Неверный код активации.",
+        "license_expired": "Срок действия вашей лицензии истёк.",
+        "account_revoked": "Эта учётная запись заблокирована.",
+        "telegram_required": "Требуется авторизация Telegram.",
+        "admin_required": "Требуется доступ администратора.",
+        "giveaway_success": "Аккаунты для розыгрыша успешно созданы.",
+        "giveaway_error": "Не удалось создать аккаунты для розыгрыша.",
+    },
+    "fr": {
+        "report_title": "🏀 RAPPORT DES BLESSURES DE BASKETBALL",
+        "no_injuries": "Aucune blessure signalée pour cette ligue.",
+        "source": "Source",
+        "unknown_league": "Ligue inconnue",
+        "unknown_team": "Équipe inconnue",
+        "unknown_player": "Joueur inconnu",
+        "not_specified": "Non précisé",
+        "fixtures_unavailable": "Les matchs sont temporairement indisponibles.",
+        "injuries_unavailable": "Les données sur les blessures sont temporairement indisponibles.",
+        "provider_error": "Le fournisseur de données sur les blessures a renvoyé une erreur. Réessayez plus tard.",
+        "match_not_found": "Match introuvable. Actualisez la liste.",
+        "login_required": "Veuillez vous connecter.",
+        "session_expired": "Session expirée ou licence inactive.",
+        "invalid_login": "Nom d'utilisateur ou mot de passe invalide.",
+        "activation_required": "Un code d'activation est requis.",
+        "invalid_activation": "Code d'activation invalide.",
+        "license_expired": "Votre licence a expiré.",
+        "account_revoked": "Ce compte a été révoqué.",
+        "telegram_required": "Autorisation Telegram requise.",
+        "admin_required": "Accès administrateur requis.",
+        "giveaway_success": "Les comptes du concours ont été générés.",
+        "giveaway_error": "Impossible de générer les comptes du concours.",
+    },
+}
+
+
+def normalize_language(language: str | None) -> str:
+    if not language:
+        return "en"
+
+    language = language.strip().lower().replace("_", "-")
+    language = language.split("-")[0]
+
+    return (
+        language
+        if language in SUPPORTED_LANGUAGES
+        else "en"
+    )
+
+
+def tr(language: str | None, key: str) -> str:
+    language = normalize_language(language)
+
+    return TRANSLATIONS[language].get(
+        key,
+        TRANSLATIONS["en"].get(key, key),
+    )
+
+
+def localized_auth_error(error: str, language: str | None) -> str:
+    """
+    Translate common authentication errors from AuthStore.
+    Unknown validation messages remain unchanged.
+    """
+
+    mapping = {
+        "Invalid username or password.": "invalid_login",
+        "Activation code is required.": "activation_required",
+        "Invalid activation code.": "invalid_activation",
+        "Your license has expired.": "license_expired",
+        "This account has been revoked.": "account_revoked",
+    }
+
+    key = mapping.get(error)
+
+    if key:
+        return tr(language, key)
+
+    return error
+
 
 # --------------------------------------------------
 # FASTAPI
@@ -108,6 +314,12 @@ class CreateUserRequest(BaseModel):
 
 class ExtendUserRequest(BaseModel):
     days: int = Field(ge=1, le=3650)
+
+
+class GiveawayRequest(BaseModel):
+    quantity: int = Field(ge=1, le=100)
+    code_length: int = Field(ge=8, le=32)
+    duration_days: int = Field(default=30, ge=1, le=3650)
 
 
 # --------------------------------------------------
@@ -340,10 +552,13 @@ async def get_today_fixtures() -> list[dict]:
 def format_injury_report(
     fixture: dict,
     injuries: list[dict],
+    language: str = "en",
 ) -> str:
 
+    language = normalize_language(language)
+
     lines = [
-        "🏀 BASKETBALL INJURY REPORT",
+        tr(language, "report_title"),
         "",
         f"🏆 {fixture['league']}",
         f"🏟 {fixture['away']} @ {fixture['home']}",
@@ -352,7 +567,7 @@ def format_injury_report(
 
     if not injuries:
         lines.append(
-            "No reported injuries found for this league."
+            tr(language, "no_injuries")
         )
 
         return "\n".join(lines)
@@ -365,7 +580,7 @@ def format_injury_report(
 
         team_name = team.get(
             "name",
-            "Unknown team",
+            tr(language, "unknown_team"),
         )
 
         grouped.setdefault(
@@ -383,7 +598,7 @@ def format_injury_report(
 
             name = player.get(
                 "name",
-                "Unknown player",
+                tr(language, "unknown_player"),
             )
 
             status = injury.get(
@@ -393,8 +608,10 @@ def format_injury_report(
 
             reason = injury.get(
                 "reason"
-            ) or "Not specified"
+            ) or tr(language, "not_specified")
 
+            # Player names, statuses and provider descriptions are kept
+            # exactly as returned by the data provider.
             lines.append(
                 f"• {name} — {status}"
             )
@@ -405,7 +622,9 @@ def format_injury_report(
 
         lines.append("")
 
-    lines.append("Source: SportsAPI")
+    lines.append(
+        f"{tr(language, 'source')}: SportsAPI"
+    )
 
     return "\n".join(lines)
 
@@ -414,7 +633,12 @@ def format_injury_report(
 # BUILD REPORT FOR SELECTED MATCH
 # --------------------------------------------------
 
-async def build_report(fixture_id: str) -> dict:
+async def build_report(
+    fixture_id: str,
+    language: str = "en",
+) -> dict:
+
+    language = normalize_language(language)
 
     fixtures = await get_today_fixtures()
 
@@ -430,7 +654,7 @@ async def build_report(fixture_id: str) -> dict:
     if not fixture:
         raise HTTPException(
             status_code=404,
-            detail="Match not found. Refresh the fixtures list.",
+            detail=tr(language, "match_not_found"),
         )
 
     cache_key = fixture["id"]
@@ -441,55 +665,56 @@ async def build_report(fixture_id: str) -> dict:
         cached
         and cached["expires"] > time.time()
     ):
-        return cached["data"]
+        injuries = cached["injuries"]
 
-    try:
-        result = await sports.get_injuries_for_fixtures([
-            {
-                "id": fixture["id"],
-                "league": {
-                    "id": fixture["league_id"]
-                },
-            }
-        ])
+    else:
+        try:
+            result = await sports.get_injuries_for_fixtures([
+                {
+                    "id": fixture["id"],
+                    "league": {
+                        "id": fixture["league_id"]
+                    },
+                }
+            ])
 
-    except SportsAPIError as exc:
+        except SportsAPIError as exc:
 
-        logger.warning(
-            "Injury API error: %s",
-            exc,
-        )
+            logger.warning(
+                "Injury API error: %s",
+                exc,
+            )
 
-        raise HTTPException(
-            status_code=502,
-            detail="Injury data is temporarily unavailable.",
-        )
+            raise HTTPException(
+                status_code=502,
+                detail=tr(language, "injuries_unavailable"),
+            )
 
-    errors = result.get("errors") or []
+        errors = result.get("errors") or []
 
-    if errors:
-        raise HTTPException(
-            status_code=502,
-            detail="The injury provider returned an error. Please try again later.",
-        )
+        if errors:
+            raise HTTPException(
+                status_code=502,
+                detail=tr(language, "provider_error"),
+            )
 
-    injuries = result.get("injuries") or []
+        injuries = result.get("injuries") or []
 
-    report = {
+        report_cache[cache_key] = {
+            "expires": time.time() + CACHE_SECONDS,
+            "injuries": injuries,
+        }
+
+    return {
         "fixture": fixture,
         "injuries": injuries,
         "text": format_injury_report(
             fixture,
             injuries,
+            language,
         ),
+        "language": language,
     }
-
-    report_cache[cache_key] = {
-        "expires": time.time() + CACHE_SECONDS,
-        "data": report,
-    }
-
-    return report
 
 
 # --------------------------------------------------
@@ -548,7 +773,12 @@ async def admin_session(
 # --------------------------------------------------
 
 @api.post("/api/login")
-async def login(data: LoginRequest):
+async def login(
+    data: LoginRequest,
+    x_ui_language: str = Header(default="en"),
+):
+
+    language = normalize_language(x_ui_language)
 
     try:
         token = await asyncio.to_thread(
@@ -561,7 +791,7 @@ async def login(data: LoginRequest):
     except ValueError as exc:
         raise HTTPException(
             status_code=401,
-            detail=str(exc),
+            detail=localized_auth_error(str(exc), language),
         )
 
     return {"token": token}
@@ -602,7 +832,10 @@ async def logout(
 @api.get("/api/games")
 async def games(
     authorization: str | None = Header(default=None),
+    x_ui_language: str = Header(default="en"),
 ):
+    language = normalize_language(x_ui_language)
+
     await asyncio.to_thread(
         require_member,
         authorization,
@@ -616,7 +849,7 @@ async def games(
 
         raise HTTPException(
             status_code=502,
-            detail="Fixtures are temporarily unavailable.",
+            detail=tr(language, "fixtures_unavailable"),
         )
 
     return {"games": fixtures}
@@ -630,13 +863,19 @@ async def games(
 async def report(
     fixture_id: str,
     authorization: str | None = Header(default=None),
+    x_ui_language: str = Header(default="en"),
 ):
+    language = normalize_language(x_ui_language)
+
     await asyncio.to_thread(
         require_member,
         authorization,
     )
 
-    return await build_report(fixture_id)
+    return await build_report(
+        fixture_id,
+        language,
+    )
 
 
 # --------------------------------------------------
@@ -656,7 +895,11 @@ async def publish(
             detail="Telegram bot is not ready.",
         )
 
-    report_data = await build_report(data.fixture_id)
+    # Telegram channel reports remain in English.
+    report_data = await build_report(
+        data.fixture_id,
+        "en",
+    )
 
     try:
         await telegram_app.bot.send_message(
@@ -686,7 +929,6 @@ async def admin_reset_user_password(
 ):
     require_admin(x_telegram_init_data)
 
-    # Defense in depth: the reserved account cannot be reset.
     if username.strip().casefold() == "baseball":
         raise HTTPException(
             status_code=403,
@@ -765,6 +1007,56 @@ async def admin_create_user(
         )
 
     return user
+
+
+# --------------------------------------------------
+# ADMIN: GIVEAWAY ACCOUNT GENERATION
+# --------------------------------------------------
+
+@api.post("/api/admin/giveaway")
+async def admin_generate_giveaway(
+    data: GiveawayRequest,
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+
+    try:
+        accounts = await asyncio.to_thread(
+            auth.create_giveaway_accounts,
+            data.quantity,
+            data.code_length,
+            data.duration_days,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except Exception:
+        logger.exception(
+            "Giveaway account generation failed."
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not generate giveaway accounts.",
+        )
+
+    # Do not log generated passwords or activation codes.
+    logger.info(
+        "Administrator generated %s giveaway accounts.",
+        len(accounts),
+    )
+
+    return {
+        "success": True,
+        "message": "Giveaway accounts generated successfully.",
+        "quantity": len(accounts),
+        "duration_days": data.duration_days,
+        "accounts": accounts,
+    }
 
 
 @api.post("/api/admin/users/{username}/extend")
