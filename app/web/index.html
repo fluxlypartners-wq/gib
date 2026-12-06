@@ -1,299 +1,553 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Injury Intelligence</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0b0d12;
-      --panel: #141821;
-      --border: #252c39;
-      --muted: #8d98aa;
-      --text: #f3f5f8;
-      --accent: #55d6a0;
-      --red: #ff626e;
-      --orange: #ffb454;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 20px 16px 36px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    .header { margin-bottom: 24px; }
-    .eyebrow {
-      color: var(--accent);
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 2px;
-    }
-    h1 { font-size: 25px; margin: 8px 0 5px; }
-    .subtitle { color: var(--muted); font-size: 13px; }
-    .section-title {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 800;
-      letter-spacing: 1.4px;
-      margin: 22px 0 12px;
-    }
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 15px;
-      margin-bottom: 12px;
-    }
-    select, button {
-      width: 100%;
-      border-radius: 10px;
-      padding: 14px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-    select {
-      background: #10141c;
-      color: var(--text);
-      border: 1px solid var(--border);
-      outline: none;
-    }
-    button {
-      border: 0;
-      cursor: pointer;
-      margin-top: 12px;
-    }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    .primary { background: var(--accent); color: #07140e; }
-    .secondary {
-      background: #252d3b;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .game {
-      padding: 15px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--panel);
-      margin-bottom: 10px;
-      cursor: pointer;
-    }
-    .game.selected { border-color: var(--accent); }
-    .teams {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 14px;
-      font-weight: 800;
-    }
-    .vs { color: var(--muted); font-size: 11px; }
-    .meta { color: var(--muted); font-size: 11px; margin-top: 9px; }
-    .status {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.5;
-      padding: 12px 0;
-    }
-    .report {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      font-family: inherit;
-      font-size: 13px;
-      line-height: 1.65;
-      color: #dce2ec;
-    }
-    .hidden { display: none; }
-    .error { color: var(--red); }
-    .success { color: var(--accent); }
-    .footer {
-      color: var(--muted);
-      text-align: center;
-      font-size: 11px;
-      margin-top: 24px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090b10">
+<title>Basketball Injury Dashboard</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #090b10;
+    color: #f4f5f7;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+.container {
+    width: 100%;
+    max-width: 650px;
+    margin: auto;
+    padding: 24px 17px 45px;
+}
+
+.brand {
+    font-size: 13px;
+    color: #9299a8;
+    letter-spacing: 3px;
+    font-weight: bold;
+    margin-bottom: 35px;
+}
+
+h1 {
+    font-size: 27px;
+    margin: 0 0 8px;
+}
+
+.subtitle {
+    color: #9299a8;
+    font-size: 14px;
+    margin-bottom: 28px;
+    line-height: 1.5;
+}
+
+.panel {
+    background: #11151d;
+    border: 1px solid #252b37;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 17px;
+}
+
+label {
+    display: block;
+    font-size: 12px;
+    color: #aab1bf;
+    margin-bottom: 8px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    background: #090c12;
+    color: white;
+    border: 1px solid #303746;
+    border-radius: 9px;
+    outline: none;
+    margin-bottom: 17px;
+    font-size: 14px;
+}
+
+input:focus {
+    border-color: #4285ff;
+}
+
+button {
+    border: 0;
+    border-radius: 9px;
+    padding: 14px;
+    width: 100%;
+    background: #3478f6;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.contact {
+    text-align: center;
+    border-top: 1px solid #252b37;
+    margin-top: 22px;
+    padding-top: 19px;
+    font-size: 13px;
+    color: #aab1bf;
+}
+
+.contact a {
+    display: inline-block;
+    margin-top: 9px;
+    color: #52a5ff;
+    font-size: 17px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.error {
+    color: #ff6868;
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+.success {
+    color: #51d69a;
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+.hidden { display: none !important; }
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.small-button {
+    width: auto;
+    padding: 9px 13px;
+    font-size: 12px;
+    background: #202735;
+}
+
+.section-title {
+    font-size: 16px;
+    margin: 0 0 14px;
+}
+
+.game {
+    padding: 15px;
+    border: 1px solid #252b37;
+    background: #11151d;
+    border-radius: 11px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.game.selected {
+    border-color: #3478f6;
+    background: #141d2e;
+}
+
+.game-teams {
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 9px;
+}
+
+.game-meta {
+    color: #9299a8;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.report {
+    white-space: pre-wrap;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #e4e8ef;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    font-size: 12px;
+    color: #9299a8;
+    margin-top: 12px;
+}
+
+.admin-link {
+    color: #52a5ff;
+    text-decoration: none;
+    font-size: 13px;
+}
+</style>
 </head>
+
 <body>
-  <div class="header">
-    <div class="eyebrow">SPORTS DATA SYSTEM</div>
-    <h1>Injury Intelligence</h1>
-    <div class="subtitle">Administrator control panel</div>
-  </div>
+<div class="container">
 
-  <div class="section-title">TODAY'S FIXTURES</div>
-  <div id="games" class="status">Loading fixtures...</div>
+    <div class="brand">BASKETBALL INTELLIGENCE</div>
 
-  <div id="reportSection" class="hidden">
-    <div class="section-title">INJURY REPORT</div>
-    <div class="panel">
-      <div id="report" class="report"></div>
-      <button id="refresh" class="secondary">REFRESH REPORT</button>
-    </div>
+    <section id="loginScreen">
+        <h1>Welcome back.</h1>
+        <div class="subtitle">
+            Sign in to access basketball fixtures and injury reports.
+        </div>
 
-    <div class="section-title">CHANNEL PUBLICATION</div>
-    <div class="panel">
-      <div class="subtitle">Review the complete report before publishing it.</div>
-      <button id="publish" class="primary">SEND TO CHANNEL</button>
-      <div id="publishStatus" class="status"></div>
-    </div>
-  </div>
+        <div class="panel">
+            <form id="loginForm">
+                <label for="username">Username</label>
+                <input id="username" autocomplete="username" required>
 
-  <div class="footer">INJURY INTELLIGENCE · SPORTSAPI</div>
+                <label for="password">Password</label>
+                <input id="password" type="password"
+                       autocomplete="current-password" required>
+
+                <label for="activationCode">Activation code</label>
+                <input id="activationCode"
+                       placeholder="Required for first login">
+
+                <button id="loginButton" type="submit">Sign in</button>
+                <div id="loginMessage"></div>
+            </form>
+
+            <div class="contact">
+                To purchase access, contact:
+                <br>
+                <a id="contactLink" href="#" target="_blank" rel="noopener">
+                    @YourContact
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section id="dashboard" class="hidden">
+        <div class="topbar">
+            <div>
+                <h1>Dashboard</h1>
+                <div class="subtitle" style="margin:5px 0 0">
+                    Basketball injury intelligence
+                </div>
+            </div>
+            <button class="small-button" onclick="logout()">Log out</button>
+        </div>
+
+        <div class="panel">
+            <div id="accountInfo" class="game-meta">Loading account...</div>
+        </div>
+
+        <div id="adminArea" class="panel hidden">
+            <div class="section-title">Administrator</div>
+            <a class="admin-link" href="/admin">Open Sales & Account Management →</a>
+        </div>
+
+        <div class="section-title">Today's fixtures</div>
+        <button id="refreshButton" onclick="loadGames()">Refresh fixtures</button>
+
+        <div id="gamesStatus" class="status"></div>
+        <div id="gamesList" style="margin-top:15px"></div>
+
+        <div id="reportPanel" class="panel hidden">
+            <div class="section-title">Injury report</div>
+            <div id="reportContent" class="report"></div>
+
+            <button id="publishButton"
+                    class="hidden"
+                    style="margin-top:18px"
+                    onclick="publishReport()">
+                Publish report to Telegram channel
+            </button>
+
+            <div id="publishMessage" class="status"></div>
+        </div>
+    </section>
+
+</div>
 
 <script>
-(() => {
-  const tg = window.Telegram?.WebApp;
-  tg?.ready();
-  tg?.expand();
+const tg = window.Telegram?.WebApp;
+if (tg) {
+    tg.ready();
+    tg.expand();
+}
 
-  const state = {
-    games: [],
-    selected: null,
-    report: ""
-  };
+const API = "";
+const CONTACT_USERNAME = "@YourContact";
 
-  const gamesEl = document.getElementById("games");
-  const reportEl = document.getElementById("report");
-  const reportSection = document.getElementById("reportSection");
-  const publishBtn = document.getElementById("publish");
-  const publishStatus = document.getElementById("publishStatus");
+let token = localStorage.getItem("injury_session");
+let selectedFixture = null;
+let isAdmin = false;
 
-  async function request(path, options = {}) {
-    const response = await fetch(path, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        "X-Telegram-Init-Data": tg?.initData || "",
+const contactLink = document.getElementById("contactLink");
+
+function configureContact() {
+    const username = CONTACT_USERNAME.replace(/^@/, "").trim();
+
+    if (!username) {
+        contactLink.textContent = "Contact unavailable";
+        contactLink.removeAttribute("href");
+        return;
+    }
+
+    contactLink.textContent = "@" + username;
+    contactLink.href = "https://t.me/" + encodeURIComponent(username);
+}
+
+function showMessage(element, message, type) {
+    element.textContent = message;
+    element.className = type || "status";
+}
+
+async function apiRequest(path, options = {}) {
+    const headers = {
         ...(options.headers || {})
-      }
+    };
+
+    if (token) {
+        headers.Authorization = "Bearer " + token;
+    }
+
+    const response = await fetch(API + path, {
+        ...options,
+        headers
     });
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.detail || `Request failed (${response.status})`);
+        throw new Error(data.detail || "Request failed.");
     }
+
     return data;
-  }
+}
 
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    })[char]);
-  }
+document.getElementById("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-  function renderGames() {
-    if (!state.games.length) {
-      gamesEl.textContent = "No fixtures found for today.";
-      return;
-    }
+    const button = document.getElementById("loginButton");
+    const message = document.getElementById("loginMessage");
 
-    gamesEl.innerHTML = state.games.map((game, index) => {
-      const home = game.home?.name || game.homeTeam?.name || game.homeTeam || "Home";
-      const away = game.away?.name || game.awayTeam?.name || game.awayTeam || "Away";
-      const league = game.league?.name || game.leagueName || "Basketball";
-      const id = game.id ?? game.fixtureId ?? "";
-
-      return `
-        <div class="game ${state.selected === String(id) ? "selected" : ""}"
-             data-index="${index}">
-          <div class="teams">
-            <span>${escapeHtml(away)}</span>
-            <span class="vs">VS</span>
-            <span>${escapeHtml(home)}</span>
-          </div>
-          <div class="meta">${escapeHtml(league)} · ${escapeHtml(game.status || "Scheduled")}</div>
-        </div>`;
-    }).join("");
-
-    gamesEl.querySelectorAll(".game").forEach(element => {
-      element.addEventListener("click", () => {
-        selectGame(state.games[Number(element.dataset.index)]);
-      });
-    });
-  }
-
-  async function loadGames() {
-    gamesEl.textContent = "Loading fixtures from SportsAPI...";
-    try {
-      const data = await request("/api/games");
-      state.games = data.games || data.fixtures || [];
-      renderGames();
-    } catch (error) {
-      gamesEl.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
-    }
-  }
-
-  async function selectGame(game) {
-    const id = String(game.id ?? game.fixtureId ?? "");
-    if (!id) {
-      gamesEl.textContent = "This fixture has no usable ID.";
-      return;
-    }
-
-    state.selected = id;
-    state.report = "";
-    reportSection.classList.remove("hidden");
-    reportEl.textContent = "Fetching injury report...";
-    publishStatus.textContent = "";
-    publishBtn.disabled = true;
-    renderGames();
+    button.disabled = true;
+    button.textContent = "Signing in...";
+    showMessage(message, "", "");
 
     try {
-      const data = await request("/api/report", {
-        method: "POST",
-        body: JSON.stringify({ fixture_id: id })
-      });
+        const response = await fetch("/api/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                username: document.getElementById("username").value,
+                password: document.getElementById("password").value,
+                activation_code: document.getElementById("activationCode").value
+            })
+        });
 
-      state.report = data.report || data.text || "No injury report available.";
-      reportEl.textContent = state.report;
-      publishBtn.disabled = !state.report.trim();
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Login failed.");
+        }
+
+        token = data.token;
+        localStorage.setItem("injury_session", token);
+
+        document.getElementById("password").value = "";
+        document.getElementById("activationCode").value = "";
+
+        await openDashboard();
+
     } catch (error) {
-      reportEl.textContent = `Unable to load report: ${error.message}`;
-    }
-  }
-
-  document.getElementById("refresh").addEventListener("click", () => {
-    const game = state.games.find(g =>
-      String(g.id ?? g.fixtureId ?? "") === state.selected
-    );
-    if (game) selectGame(game);
-  });
-
-  publishBtn.addEventListener("click", async () => {
-    if (!state.selected || !state.report) return;
-
-    publishBtn.disabled = true;
-    publishStatus.textContent = "Publishing...";
-    publishStatus.className = "status";
-
-    try {
-      const data = await request("/api/publish", {
-        method: "POST",
-        body: JSON.stringify({ fixture_id: state.selected })
-      });
-
-      publishStatus.textContent = data.message || "Report sent to channel.";
-      publishStatus.className = "status success";
-    } catch (error) {
-      publishStatus.textContent = error.message;
-      publishStatus.className = "status error";
+        showMessage(message, error.message, "error");
     } finally {
-      publishBtn.disabled = false;
+        button.disabled = false;
+        button.textContent = "Sign in";
     }
-  });
+});
 
-  loadGames();
-})();
+async function openDashboard() {
+    try {
+        const user = await apiRequest("/api/me");
+
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+
+        const expiry = new Date(user.expires_at * 1000);
+
+        document.getElementById("accountInfo").textContent =
+            "Signed in as " + user.username +
+            " • License expires: " + expiry.toLocaleDateString();
+
+        checkAdmin();
+        await loadGames();
+
+    } catch (error) {
+        token = null;
+        localStorage.removeItem("injury_session");
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("dashboard").classList.add("hidden");
+    }
+}
+
+async function checkAdmin() {
+    if (!tg?.initData) return;
+
+    try {
+        const response = await fetch("/api/admin/users", {
+            headers: {
+                "X-Telegram-Init-Data": tg.initData
+            }
+        });
+
+        if (response.ok) {
+            isAdmin = true;
+            document.getElementById("adminArea").classList.remove("hidden");
+        }
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function loadGames() {
+    const list = document.getElementById("gamesList");
+    const status = document.getElementById("gamesStatus");
+    const button = document.getElementById("refreshButton");
+
+    button.disabled = true;
+    showMessage(status, "Loading fixtures...", "status");
+    list.innerHTML = "";
+
+    try {
+        const data = await apiRequest("/api/games");
+
+        if (!data.games || data.games.length === 0) {
+            showMessage(status, "No fixtures found for today.", "status");
+            return;
+        }
+
+        showMessage(status, data.games.length + " fixtures available.", "success");
+
+        data.games.forEach(game => {
+            const card = document.createElement("div");
+            card.className = "game";
+
+            const teams = document.createElement("div");
+            teams.className = "game-teams";
+            teams.textContent = game.away + " @ " + game.home;
+
+            const meta = document.createElement("div");
+            meta.className = "game-meta";
+            meta.textContent = game.league + " • " + game.status;
+
+            card.appendChild(teams);
+            card.appendChild(meta);
+
+            card.addEventListener("click", () => selectGame(game, card));
+
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+        showMessage(status, error.message, "error");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function selectGame(game, card) {
+    document.querySelectorAll(".game").forEach(item => {
+        item.classList.remove("selected");
+    });
+
+    card.classList.add("selected");
+    selectedFixture = game;
+
+    const panel = document.getElementById("reportPanel");
+    const content = document.getElementById("reportContent");
+    const publish = document.getElementById("publishButton");
+
+    panel.classList.remove("hidden");
+    publish.classList.add("hidden");
+    content.textContent = "Loading injury report...";
+
+    try {
+        const data = await apiRequest(
+            "/api/report/" + encodeURIComponent(game.id)
+        );
+
+        content.textContent = data.text;
+
+        if (isAdmin && tg?.initData) {
+            publish.classList.remove("hidden");
+        }
+
+    } catch (error) {
+        content.textContent = "Could not load injury report: " + error.message;
+    }
+}
+
+async function publishReport() {
+    if (!selectedFixture || !tg?.initData) return;
+
+    const button = document.getElementById("publishButton");
+    const message = document.getElementById("publishMessage");
+
+    button.disabled = true;
+    showMessage(message, "Publishing...", "status");
+
+    try {
+        const response = await fetch("/api/publish", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Telegram-Init-Data": tg.initData
+            },
+            body: JSON.stringify({
+                fixture_id: selectedFixture.id
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Publishing failed.");
+        }
+
+        showMessage(message, "Report published successfully.", "success");
+
+    } catch (error) {
+        showMessage(message, error.message, "error");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function logout() {
+    try {
+        await apiRequest("/api/logout", {method: "POST"});
+    } catch (error) {
+        console.error(error);
+    }
+
+    token = null;
+    localStorage.removeItem("injury_session");
+    location.reload();
+}
+
+configureContact();
+
+if (token) {
+    openDashboard();
+}
 </script>
 </body>
 </html>
