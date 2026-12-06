@@ -10,572 +10,388 @@
 
 <style>
 :root {
-    color-scheme: dark;
-    --bg:#080808;
-    --panel:#111111;
-    --panel2:#191919;
-    --border:#292929;
-    --text:#f5f5f5;
-    --muted:#929292;
-    --accent:#ffffff;
-    --accentText:#080808;
-    --input:#151515;
-    --hover:#222222;
-    --red:#ff6262;
-    --green:#64d99b;
+    color-scheme:dark;
+    --bg:#080808;--panel:#111;--panel2:#191919;
+    --border:#292929;--text:#f5f5f5;--muted:#929292;
+    --accent:#fff;--accentText:#080808;--input:#151515;
+    --hover:#222;--red:#ff6262;--green:#64d99b;
 }
-
 :root[data-theme="light"] {
     color-scheme:light;
-    --bg:#f5f5f5;
-    --panel:#ffffff;
-    --panel2:#f0f0f0;
-    --border:#dedede;
-    --text:#111111;
-    --muted:#777777;
-    --accent:#111111;
-    --accentText:#ffffff;
-    --input:#fafafa;
-    --hover:#e8e8e8;
-    --red:#d93636;
-    --green:#16834c;
+    --bg:#f5f5f5;--panel:#fff;--panel2:#f0f0f0;
+    --border:#dedede;--text:#111;--muted:#777;
+    --accent:#111;--accentText:#fff;--input:#fafafa;
+    --hover:#e8e8e8;--red:#d93636;--green:#16834c;
 }
-
-* {
-    box-sizing:border-box;
+*{box-sizing:border-box}
+body{
+    margin:0;padding:20px 16px;background:var(--bg);
+    color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+    min-height:100vh
 }
-
-body {
-    margin:0;
-    padding:20px 16px;
-    background:var(--bg);
-    color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
-    min-height:100vh;
+.container{max-width:680px;margin:auto;min-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.main{flex:1}
+.header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:27px;flex-wrap:wrap}
+.logo{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:3px}
+.header-controls{display:flex;align-items:center;gap:7px}
+.theme-control,.language-control{
+    display:flex;gap:3px;padding:4px;background:var(--panel);
+    border:1px solid var(--border);border-radius:9px
 }
-
-.container {
-    max-width:680px;
-    margin:auto;
-    min-height:calc(100vh - 40px);
-    display:flex;
-    flex-direction:column;
+.theme-button{
+    padding:7px 8px;border:0;background:transparent;color:var(--muted);
+    border-radius:6px;font-size:9px;font-weight:800
 }
-
-.main {
-    flex:1;
+.theme-button.active{background:var(--accent);color:var(--accentText)}
+.language-select{
+    border:0;background:transparent;color:var(--text);
+    font-size:17px;padding:4px 5px;outline:none;cursor:pointer
 }
-
-.header {
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:10px;
-    margin-bottom:27px;
-}
-
-.logo {
-    color:var(--muted);
-    font-size:11px;
-    font-weight:800;
-    letter-spacing:3px;
-}
-
-.theme-control {
-    display:flex;
-    gap:3px;
-    padding:4px;
-    background:var(--panel);
-    border:1px solid var(--border);
-    border-radius:9px;
-}
-
-.theme-button {
-    padding:7px 8px;
-    border:0;
-    background:transparent;
-    color:var(--muted);
-    border-radius:6px;
-    font-size:9px;
-    font-weight:800;
-}
-
-.theme-button.active {
-    background:var(--accent);
-    color:var(--accentText);
-}
-
-h1 {
-    font-size:27px;
-    letter-spacing:-1px;
-    margin:0 0 7px;
-}
-
-.subtitle {
-    color:var(--muted);
-    font-size:13px;
-    line-height:1.6;
-    margin-bottom:25px;
-}
-
-.panel {
-    background:var(--panel);
-    border:1px solid var(--border);
-    border-radius:13px;
-    padding:19px;
-    margin-bottom:15px;
-}
-
-label {
-    display:block;
-    color:var(--muted);
-    font-size:11px;
-    font-weight:800;
-    margin:17px 0 8px;
-}
-
-input {
-    width:100%;
-    padding:14px;
-    background:var(--input);
-    color:var(--text);
-    border:1px solid var(--border);
-    border-radius:8px;
-    outline:none;
-    font-size:14px;
-}
-
-input:focus {
-    border-color:var(--text);
-}
-
-button {
-    border:0;
-    border-radius:8px;
-    padding:12px 15px;
-    font-size:11px;
-    font-weight:800;
-    letter-spacing:.4px;
-    cursor:pointer;
-}
-
-button:disabled {
-    opacity:.5;
-    cursor:not-allowed;
-}
-
-.primary {
-    width:100%;
-    margin-top:19px;
-    background:var(--accent);
-    color:var(--accentText);
-}
-
-.secondary {
-    background:var(--panel2);
-    border:1px solid var(--border);
-    color:var(--text);
-}
-
-.hidden {
-    display:none !important;
-}
-
-.message {
-    font-size:12px;
-    margin-top:12px;
-    line-height:1.6;
-    overflow-wrap:anywhere;
-    color:var(--red);
-}
-
-.message.success {
-    color:var(--green);
-}
-
-.status {
-    color:var(--muted);
-    font-size:11px;
-    line-height:1.6;
-}
-
-.status.success {
-    color:var(--green);
-}
-
-.remember {
-    margin-top:17px;
-    padding:13px;
-    border:1px solid var(--border);
-    border-radius:8px;
-    background:var(--panel2);
-    color:var(--muted);
-    font-size:11px;
-    line-height:1.7;
-}
-
-.remember strong {
-    color:var(--text);
-}
-
-.contact {
-    text-align:center;
-    margin-top:23px;
-    color:var(--muted);
-    font-size:12px;
-}
-
-.contact a {
-    display:inline-block;
-    margin-top:6px;
-    color:var(--text);
-    text-decoration:none;
-    font-weight:800;
-}
-
-/* TOP BOOKMARK NAVIGATION */
-
-.navigation {
-    display:flex;
-    gap:7px;
-    padding:5px;
-    margin-bottom:24px;
-    background:var(--panel);
-    border:1px solid var(--border);
-    border-radius:11px;
-}
-
-.nav-tab {
-    flex:1;
-    padding:13px 8px;
-    background:transparent;
-    color:var(--muted);
-    border:1px solid transparent;
-    font-size:10px;
-    letter-spacing:.6px;
-}
-
-.nav-tab.active {
-    background:var(--accent);
-    color:var(--accentText);
-}
-
-.nav-tab:not(.active):hover {
-    background:var(--hover);
-    color:var(--text);
-}
-
-/* DASHBOARD */
-
-.topbar {
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    gap:10px;
-    margin-bottom:21px;
-}
-
-.topbar button {
-    padding:10px 12px;
-}
-
-.section-title {
-    font-size:14px;
-    font-weight:800;
-    margin-bottom:15px;
-}
-
-.game {
-    padding:15px;
-    background:var(--panel2);
-    border:1px solid var(--border);
-    border-radius:9px;
-    margin-top:9px;
-    cursor:pointer;
-}
-
-.game:hover {
-    background:var(--hover);
-}
-
-.game.selected {
-    border-color:var(--text);
-}
-
-.game-teams {
-    font-size:14px;
-    font-weight:800;
-    margin-bottom:7px;
-}
-
-.game-meta {
-    color:var(--muted);
-    font-size:11px;
-    line-height:1.7;
-}
-
-.report {
-    white-space:pre-wrap;
-    overflow-wrap:anywhere;
-    font-size:12px;
-    line-height:1.8;
-}
-
-.loading {
-    color:var(--muted);
-    font-size:12px;
-    padding:12px 0;
-}
-
-.app-footer {
-    text-align:center;
-    padding:28px 10px 12px;
-    color:var(--muted);
-    font-size:11px;
-}
-
-.app-footer a {
-    color:var(--text);
-    font-weight:800;
-    text-decoration:none;
-}
-
-.admin-frame {
-    display:block;
-    width:100%;
-    height:1000px;
-    border:0;
-    background:var(--panel);
-}
-
-@media(max-width:420px) {
-    body {
-        padding:16px 13px;
-    }
-
-    .panel {
-        padding:16px;
-    }
-
-    h1 {
-        font-size:24px;
-    }
-
-    .nav-tab {
-        font-size:9px;
-        padding:12px 5px;
-    }
-
-    .theme-button {
-        font-size:8px;
-        padding:7px 6px;
-    }
+.language-select option{background:var(--panel);color:var(--text)}
+h1{font-size:27px;letter-spacing:-1px;margin:0 0 7px}
+.subtitle{color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:25px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:19px;margin-bottom:15px}
+label{display:block;color:var(--muted);font-size:11px;font-weight:800;margin:17px 0 8px}
+input{width:100%;padding:14px;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;outline:none;font-size:14px}
+input:focus{border-color:var(--text)}
+button{border:0;border-radius:8px;padding:12px 15px;font-size:11px;font-weight:800;letter-spacing:.4px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{width:100%;margin-top:19px;background:var(--accent);color:var(--accentText)}
+.secondary{background:var(--panel2);border:1px solid var(--border);color:var(--text)}
+.hidden{display:none!important}
+.message{font-size:12px;margin-top:12px;line-height:1.6;overflow-wrap:anywhere;color:var(--red)}
+.message.success{color:var(--green)}
+.status{color:var(--muted);font-size:11px;line-height:1.6}
+.status.success{color:var(--green)}
+.remember{margin-top:17px;padding:13px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.7}
+.remember strong{color:var(--text)}
+.contact{text-align:center;margin-top:23px;color:var(--muted);font-size:12px}
+.contact a{display:inline-block;margin-top:6px;color:var(--text);text-decoration:none;font-weight:800}
+.navigation{display:flex;gap:7px;padding:5px;margin-bottom:24px;background:var(--panel);border:1px solid var(--border);border-radius:11px}
+.nav-tab{flex:1;padding:13px 8px;background:transparent;color:var(--muted);border:1px solid transparent;font-size:10px;letter-spacing:.6px}
+.nav-tab.active{background:var(--accent);color:var(--accentText)}
+.nav-tab:not(.active):hover{background:var(--hover);color:var(--text)}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:21px}
+.topbar button{padding:10px 12px}
+.section-title{font-size:14px;font-weight:800;margin-bottom:15px}
+.game{padding:15px;background:var(--panel2);border:1px solid var(--border);border-radius:9px;margin-top:9px;cursor:pointer}
+.game:hover{background:var(--hover)}
+.game.selected{border-color:var(--text)}
+.game-teams{font-size:14px;font-weight:800;margin-bottom:7px}
+.game-meta{color:var(--muted);font-size:11px;line-height:1.7}
+.report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.8}
+.loading{color:var(--muted);font-size:12px;padding:12px 0}
+.app-footer{text-align:center;padding:28px 10px 12px;color:var(--muted);font-size:11px}
+.app-footer a{color:var(--text);font-weight:800;text-decoration:none}
+.admin-frame{display:block;width:100%;height:1000px;border:0;background:var(--panel)}
+@media(max-width:420px){
+    body{padding:16px 13px}
+    .panel{padding:16px}
+    h1{font-size:24px}
+    .nav-tab{font-size:9px;padding:12px 5px}
+    .theme-button{font-size:8px;padding:7px 6px}
+    .header{align-items:flex-start}
+    .header-controls{gap:5px}
 }
 </style>
 </head>
 
 <body>
 <div class="container">
-
 <div class="main">
 
-    <header class="header">
-        <div class="logo">SPORTS INTELLIGENCE</div>
-
+<header class="header">
+    <div class="logo">SPORTS INTELLIGENCE</div>
+    <div class="header-controls">
+        <div class="language-control">
+            <select id="languageSelect" class="language-select" aria-label="Select language">
+                <option value="en">🇬🇧 English</option>
+                <option value="es">🇪🇸 Español</option>
+                <option value="it">🇮🇹 Italiano</option>
+                <option value="ru">🇷🇺 Русский</option>
+                <option value="fr">🇫🇷 Français</option>
+            </select>
+        </div>
         <div class="theme-control">
             <button class="theme-button" data-theme="dark">DARK</button>
             <button class="theme-button" data-theme="light">LIGHT</button>
             <button class="theme-button" data-theme="system">SYSTEM</button>
         </div>
-    </header>
+    </div>
+</header>
 
+<!-- LOGIN SCREEN -->
+<section id="loginScreen">
+    <h1 data-i18n="loginTitle">Member Login</h1>
+    <div class="subtitle" data-i18n="loginSubtitle">
+        Sign in to access basketball fixtures and injury reports.
+    </div>
 
-    <!-- LOGIN SCREEN -->
+    <div class="panel">
+        <form id="loginForm">
+            <label for="username" data-i18n="username">USERNAME</label>
+            <input id="username" autocomplete="username" required>
 
-    <section id="loginScreen">
+            <label for="password" data-i18n="password">PASSWORD</label>
+            <input id="password" type="password" autocomplete="current-password" required>
 
-        <h1>Member Login</h1>
+            <label for="activationCode">
+                <span data-i18n="activationCode">ACTIVATION CODE</span>
+                <span class="status" data-i18n="firstLogin">(first login only)</span>
+            </label>
+            <input id="activationCode" autocomplete="off" data-i18n-placeholder="activationPlaceholder" placeholder="Enter your activation code">
 
-        <div class="subtitle">
-            Sign in to access basketball fixtures and injury reports.
+            <button class="primary" id="loginButton" type="submit" data-i18n="login">LOGIN</button>
+        </form>
+
+        <div id="loginMessage" class="message"></div>
+
+        <div class="remember">
+            <strong data-i18n="rememberTitle">REMEMBER!</strong>
+            <span data-i18n="rememberText">After entering your username and password, save them somewhere safe. These will be your login credentials whenever you want to access your account again.</span>
+        </div>
+
+        <div class="contact">
+            <div data-i18n="purchaseContact">To purchase access, contact:</div>
+            <a id="contactLink" class="hidden" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+    </div>
+</section>
+
+<!-- APPLICATION SCREEN -->
+<section id="appScreen" class="hidden">
+    <nav class="navigation">
+        <button id="dashboardTab" class="nav-tab active" type="button" data-i18n="dashboard">DASHBOARD</button>
+        <button id="adminTab" class="nav-tab hidden" type="button" data-i18n="salesAdmin">SALES / ADMIN</button>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <section id="dashboardPage">
+        <div class="topbar">
+            <div>
+                <h1 data-i18n="dashboardTitle">Dashboard</h1>
+                <div class="status" id="memberInfo"></div>
+            </div>
+            <button class="secondary" id="logoutButton" data-i18n="logout">LOG OUT</button>
         </div>
 
         <div class="panel">
-
-            <form id="loginForm">
-
-                <label for="username">USERNAME</label>
-                <input
-                    id="username"
-                    autocomplete="username"
-                    required
-                >
-
-                <label for="password">PASSWORD</label>
-                <input
-                    id="password"
-                    type="password"
-                    autocomplete="current-password"
-                    required
-                >
-
-                <label for="activationCode">
-                    ACTIVATION CODE
-                    <span class="status">(first login only)</span>
-                </label>
-
-                <input
-                    id="activationCode"
-                    autocomplete="off"
-                    placeholder="Enter your activation code"
-                >
-
-                <button class="primary" id="loginButton" type="submit">
-                    LOGIN
-                </button>
-
-            </form>
-
-            <div id="loginMessage" class="message"></div>
-
-            <div class="remember">
-                <strong>REMEMBER!</strong>
-                After entering your username and password, save them somewhere safe.
-                These will be your login credentials whenever you want to access your account again.
+            <div class="section-title" data-i18n="fixtures">Basketball Fixtures</div>
+            <button class="secondary" id="refreshButton" data-i18n="refresh">REFRESH FIXTURES</button>
+            <div id="gamesList" style="margin-top:15px">
+                <div class="loading" data-i18n="loadingFixtures">Loading fixtures...</div>
             </div>
-
-            <div class="contact">
-                <div>To purchase access, contact:</div>
-                <a id="contactLink" class="hidden" href="#" target="_blank" rel="noopener noreferrer"></a>
-            </div>
-
         </div>
 
+        <div id="reportPanel" class="panel hidden">
+            <div class="section-title" data-i18n="injuryReport">Injury Report</div>
+            <div id="reportContent" class="report"></div>
+            <button class="primary hidden" id="publishButton" data-i18n="publish">PUBLISH TO TELEGRAM CHANNEL</button>
+            <div id="publishMessage" class="message"></div>
+        </div>
     </section>
 
-
-    <!-- APPLICATION SCREEN -->
-
-    <section id="appScreen" class="hidden">
-
-        <!-- TOP NAVIGATION -->
-
-        <nav class="navigation">
-
-            <button
-                id="dashboardTab"
-                class="nav-tab active"
-                type="button"
-            >
-                DASHBOARD
-            </button>
-
-            <button
-                id="adminTab"
-                class="nav-tab hidden"
-                type="button"
-            >
-                SALES / ADMIN
-            </button>
-
-        </nav>
-
-
-        <!-- DASHBOARD -->
-
-        <section id="dashboardPage">
-
-            <div class="topbar">
-                <div>
-                    <h1>Dashboard</h1>
-                    <div class="status" id="memberInfo"></div>
-                </div>
-
-                <button class="secondary" id="logoutButton">
-                    LOG OUT
-                </button>
+    <!-- ADMIN / SALES -->
+    <section id="adminPage" class="hidden">
+        <div class="topbar">
+            <div>
+                <h1 data-i18n="salesAdminTitle">Sales / Admin</h1>
+                <div class="status success" data-i18n="adminVerified">Administrator access verified</div>
             </div>
-
-            <div class="panel">
-
-                <div class="section-title">Basketball Fixtures</div>
-
-                <button class="secondary" id="refreshButton">
-                    REFRESH FIXTURES
-                </button>
-
-                <div id="gamesList" style="margin-top:15px">
-                    <div class="loading">Loading fixtures...</div>
-                </div>
-
-            </div>
-
-            <div id="reportPanel" class="panel hidden">
-
-                <div class="section-title">Injury Report</div>
-
-                <div id="reportContent" class="report"></div>
-
-                <button
-                    class="primary hidden"
-                    id="publishButton"
-                >
-                    PUBLISH TO TELEGRAM CHANNEL
-                </button>
-
-                <div id="publishMessage" class="message"></div>
-
-            </div>
-
-        </section>
-
-
-        <!-- ADMIN / SALES -->
-
-        <section id="adminPage" class="hidden">
-
-            <div class="topbar">
-                <div>
-                    <h1>Sales / Admin</h1>
-                    <div class="status success">
-                        Administrator access verified
-                    </div>
-                </div>
-
-                <button class="secondary" id="adminBackButton">
-                    DASHBOARD
-                </button>
-            </div>
-
-            <div class="panel" style="padding:0;overflow:hidden">
-                <iframe
-                    id="adminFrame"
-                    class="admin-frame"
-                    title="Sales and administration"
-                    src="about:blank"
-                ></iframe>
-            </div>
-
-        </section>
-
-        <div id="adminStatus" class="status"></div>
-
+            <button class="secondary" id="adminBackButton" data-i18n="dashboard">DASHBOARD</button>
+        </div>
+        <div class="panel" style="padding:0;overflow:hidden">
+            <iframe id="adminFrame" class="admin-frame" title="Sales and administration" src="about:blank"></iframe>
+        </div>
     </section>
 
+    <div id="adminStatus" class="status"></div>
+</section>
 </div>
 
 <footer class="app-footer">
-    Made by
-    <a href="https://t.me/baseballerss" target="_blank" rel="noopener noreferrer">
-        @baseballerss
-    </a>
+    <span data-i18n="madeBy">Made by</span>
+    <a href="https://t.me/baseballerss" target="_blank" rel="noopener noreferrer">@baseballerss</a>
 </footer>
-
 </div>
-
 
 <script>
 "use strict";
+
+// ==================================================
+// TRANSLATIONS
+// ==================================================
+
+const translations = {
+en:{
+ loginTitle:"Member Login",
+ loginSubtitle:"Sign in to access basketball fixtures and injury reports.",
+ username:"USERNAME",password:"PASSWORD",
+ activationCode:"ACTIVATION CODE",firstLogin:"(first login only)",
+ activationPlaceholder:"Enter your activation code",
+ login:"LOGIN",loggingIn:"LOGGING IN...",
+ rememberTitle:"REMEMBER!",
+ rememberText:"After entering your username and password, save them somewhere safe. These will be your login credentials whenever you want to access your account again.",
+ purchaseContact:"To purchase access, contact:",
+ dashboard:"DASHBOARD",salesAdmin:"SALES / ADMIN",
+ dashboardTitle:"Dashboard",logout:"LOG OUT",
+ fixtures:"Basketball Fixtures",refresh:"REFRESH FIXTURES",
+ loadingFixtures:"Loading fixtures...",injuryReport:"Injury Report",
+ publish:"PUBLISH TO TELEGRAM CHANNEL",publishing:"Publishing report...",
+ published:"Report published successfully.",
+ salesAdminTitle:"Sales / Admin",adminVerified:"Administrator access verified",
+ madeBy:"Made by",loadingReport:"Loading injury report...",
+ noFixtures:"No fixtures available today.",noReport:"No report available.",
+ timeUnavailable:"Time unavailable",member:"Member",administrator:"Administrator",
+ telegramMissing:"Telegram Web App not detected.",
+ openTelegram:"Open the app using your Telegram bot to verify administrator access.",
+ adminUnavailable:"Administrator access unavailable: ",
+ loginFailed:"Login failed.",requestFailed:"Request failed.",
+ adminRequestFailed:"Administrator request failed."
+},
+es:{
+ loginTitle:"Inicio de sesión",loginSubtitle:"Inicia sesión para acceder a los partidos de baloncesto y los informes de lesiones.",
+ username:"USUARIO",password:"CONTRASEÑA",
+ activationCode:"CÓDIGO DE ACTIVACIÓN",firstLogin:"(solo en el primer inicio)",
+ activationPlaceholder:"Introduce tu código de activación",
+ login:"INICIAR SESIÓN",loggingIn:"INICIANDO SESIÓN...",
+ rememberTitle:"¡RECUERDA!",
+ rememberText:"Después de introducir tu usuario y contraseña, guárdalos en un lugar seguro. Los necesitarás para volver a acceder a tu cuenta.",
+ purchaseContact:"Para comprar acceso, contacta con:",
+ dashboard:"PANEL",salesAdmin:"VENTAS / ADMIN",
+ dashboardTitle:"Panel principal",logout:"CERRAR SESIÓN",
+ fixtures:"Partidos de baloncesto",refresh:"ACTUALIZAR PARTIDOS",
+ loadingFixtures:"Cargando partidos...",injuryReport:"Informe de lesiones",
+ publish:"PUBLICAR EN EL CANAL DE TELEGRAM",publishing:"Publicando informe...",
+ published:"Informe publicado correctamente.",
+ salesAdminTitle:"Ventas / Admin",adminVerified:"Acceso de administrador verificado",
+ madeBy:"Creado por",loadingReport:"Cargando informe de lesiones...",
+ noFixtures:"No hay partidos disponibles hoy.",noReport:"No hay ningún informe disponible.",
+ timeUnavailable:"Hora no disponible",member:"Miembro",administrator:"Administrador",
+ telegramMissing:"No se detectó Telegram Web App.",
+ openTelegram:"Abre la aplicación desde tu bot de Telegram para verificar el acceso de administrador.",
+ adminUnavailable:"Acceso de administrador no disponible: ",
+ loginFailed:"Error de inicio de sesión.",requestFailed:"La solicitud ha fallado.",
+ adminRequestFailed:"La solicitud de administrador ha fallado."
+},
+it:{
+ loginTitle:"Accesso membri",loginSubtitle:"Accedi per consultare le partite di basket e i rapporti sugli infortuni.",
+ username:"NOME UTENTE",password:"PASSWORD",
+ activationCode:"CODICE DI ATTIVAZIONE",firstLogin:"(solo al primo accesso)",
+ activationPlaceholder:"Inserisci il codice di attivazione",
+ login:"ACCEDI",loggingIn:"ACCESSO IN CORSO...",
+ rememberTitle:"RICORDA!",
+ rememberText:"Dopo aver inserito nome utente e password, conservali in un luogo sicuro. Ti serviranno per accedere nuovamente al tuo account.",
+ purchaseContact:"Per acquistare l'accesso, contatta:",
+ dashboard:"DASHBOARD",salesAdmin:"VENDITE / ADMIN",
+ dashboardTitle:"Dashboard",logout:"ESCI",
+ fixtures:"Partite di basket",refresh:"AGGIORNA PARTITE",
+ loadingFixtures:"Caricamento partite...",injuryReport:"Rapporto infortuni",
+ publish:"PUBBLICA SUL CANALE TELEGRAM",publishing:"Pubblicazione del rapporto...",
+ published:"Rapporto pubblicato correttamente.",
+ salesAdminTitle:"Vendite / Admin",adminVerified:"Accesso amministratore verificato",
+ madeBy:"Creato da",loadingReport:"Caricamento rapporto infortuni...",
+ noFixtures:"Nessuna partita disponibile oggi.",noReport:"Nessun rapporto disponibile.",
+ timeUnavailable:"Orario non disponibile",member:"Membro",administrator:"Amministratore",
+ telegramMissing:"Telegram Web App non rilevato.",
+ openTelegram:"Apri l'app tramite il tuo bot Telegram per verificare l'accesso amministratore.",
+ adminUnavailable:"Accesso amministratore non disponibile: ",
+ loginFailed:"Accesso non riuscito.",requestFailed:"Richiesta non riuscita.",
+ adminRequestFailed:"Richiesta amministratore non riuscita."
+},
+ru:{
+ loginTitle:"Вход для участников",loginSubtitle:"Войдите, чтобы просматривать баскетбольные матчи и отчёты о травмах.",
+ username:"ИМЯ ПОЛЬЗОВАТЕЛЯ",password:"ПАРОЛЬ",
+ activationCode:"КОД АКТИВАЦИИ",firstLogin:"(только при первом входе)",
+ activationPlaceholder:"Введите код активации",
+ login:"ВОЙТИ",loggingIn:"ВХОД...",
+ rememberTitle:"ВНИМАНИЕ!",
+ rememberText:"После ввода имени пользователя и пароля сохраните их в безопасном месте. Они понадобятся вам для повторного входа в аккаунт.",
+ purchaseContact:"Чтобы приобрести доступ, свяжитесь:",
+ dashboard:"ПАНЕЛЬ",salesAdmin:"ПРОДАЖИ / АДМИН",
+ dashboardTitle:"Панель управления",logout:"ВЫЙТИ",
+ fixtures:"Баскетбольные матчи",refresh:"ОБНОВИТЬ МАТЧИ",
+ loadingFixtures:"Загрузка матчей...",injuryReport:"Отчёт о травмах",
+ publish:"ОПУБЛИКОВАТЬ В TELEGRAM-КАНАЛЕ",publishing:"Публикация отчёта...",
+ published:"Отчёт успешно опубликован.",
+ salesAdminTitle:"Продажи / Админ",adminVerified:"Доступ администратора подтверждён",
+ madeBy:"Создано",loadingReport:"Загрузка отчёта о травмах...",
+ noFixtures:"Сегодня нет доступных матчей.",noReport:"Отчёт недоступен.",
+ timeUnavailable:"Время недоступно",member:"Участник",administrator:"Администратор",
+ telegramMissing:"Telegram Web App не обнаружен.",
+ openTelegram:"Откройте приложение через своего Telegram-бота, чтобы проверить доступ администратора.",
+ adminUnavailable:"Доступ администратора недоступен: ",
+ loginFailed:"Не удалось войти.",requestFailed:"Ошибка запроса.",
+ adminRequestFailed:"Ошибка запроса администратора."
+},
+fr:{
+ loginTitle:"Connexion membre",loginSubtitle:"Connectez-vous pour accéder aux matchs de basket et aux rapports de blessures.",
+ username:"NOM D'UTILISATEUR",password:"MOT DE PASSE",
+ activationCode:"CODE D'ACTIVATION",firstLogin:"(uniquement à la première connexion)",
+ activationPlaceholder:"Saisissez votre code d'activation",
+ login:"SE CONNECTER",loggingIn:"CONNEXION...",
+ rememberTitle:"À RETENIR !",
+ rememberText:"Après avoir saisi votre nom d'utilisateur et votre mot de passe, conservez-les dans un endroit sûr. Vous en aurez besoin pour accéder à nouveau à votre compte.",
+ purchaseContact:"Pour acheter un accès, contactez :",
+ dashboard:"TABLEAU DE BORD",salesAdmin:"VENTES / ADMIN",
+ dashboardTitle:"Tableau de bord",logout:"SE DÉCONNECTER",
+ fixtures:"Matchs de basket",refresh:"ACTUALISER LES MATCHS",
+ loadingFixtures:"Chargement des matchs...",injuryReport:"Rapport des blessures",
+ publish:"PUBLIER SUR LE CANAL TELEGRAM",publishing:"Publication du rapport...",
+ published:"Rapport publié avec succès.",
+ salesAdminTitle:"Ventes / Admin",adminVerified:"Accès administrateur vérifié",
+ madeBy:"Créé par",loadingReport:"Chargement du rapport des blessures...",
+ noFixtures:"Aucun match disponible aujourd'hui.",noReport:"Aucun rapport disponible.",
+ timeUnavailable:"Heure indisponible",member:"Membre",administrator:"Administrateur",
+ telegramMissing:"Telegram Web App non détecté.",
+ openTelegram:"Ouvrez l'application depuis votre bot Telegram pour vérifier l'accès administrateur.",
+ adminUnavailable:"Accès administrateur indisponible : ",
+ loginFailed:"Échec de la connexion.",requestFailed:"Échec de la requête.",
+ adminRequestFailed:"Échec de la requête administrateur."
+}
+};
+
+let currentLanguage = localStorage.getItem("injury_language") || "en";
+if (!translations[currentLanguage]) currentLanguage = "en";
+
+function t(key) {
+    return translations[currentLanguage][key] || translations.en[key] || key;
+}
+
+function applyLanguage() {
+    document.documentElement.lang = currentLanguage;
+
+    document.querySelectorAll("[data-i18n]").forEach(element => {
+        const key = element.dataset.i18n;
+        if (translations[currentLanguage][key]) {
+            element.textContent = t(key);
+        }
+    });
+
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
+        element.placeholder = t(element.dataset.i18nPlaceholder);
+    });
+
+    document.getElementById("languageSelect").value = currentLanguage;
+
+    const loginButton = document.getElementById("loginButton");
+    if (!loginButton.disabled) loginButton.textContent = t("login");
+
+    document.title = "Basketball Injury Dashboard";
+}
+
+document.getElementById("languageSelect").addEventListener("change", event => {
+    currentLanguage = event.target.value;
+    localStorage.setItem("injury_language", currentLanguage);
+    applyLanguage();
+
+    // Refresh visible dynamic labels without changing authentication.
+    if (token && !gamesList.querySelector(".game")) {
+        gamesList.textContent = t("loadingFixtures");
+    }
+});
+
+applyLanguage();
 
 
 // ==================================================
@@ -583,7 +399,6 @@ button:disabled {
 // ==================================================
 
 const tg = window.Telegram?.WebApp;
-
 if (tg) {
     tg.ready();
     tg.expand();
@@ -606,21 +421,15 @@ let adminChecked = false;
 
 const loginScreen = document.getElementById("loginScreen");
 const appScreen = document.getElementById("appScreen");
-
 const dashboardPage = document.getElementById("dashboardPage");
 const adminPage = document.getElementById("adminPage");
-
 const dashboardTab = document.getElementById("dashboardTab");
 const adminTab = document.getElementById("adminTab");
-
 const adminStatus = document.getElementById("adminStatus");
-
 const loginMessage = document.getElementById("loginMessage");
 const gamesList = document.getElementById("gamesList");
-
 const reportPanel = document.getElementById("reportPanel");
 const reportContent = document.getElementById("reportContent");
-
 const publishButton = document.getElementById("publishButton");
 const publishMessage = document.getElementById("publishMessage");
 
@@ -630,35 +439,20 @@ const publishMessage = document.getElementById("publishMessage");
 // ==================================================
 
 const themeButtons = document.querySelectorAll("[data-theme]");
-
-const systemTheme = window.matchMedia(
-    "(prefers-color-scheme: dark)"
-);
-
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 let currentTheme = localStorage.getItem("injury_theme") || "system";
 
-if (!["dark", "light", "system"].includes(currentTheme)) {
-    currentTheme = "system";
-}
+if (!["dark","light","system"].includes(currentTheme)) currentTheme = "system";
 
 function applyTheme() {
-
     let theme = currentTheme;
-
-    if (theme === "system") {
-        theme = systemTheme.matches ? "dark" : "light";
-    }
+    if (theme === "system") theme = systemTheme.matches ? "dark" : "light";
 
     document.documentElement.dataset.theme = theme;
-
-    document.getElementById("themeColor").content =
-        theme === "dark" ? "#080808" : "#f5f5f5";
+    document.getElementById("themeColor").content = theme === "dark" ? "#080808" : "#f5f5f5";
 
     themeButtons.forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.theme === currentTheme
-        );
+        button.classList.toggle("active", button.dataset.theme === currentTheme);
     });
 
     if (tg) {
@@ -678,7 +472,6 @@ themeButtons.forEach(button => {
 systemTheme.addEventListener("change", () => {
     if (currentTheme === "system") applyTheme();
 });
-
 applyTheme();
 
 
@@ -687,26 +480,13 @@ applyTheme();
 // ==================================================
 
 async function apiRequest(path, options = {}) {
+    const headers = {...(options.headers || {})};
+    if (token) headers.Authorization = "Bearer " + token;
 
-    const headers = {
-        ...(options.headers || {})
-    };
-
-    if (token) {
-        headers.Authorization = "Bearer " + token;
-    }
-
-    const response = await fetch(path, {
-        ...options,
-        headers
-    });
-
+    const response = await fetch(path, {...options, headers});
     const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-        throw new Error(data.detail || "Request failed.");
-    }
-
+    if (!response.ok) throw new Error(data.detail || t("requestFailed"));
     return data;
 }
 
@@ -716,28 +496,21 @@ async function apiRequest(path, options = {}) {
 // ==================================================
 
 async function adminRequest(path, options = {}) {
-
     if (!tg?.initData) {
-        throw new Error(
-            "Telegram authorization data is missing. Reopen the Mini App through Telegram."
-        );
+        throw new Error(t("openTelegram"));
     }
 
     const response = await fetch(path, {
         ...options,
         headers: {
-            "Content-Type": "application/json",
-            "X-Telegram-Init-Data": tg.initData,
+            "Content-Type":"application/json",
+            "X-Telegram-Init-Data":tg.initData,
             ...(options.headers || {})
         }
     });
 
     const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        throw new Error(data.detail || "Administrator request failed.");
-    }
-
+    if (!response.ok) throw new Error(data.detail || t("adminRequestFailed"));
     return data;
 }
 
@@ -747,34 +520,21 @@ async function adminRequest(path, options = {}) {
 // ==================================================
 
 async function loadPublicConfig() {
-
     const link = document.getElementById("contactLink");
 
     try {
-
-        const response = await fetch(
-            "/api/public-config",
-            {cache: "no-store"}
-        );
-
+        const response = await fetch("/api/public-config", {cache:"no-store"});
         if (!response.ok) return;
 
         const config = await response.json();
-
-        let username = String(
-            config.contact_username || ""
-        ).trim();
-
+        let username = String(config.contact_username || "").trim();
         username = username.replace(/^@/, "");
 
-        if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
-            return;
-        }
+        if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) return;
 
         link.textContent = "@" + username;
         link.href = "https://t.me/" + username;
         link.classList.remove("hidden");
-
     } catch (error) {
         console.error("Contact configuration error:", error);
     }
@@ -801,38 +561,27 @@ function showApplication() {
 // ==================================================
 
 function showDashboardTab() {
-
     dashboardPage.classList.remove("hidden");
     adminPage.classList.add("hidden");
-
     dashboardTab.classList.add("active");
     adminTab.classList.remove("active");
 }
 
 function showAdminTab() {
-
     if (!isAdmin) return;
 
     dashboardPage.classList.add("hidden");
     adminPage.classList.remove("hidden");
-
     dashboardTab.classList.remove("active");
     adminTab.classList.add("active");
 
     const frame = document.getElementById("adminFrame");
-
-    if (frame.src === "about:blank") {
-        frame.src = "/admin";
-    }
+    if (frame.src === "about:blank") frame.src = "/admin";
 }
 
 dashboardTab.addEventListener("click", showDashboardTab);
 adminTab.addEventListener("click", showAdminTab);
-
-document.getElementById("adminBackButton").addEventListener(
-    "click",
-    showDashboardTab
-);
+document.getElementById("adminBackButton").addEventListener("click", showDashboardTab);
 
 
 // ==================================================
@@ -840,61 +589,37 @@ document.getElementById("adminBackButton").addEventListener(
 // ==================================================
 
 async function checkAdminSession() {
-
     adminChecked = false;
     isAdmin = false;
-
     adminTab.classList.add("hidden");
 
     if (!tg) {
-        adminStatus.textContent =
-            "Telegram Web App not detected.";
-
+        adminStatus.textContent = t("telegramMissing");
         return false;
     }
 
     if (!tg.initData) {
-        adminStatus.textContent =
-            "Open the app using your Telegram bot to verify administrator access.";
-
+        adminStatus.textContent = t("openTelegram");
         return false;
     }
 
     try {
-
-        const data = await adminRequest(
-            "/api/admin/session",
-            {method: "GET"}
-        );
-
+        const data = await adminRequest("/api/admin/session", {method:"GET"});
         isAdmin = data.is_admin === true;
         adminChecked = true;
 
         if (isAdmin) {
-
             adminTab.classList.remove("hidden");
-
-            adminStatus.textContent =
-                "Administrator access verified.";
-
+            adminStatus.textContent = t("adminVerified");
             adminStatus.classList.add("success");
-
             return true;
         }
-
         return false;
-
     } catch (error) {
-
         adminChecked = true;
-
         adminStatus.classList.remove("success");
-
-        adminStatus.textContent =
-            "Administrator access unavailable: " + error.message;
-
+        adminStatus.textContent = t("adminUnavailable") + error.message;
         console.log("Admin session check:", error.message);
-
         return false;
     }
 }
@@ -904,57 +629,40 @@ async function checkAdminSession() {
 // LOGIN
 // ==================================================
 
-document.getElementById("loginForm").addEventListener(
-    "submit",
-    async event => {
+document.getElementById("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
 
-        event.preventDefault();
+    loginMessage.textContent = "";
+    loginMessage.classList.remove("success");
 
-        loginMessage.textContent = "";
-        loginMessage.classList.remove("success");
+    const button = document.getElementById("loginButton");
+    button.disabled = true;
+    button.textContent = t("loggingIn");
 
-        const button = document.getElementById("loginButton");
+    try {
+        const response = await fetch("/api/login", {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                username:document.getElementById("username").value.trim(),
+                password:document.getElementById("password").value,
+                activation_code:document.getElementById("activationCode").value.trim()
+            })
+        });
 
-        button.disabled = true;
-        button.textContent = "LOGGING IN...";
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || t("loginFailed"));
 
-        try {
-
-            const response = await fetch("/api/login", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    username: document.getElementById("username").value.trim(),
-                    password: document.getElementById("password").value,
-                    activation_code: document.getElementById("activationCode").value.trim()
-                })
-            });
-
-            const data = await response.json().catch(() => ({}));
-
-            if (!response.ok) {
-                throw new Error(data.detail || "Login failed.");
-            }
-
-            token = data.token;
-
-            localStorage.setItem("injury_session", token);
-
-            await openMemberDashboard();
-
-        } catch (error) {
-
-            loginMessage.textContent = error.message;
-
-        } finally {
-
-            button.disabled = false;
-            button.textContent = "LOGIN";
-        }
+        token = data.token;
+        localStorage.setItem("injury_session", token);
+        await openMemberDashboard();
+    } catch (error) {
+        loginMessage.textContent = error.message;
+    } finally {
+        button.disabled = false;
+        button.textContent = t("login");
     }
-);
+});
 
 
 // ==================================================
@@ -962,27 +670,19 @@ document.getElementById("loginForm").addEventListener(
 // ==================================================
 
 async function openMemberDashboard() {
-
     try {
-
         const user = await apiRequest("/api/me");
-
         showApplication();
 
         document.getElementById("memberInfo").textContent =
-            "Logged in as " + (user.username || "Member");
+            t("loggedInAs") || (currentLanguage === "en" ? "Logged in as " : "") +
+            (user.username || t("member"));
 
         showDashboardTab();
 
-        publishButton.classList.toggle(
-            "hidden",
-            !isAdmin
-        );
-
+        publishButton.classList.toggle("hidden", !isAdmin);
         await loadGames();
-
     } catch (error) {
-
         localStorage.removeItem("injury_session");
         token = null;
 
@@ -1003,57 +703,41 @@ async function openMemberDashboard() {
 // ==================================================
 
 async function loadGames() {
-
-    gamesList.textContent = "Loading fixtures...";
+    gamesList.textContent = t("loadingFixtures");
 
     try {
-
         const data = await apiRequest("/api/games");
-
         gamesList.innerHTML = "";
 
         const games = data.games || [];
-
         if (!games.length) {
-            gamesList.textContent = "No fixtures available today.";
+            gamesList.textContent = t("noFixtures");
             return;
         }
 
         games.forEach(game => {
-
             const card = document.createElement("div");
-
             card.className = "game";
             card.dataset.id = game.id;
 
             const teams = document.createElement("div");
-
             teams.className = "game-teams";
             teams.textContent = game.away + " @ " + game.home;
 
             const meta = document.createElement("div");
-
             meta.className = "game-meta";
-
             meta.textContent =
-                game.league +
-                " • " +
-                (game.start_time || "Time unavailable") +
-                " • " +
-                game.status;
+                game.league + " • " +
+                (game.start_time || t("timeUnavailable")) +
+                " • " + game.status;
 
             card.appendChild(teams);
             card.appendChild(meta);
 
-            card.addEventListener("click", () => {
-                selectGame(game, card);
-            });
-
+            card.addEventListener("click", () => selectGame(game, card));
             gamesList.appendChild(card);
         });
-
     } catch (error) {
-
         gamesList.textContent = error.message;
     }
 }
@@ -1064,7 +748,6 @@ async function loadGames() {
 // ==================================================
 
 async function selectGame(game, card) {
-
     selectedFixture = game;
 
     document.querySelectorAll(".game").forEach(item => {
@@ -1072,29 +755,16 @@ async function selectGame(game, card) {
     });
 
     card.classList.add("selected");
-
     reportPanel.classList.remove("hidden");
-
-    reportContent.textContent = "Loading injury report...";
-
+    reportContent.textContent = t("loadingReport");
     publishMessage.textContent = "";
 
-    publishButton.classList.toggle(
-        "hidden",
-        !isAdmin
-    );
+    publishButton.classList.toggle("hidden", !isAdmin);
 
     try {
-
-        const report = await apiRequest(
-            "/api/report/" + encodeURIComponent(game.id)
-        );
-
-        reportContent.textContent =
-            report.text || "No report available.";
-
+        const report = await apiRequest("/api/report/" + encodeURIComponent(game.id));
+        reportContent.textContent = report.text || t("noReport");
     } catch (error) {
-
         reportContent.textContent = error.message;
     }
 }
@@ -1105,34 +775,23 @@ async function selectGame(game, card) {
 // ==================================================
 
 publishButton.addEventListener("click", async () => {
-
     if (!selectedFixture || !isAdmin) return;
 
     publishButton.disabled = true;
-
-    publishMessage.textContent = "Publishing report...";
+    publishMessage.textContent = t("publishing");
     publishMessage.classList.remove("success");
 
     try {
-
         await adminRequest("/api/publish", {
-            method: "POST",
-            body: JSON.stringify({
-                fixture_id: selectedFixture.id
-            })
+            method:"POST",
+            body:JSON.stringify({fixture_id:selectedFixture.id})
         });
 
-        publishMessage.textContent =
-            "Report published successfully.";
-
+        publishMessage.textContent = t("published");
         publishMessage.classList.add("success");
-
     } catch (error) {
-
         publishMessage.textContent = error.message;
-
     } finally {
-
         publishButton.disabled = false;
     }
 });
@@ -1142,43 +801,29 @@ publishButton.addEventListener("click", async () => {
 // REFRESH FIXTURES
 // ==================================================
 
-document.getElementById("refreshButton").addEventListener(
-    "click",
-    loadGames
-);
+document.getElementById("refreshButton").addEventListener("click", loadGames);
 
 
 // ==================================================
 // LOGOUT
 // ==================================================
 
-document.getElementById("logoutButton").addEventListener(
-    "click",
-    async () => {
+document.getElementById("logoutButton").addEventListener("click", async () => {
+    try {
+        await apiRequest("/api/logout", {method:"POST"});
+    } catch (_) {}
 
-        try {
-            await apiRequest("/api/logout", {
-                method: "POST"
-            });
-        } catch (_) {}
+    localStorage.removeItem("injury_session");
+    token = null;
+    selectedFixture = null;
+    reportPanel.classList.add("hidden");
+    showLogin();
 
-        localStorage.removeItem("injury_session");
-
-        token = null;
-        selectedFixture = null;
-
-        reportPanel.classList.add("hidden");
-
-        showLogin();
-
-        // Admin authorization is independent of member logout.
-        // The Sales tab remains available after member logout.
-        if (isAdmin) {
-            showApplication();
-            showAdminTab();
-        }
+    if (isAdmin) {
+        showApplication();
+        showAdminTab();
     }
-);
+});
 
 
 // ==================================================
@@ -1186,42 +831,26 @@ document.getElementById("logoutButton").addEventListener(
 // ==================================================
 
 async function initializeApp() {
-
     await loadPublicConfig();
-
-    // Check Telegram administrator access first.
-    // This does not require a customer account.
-
     await checkAdminSession();
 
     if (token) {
-
         await openMemberDashboard();
-
-        // Admin can access Sales even if the member session
-        // is missing, expired or not yet created.
 
         if (isAdmin) {
             showApplication();
             adminTab.classList.remove("hidden");
         }
-
     } else if (isAdmin) {
-
         showApplication();
         showAdminTab();
-
-        document.getElementById("memberInfo").textContent =
-            "Administrator";
-
+        document.getElementById("memberInfo").textContent = t("administrator");
     } else {
-
         showLogin();
     }
 }
 
 initializeApp();
-
 </script>
 </body>
 </html>
