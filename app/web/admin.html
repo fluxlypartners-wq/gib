@@ -10,7 +10,7 @@
 
 <style>
 :root {
-    color-scheme: dark;
+    color-scheme:dark;
     --bg:#080808;
     --panel:#111;
     --panel2:#171717;
@@ -32,9 +32,7 @@ body {
     flex-wrap:wrap
 }
 .header h1 {font-size:22px;margin:0;letter-spacing:1px}
-.header-right {
-    display:flex;align-items:center;gap:10px
-}
+.header-right {display:flex;align-items:center;gap:10px}
 .header span {color:var(--muted);font-size:11px}
 .language-select {
     width:auto;margin:0;padding:9px 10px;
@@ -44,9 +42,10 @@ body {
 }
 .tabs {display:flex;gap:8px;margin-bottom:20px}
 .tab {
-    flex:1;padding:13px;background:var(--panel);
+    flex:1;padding:13px 8px;background:var(--panel);
     border:1px solid var(--border);border-radius:9px;
-    color:var(--muted);font-weight:bold;cursor:pointer
+    color:var(--muted);font-weight:bold;cursor:pointer;
+    font-size:12px
 }
 .tab.active {background:white;color:black}
 .panel {
@@ -117,11 +116,45 @@ button:disabled {opacity:.5;cursor:not-allowed}
 .credential-label {color:#a4b393;font-size:11px;margin-bottom:5px}
 .credential-value {
     font-family:monospace;font-size:14px;overflow-wrap:anywhere;
-    padding:10px;background:#090d07;border-radius:6px
+    padding:10px;background:#090d07;border-radius:6px;
+    user-select:text
 }
 .warning {color:#e6b96b;font-size:12px;line-height:1.6;margin-top:12px}
 .empty {color:var(--muted);font-size:13px;padding:15px 0}
 .footer {text-align:center;font-size:10px;color:#555;margin-top:25px}
+.section-note {
+    color:var(--muted);font-size:12px;line-height:1.6;
+    margin:-7px 0 16px
+}
+.giveaway-grid {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px
+}
+.giveaway-grid input {margin-bottom:15px}
+.giveaway-results {
+    display:none;margin-top:18px;padding:16px;
+    border:1px solid var(--border);border-radius:10px;
+    background:var(--panel2)
+}
+.giveaway-table-wrap {overflow-x:auto;margin-top:14px}
+.giveaway-table {
+    width:100%;border-collapse:collapse;font-size:12px;
+    min-width:540px
+}
+.giveaway-table th,.giveaway-table td {
+    padding:10px;text-align:left;border-bottom:1px solid var(--border);
+    vertical-align:top
+}
+.giveaway-table th {color:var(--muted);font-size:10px}
+.giveaway-table td {font-family:monospace;overflow-wrap:anywhere}
+.result-count {color:var(--muted);font-size:12px;margin-top:8px}
+@media(max-width:600px) {
+    body {padding:12px}
+    .panel {padding:14px}
+    .giveaway-grid {grid-template-columns:1fr}
+    .tabs {gap:5px}
+    .tab {padding:11px 5px;font-size:10px}
+}
 </style>
 </head>
 
@@ -145,6 +178,7 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
 <div class="tabs">
     <button class="tab active" id="createTab" onclick="switchTab('create')" data-i18n="createTab">CREATE</button>
+    <button class="tab" id="giveawayTab" onclick="switchTab('giveaway')" data-i18n="giveawayTab">GIVEAWAY</button>
     <button class="tab" id="customersTab" onclick="switchTab('customers')" data-i18n="customersTab">CUSTOMERS</button>
 </div>
 
@@ -192,6 +226,72 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
         <button class="secondary" onclick="copyCredentials()" data-i18n="copyAll">COPY ALL CREDENTIALS</button>
         <p class="warning" data-i18n="saveCredentials">Save these credentials now. The activation code is displayed only once.</p>
+    </div>
+</section>
+
+<section class="panel" id="giveawayPanel">
+    <h2 data-i18n="giveawayTitle">GENERATE GIVEAWAY ACCOUNTS</h2>
+    <p class="section-note" data-i18n="giveawayDescription">
+        Generate multiple accounts with random usernames, passwords and activation codes.
+        This does not change the normal manual account creation process.
+    </p>
+
+    <div class="giveaway-grid">
+        <div>
+            <label for="giveawayQuantity" data-i18n="giveawayQuantity">Number of accounts</label>
+            <input id="giveawayQuantity" type="number" min="1" max="100" step="1" value="10">
+        </div>
+
+        <div>
+            <label for="giveawayCodeLength" data-i18n="giveawayCodeLength">Activation code length</label>
+            <input id="giveawayCodeLength" type="number" min="8" max="32" step="1" value="12">
+        </div>
+
+        <div>
+            <label for="giveawayDuration" data-i18n="giveawayDuration">License duration</label>
+            <select id="giveawayDuration">
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+                <option value="30" selected>30 days</option>
+                <option value="60">60 days</option>
+                <option value="90">90 days</option>
+                <option value="180">180 days</option>
+                <option value="365">365 days</option>
+                <option value="3650">3650 days</option>
+            </select>
+        </div>
+    </div>
+
+    <button class="primary" id="giveawayButton" onclick="generateGiveaway()" data-i18n="generateGiveaway">
+        GENERATE GIVEAWAY ACCOUNTS
+    </button>
+
+    <div id="giveawayMessage" class="message"></div>
+
+    <div id="giveawayResults" class="giveaway-results">
+        <h3 data-i18n="giveawayGenerated">GIVEAWAY ACCOUNTS GENERATED</h3>
+        <div id="giveawaySummary" class="result-count"></div>
+
+        <button class="secondary" style="margin-top:12px" onclick="copyGiveawayCredentials()" data-i18n="copyGiveaway">
+            COPY ALL GENERATED CREDENTIALS
+        </button>
+
+        <div class="giveaway-table-wrap">
+            <table class="giveaway-table">
+                <thead>
+                    <tr>
+                        <th data-i18n="usernameUpper">USERNAME</th>
+                        <th data-i18n="passwordUpper">PASSWORD</th>
+                        <th data-i18n="activationCode">ACTIVATION CODE</th>
+                    </tr>
+                </thead>
+                <tbody id="giveawayTableBody"></tbody>
+            </table>
+        </div>
+
+        <p class="warning" data-i18n="giveawayWarning">
+            Save or copy these credentials now. Passwords and activation codes are shown only in this response and cannot be retrieved later.
+        </p>
     </div>
 </section>
 
@@ -252,6 +352,7 @@ const translations = {
 en: {
     owner:"OWNER PANEL",
     createTab:"CREATE",
+    giveawayTab:"GIVEAWAY",
     customersTab:"CUSTOMERS",
     createTitle:"CREATE CUSTOMER ACCOUNT",
     usernameLabel:"Username",
@@ -270,6 +371,21 @@ en: {
     activationCode:"ACTIVATION CODE",
     copyAll:"COPY ALL CREDENTIALS",
     saveCredentials:"Save these credentials now. The activation code is displayed only once.",
+    giveawayTitle:"GENERATE GIVEAWAY ACCOUNTS",
+    giveawayDescription:"Generate multiple accounts with random usernames, passwords and activation codes. This does not change the normal manual account creation process.",
+    giveawayQuantity:"Number of accounts",
+    giveawayCodeLength:"Activation code length",
+    giveawayDuration:"License duration",
+    generateGiveaway:"GENERATE GIVEAWAY ACCOUNTS",
+    generatingGiveaway:"GENERATING ACCOUNTS...",
+    giveawayGenerated:"GIVEAWAY ACCOUNTS GENERATED",
+    giveawaySummary:"Generated {count} accounts. License duration: {days} days.",
+    copyGiveaway:"COPY ALL GENERATED CREDENTIALS",
+    giveawayWarning:"Save or copy these credentials now. Passwords and activation codes are shown only in this response and cannot be retrieved later.",
+    giveawayInvalidQuantity:"Enter a whole number between 1 and 100.",
+    giveawayInvalidLength:"Enter a code length between 8 and 32.",
+    giveawayFailed:"Giveaway generation failed:",
+    giveawaySuccess:"Giveaway accounts generated successfully.",
     customerManagement:"CUSTOMER MANAGEMENT",
     refreshCustomers:"REFRESH CUSTOMERS",
     loadingCustomers:"Loading customers...",
@@ -327,6 +443,7 @@ en: {
 es: {
     owner:"PANEL DEL PROPIETARIO",
     createTab:"CREAR",
+    giveawayTab:"SORTEO",
     customersTab:"CLIENTES",
     createTitle:"CREAR CUENTA DE CLIENTE",
     usernameLabel:"Usuario",
@@ -345,6 +462,21 @@ es: {
     activationCode:"CÓDIGO DE ACTIVACIÓN",
     copyAll:"COPIAR TODAS LAS CREDENCIALES",
     saveCredentials:"Guarda estas credenciales ahora. El código de activación solo se muestra una vez.",
+    giveawayTitle:"GENERAR CUENTAS PARA SORTEO",
+    giveawayDescription:"Genera varias cuentas con nombres de usuario, contraseñas y códigos de activación aleatorios. Esto no cambia el proceso normal de creación manual.",
+    giveawayQuantity:"Número de cuentas",
+    giveawayCodeLength:"Longitud del código de activación",
+    giveawayDuration:"Duración de la licencia",
+    generateGiveaway:"GENERAR CUENTAS",
+    generatingGiveaway:"GENERANDO CUENTAS...",
+    giveawayGenerated:"CUENTAS GENERADAS",
+    giveawaySummary:"Se generaron {count} cuentas. Duración de la licencia: {days} días.",
+    copyGiveaway:"COPIAR TODAS LAS CREDENCIALES",
+    giveawayWarning:"Guarda o copia estas credenciales ahora. Las contraseñas y los códigos solo se muestran en esta respuesta y no se podrán recuperar más tarde.",
+    giveawayInvalidQuantity:"Introduce un número entero entre 1 y 100.",
+    giveawayInvalidLength:"Introduce una longitud entre 8 y 32.",
+    giveawayFailed:"Error al generar las cuentas:",
+    giveawaySuccess:"Las cuentas del sorteo se generaron correctamente.",
     customerManagement:"GESTIÓN DE CLIENTES",
     refreshCustomers:"ACTUALIZAR CLIENTES",
     loadingCustomers:"Cargando clientes...",
@@ -402,6 +534,7 @@ es: {
 it: {
     owner:"PANNELLO PROPRIETARIO",
     createTab:"CREA",
+    giveawayTab:"GIVEAWAY",
     customersTab:"CLIENTI",
     createTitle:"CREA ACCOUNT CLIENTE",
     usernameLabel:"Nome utente",
@@ -420,6 +553,21 @@ it: {
     activationCode:"CODICE DI ATTIVAZIONE",
     copyAll:"COPIA TUTTE LE CREDENZIALI",
     saveCredentials:"Salva subito queste credenziali. Il codice di attivazione viene mostrato una sola volta.",
+    giveawayTitle:"GENERA ACCOUNT GIVEAWAY",
+    giveawayDescription:"Genera più account con nomi utente, password e codici di attivazione casuali. La normale creazione manuale degli account rimane invariata.",
+    giveawayQuantity:"Numero di account",
+    giveawayCodeLength:"Lunghezza del codice di attivazione",
+    giveawayDuration:"Durata licenza",
+    generateGiveaway:"GENERA ACCOUNT GIVEAWAY",
+    generatingGiveaway:"GENERAZIONE ACCOUNT...",
+    giveawayGenerated:"ACCOUNT GIVEAWAY GENERATI",
+    giveawaySummary:"Generati {count} account. Durata licenza: {days} giorni.",
+    copyGiveaway:"COPIA TUTTE LE CREDENZIALI",
+    giveawayWarning:"Salva o copia subito queste credenziali. Le password e i codici vengono mostrati solo in questa risposta e non potranno essere recuperati in seguito.",
+    giveawayInvalidQuantity:"Inserisci un numero intero tra 1 e 100.",
+    giveawayInvalidLength:"Inserisci una lunghezza tra 8 e 32.",
+    giveawayFailed:"Generazione giveaway non riuscita:",
+    giveawaySuccess:"Account giveaway generati correttamente.",
     customerManagement:"GESTIONE CLIENTI",
     refreshCustomers:"AGGIORNA CLIENTI",
     loadingCustomers:"Caricamento clienti...",
@@ -477,6 +625,7 @@ it: {
 ru: {
     owner:"ПАНЕЛЬ ВЛАДЕЛЬЦА",
     createTab:"СОЗДАТЬ",
+    giveawayTab:"РОЗЫГРЫШ",
     customersTab:"КЛИЕНТЫ",
     createTitle:"СОЗДАТЬ АККАУНТ КЛИЕНТА",
     usernameLabel:"Имя пользователя",
@@ -495,6 +644,21 @@ ru: {
     activationCode:"КОД АКТИВАЦИИ",
     copyAll:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
     saveCredentials:"Сохраните эти данные сейчас. Код активации отображается только один раз.",
+    giveawayTitle:"СОЗДАТЬ АККАУНТЫ ДЛЯ РОЗЫГРЫША",
+    giveawayDescription:"Создайте несколько аккаунтов со случайными именами пользователей, паролями и кодами активации. Обычное создание аккаунта вручную не изменяется.",
+    giveawayQuantity:"Количество аккаунтов",
+    giveawayCodeLength:"Длина кода активации",
+    giveawayDuration:"Срок лицензии",
+    generateGiveaway:"СОЗДАТЬ АККАУНТЫ",
+    generatingGiveaway:"СОЗДАНИЕ АККАУНТОВ...",
+    giveawayGenerated:"АККАУНТЫ СОЗДАНЫ",
+    giveawaySummary:"Создано аккаунтов: {count}. Срок лицензии: {days} дней.",
+    copyGiveaway:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
+    giveawayWarning:"Сохраните или скопируйте данные сейчас. Пароли и коды отображаются только в этом ответе и не могут быть восстановлены позже.",
+    giveawayInvalidQuantity:"Введите целое число от 1 до 100.",
+    giveawayInvalidLength:"Введите длину от 8 до 32.",
+    giveawayFailed:"Не удалось создать аккаунты:",
+    giveawaySuccess:"Аккаунты для розыгрыша успешно созданы.",
     customerManagement:"УПРАВЛЕНИЕ КЛИЕНТАМИ",
     refreshCustomers:"ОБНОВИТЬ СПИСОК",
     loadingCustomers:"Загрузка клиентов...",
@@ -552,6 +716,7 @@ ru: {
 fr: {
     owner:"PANNEAU PROPRIÉTAIRE",
     createTab:"CRÉER",
+    giveawayTab:"CADEAU",
     customersTab:"CLIENTS",
     createTitle:"CRÉER UN COMPTE CLIENT",
     usernameLabel:"Nom d'utilisateur",
@@ -568,8 +733,23 @@ fr: {
     usernameUpper:"NOM D'UTILISATEUR",
     passwordUpper:"MOT DE PASSE",
     activationCode:"CODE D'ACTIVATION",
-    copyAll:"COPIER TOUTES LES IDENTIFIANTS",
+    copyAll:"COPIER TOUS LES IDENTIFIANTS",
     saveCredentials:"Enregistrez ces identifiants maintenant. Le code d'activation ne s'affiche qu'une seule fois.",
+    giveawayTitle:"GÉNÉRER DES COMPTES CADEAU",
+    giveawayDescription:"Générez plusieurs comptes avec des noms d'utilisateur, mots de passe et codes d'activation aléatoires. La création manuelle normale reste inchangée.",
+    giveawayQuantity:"Nombre de comptes",
+    giveawayCodeLength:"Longueur du code d'activation",
+    giveawayDuration:"Durée de licence",
+    generateGiveaway:"GÉNÉRER LES COMPTES",
+    generatingGiveaway:"GÉNÉRATION DES COMPTES...",
+    giveawayGenerated:"COMPTES GÉNÉRÉS",
+    giveawaySummary:"{count} comptes générés. Durée de licence : {days} jours.",
+    copyGiveaway:"COPIER TOUS LES IDENTIFIANTS",
+    giveawayWarning:"Enregistrez ou copiez ces identifiants maintenant. Les mots de passe et les codes ne sont affichés que dans cette réponse et ne pourront pas être récupérés ultérieurement.",
+    giveawayInvalidQuantity:"Saisissez un nombre entier entre 1 et 100.",
+    giveawayInvalidLength:"Saisissez une longueur entre 8 et 32.",
+    giveawayFailed:"Échec de la génération des comptes :",
+    giveawaySuccess:"Les comptes cadeau ont été générés.",
     customerManagement:"GESTION DES CLIENTS",
     refreshCustomers:"ACTUALISER LES CLIENTS",
     loadingCustomers:"Chargement des clients...",
@@ -627,6 +807,7 @@ fr: {
 pl: {
     owner:"PANEL WŁAŚCICIELA",
     createTab:"UTWÓRZ",
+    giveawayTab:"GIVEAWAY",
     customersTab:"KLIENCI",
     createTitle:"UTWÓRZ KONTO KLIENTA",
     usernameLabel:"Nazwa użytkownika",
@@ -645,6 +826,21 @@ pl: {
     activationCode:"KOD AKTYWACYJNY",
     copyAll:"KOPIUJ WSZYSTKIE DANE",
     saveCredentials:"Zapisz dane logowania teraz. Kod aktywacyjny jest wyświetlany tylko raz.",
+    giveawayTitle:"GENERUJ KONTA GIVEAWAY",
+    giveawayDescription:"Wygeneruj wiele kont z losowymi nazwami użytkownika, hasłami i kodami aktywacyjnymi. Zwykłe ręczne tworzenie kont pozostaje bez zmian.",
+    giveawayQuantity:"Liczba kont",
+    giveawayCodeLength:"Długość kodu aktywacyjnego",
+    giveawayDuration:"Czas trwania licencji",
+    generateGiveaway:"GENERUJ KONTA GIVEAWAY",
+    generatingGiveaway:"GENEROWANIE KONT...",
+    giveawayGenerated:"KONTA GIVEAWAY WYGENEROWANE",
+    giveawaySummary:"Wygenerowano {count} kont. Czas trwania licencji: {days} dni.",
+    copyGiveaway:"KOPIUJ WSZYSTKIE DANE LOGOWANIA",
+    giveawayWarning:"Zapisz lub skopiuj te dane teraz. Hasła i kody są wyświetlane tylko w tej odpowiedzi i nie będzie można ich później odzyskać.",
+    giveawayInvalidQuantity:"Wpisz liczbę całkowitą od 1 do 100.",
+    giveawayInvalidLength:"Wpisz długość kodu od 8 do 32.",
+    giveawayFailed:"Nie udało się wygenerować kont:",
+    giveawaySuccess:"Konta giveaway zostały wygenerowane.",
     customerManagement:"ZARZĄDZANIE KLIENTAMI",
     refreshCustomers:"ODŚWIEŻ KLIENTÓW",
     loadingCustomers:"Ładowanie klientów...",
@@ -704,6 +900,7 @@ pl: {
 let currentLanguage = "en";
 let createdAccount = null;
 let resetAccount = null;
+let giveawayAccounts = [];
 let currentTab = "create";
 
 function t(key) {
@@ -723,29 +920,31 @@ function applyLanguage() {
     });
 
     document.getElementById("ownerLabel").textContent = t("owner");
-
-    document.getElementById("newUsername").placeholder =
-        t("usernamePlaceholder");
-
-    document.getElementById("newPassword").placeholder =
-        t("passwordPlaceholder");
-
-    const createButton = document.getElementById("createButton");
-    if (!createButton.disabled) {
-        createButton.textContent = t("createButton");
-    }
-
+    document.getElementById("newUsername").placeholder = t("usernamePlaceholder");
+    document.getElementById("newPassword").placeholder = t("passwordPlaceholder");
     document.getElementById("languageSelect").value = currentLanguage;
 
-    if (document.getElementById("customersPanel").classList.contains("active")) {
+    const createButton = document.getElementById("createButton");
+    if (!createButton.disabled) createButton.textContent = t("createButton");
+
+    const giveawayButton = document.getElementById("giveawayButton");
+    if (!giveawayButton.disabled) giveawayButton.textContent = t("generateGiveaway");
+
+    if (currentTab === "customers") {
         renderUserLoadingState();
         loadUsers();
+    }
+
+    if (giveawayAccounts.length) {
+        renderGiveawayResults(
+            giveawayAccounts,
+            Number(document.getElementById("giveawayDuration").value)
+        );
     }
 }
 
 function setLanguage(language) {
     if (!translations[language]) language = "en";
-
     currentLanguage = language;
 
     try {
@@ -790,15 +989,14 @@ function initData() {
 async function adminRequest(url, options = {}) {
     const data = initData();
 
-    if (!data) {
-        throw new Error(t("telegramUnavailable"));
-    }
+    if (!data) throw new Error(t("telegramUnavailable"));
 
     const response = await fetch(url, {
         ...options,
         headers: {
-            "Content-Type": "application/json",
-            "X-Telegram-Init-Data": data,
+            "Content-Type":"application/json",
+            "X-Telegram-Init-Data":data,
+            "X-UI-Language":currentLanguage,
             ...(options.headers || {})
         }
     });
@@ -828,26 +1026,21 @@ async function adminRequest(url, options = {}) {
 function switchTab(tab) {
     currentTab = tab;
 
-    ["create", "customers", "resetCredentials"].forEach(name => {
+    ["create", "giveaway", "customers", "resetCredentials"].forEach(name => {
         document.getElementById(name + "Panel").classList.toggle(
             "active",
             name === tab
         );
     });
 
-    document.getElementById("createTab").classList.toggle(
-        "active",
-        tab === "create"
-    );
+    ["create", "giveaway", "customers"].forEach(name => {
+        document.getElementById(name + "Tab").classList.toggle(
+            "active",
+            name === tab
+        );
+    });
 
-    document.getElementById("customersTab").classList.toggle(
-        "active",
-        tab === "customers"
-    );
-
-    if (tab === "customers") {
-        loadUsers();
-    }
+    if (tab === "customers") loadUsers();
 }
 
 function showMessage(id, message, type) {
@@ -863,20 +1056,24 @@ function clearMessage(id) {
 }
 
 function renderUserLoadingState() {
-    document.getElementById("usersList").innerHTML =
-        '<div class="empty">' + t("loading") + '</div>';
+    const list = document.getElementById("usersList");
+    list.replaceChildren();
+
+    const loading = document.createElement("div");
+    loading.className = "empty";
+    loading.textContent = t("loading");
+    list.append(loading);
 }
 
 async function createAccount() {
     const button = document.getElementById("createButton");
-
     const username = document.getElementById("newUsername").value.trim();
     const password = document.getElementById("newPassword").value;
-    const duration_days = Number(
-        document.getElementById("duration").value
-    );
+    const duration_days = Number(document.getElementById("duration").value);
 
     document.getElementById("createdCredentials").style.display = "none";
+    createdAccount = null;
+    clearMessage("createMessage");
 
     if (!username || !password) {
         showMessage("createMessage", t("enterCredentials"), "error");
@@ -893,46 +1090,129 @@ async function createAccount() {
 
     try {
         const result = await adminRequest("/api/admin/users", {
-            method: "POST",
-            body: JSON.stringify({
-                username,
-                password,
-                duration_days
-            })
+            method:"POST",
+            body:JSON.stringify({username,password,duration_days})
         });
 
         createdAccount = {
-            username: result.username,
+            username:result.username,
             password,
-            activation_code: result.activation_code
+            activation_code:result.activation_code
         };
 
-        document.getElementById("createdUsername").textContent =
-            createdAccount.username;
-
-        document.getElementById("createdPassword").textContent =
-            createdAccount.password;
-
-        document.getElementById("createdCode").textContent =
-            createdAccount.activation_code;
-
+        document.getElementById("createdUsername").textContent = createdAccount.username;
+        document.getElementById("createdPassword").textContent = createdAccount.password;
+        document.getElementById("createdCode").textContent = createdAccount.activation_code;
         document.getElementById("createdCredentials").style.display = "block";
 
         document.getElementById("newUsername").value = "";
         document.getElementById("newPassword").value = "";
 
-        showMessage(
-            "createMessage",
-            t("accountCreatedSuccess"),
-            "success"
-        );
-
+        showMessage("createMessage", t("accountCreatedSuccess"), "success");
     } catch (error) {
         showMessage("createMessage", error.message, "error");
-
     } finally {
         button.disabled = false;
         button.textContent = t("createButton");
+    }
+}
+
+function renderGiveawayResults(accounts, durationDays) {
+    const body = document.getElementById("giveawayTableBody");
+    body.replaceChildren();
+
+    accounts.forEach(account => {
+        const row = document.createElement("tr");
+
+        [account.username, account.password, account.activation_code].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value ?? "");
+            row.append(cell);
+        });
+
+        body.append(row);
+    });
+
+    document.getElementById("giveawaySummary").textContent =
+        t("giveawaySummary")
+            .replace("{count}", String(accounts.length))
+            .replace("{days}", String(durationDays));
+
+    document.getElementById("giveawayResults").style.display = "block";
+}
+
+async function generateGiveaway() {
+    const button = document.getElementById("giveawayButton");
+    const quantity = Number(document.getElementById("giveawayQuantity").value);
+    const code_length = Number(document.getElementById("giveawayCodeLength").value);
+    const duration_days = Number(document.getElementById("giveawayDuration").value);
+
+    clearMessage("giveawayMessage");
+    document.getElementById("giveawayResults").style.display = "none";
+    giveawayAccounts = [];
+
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+        showMessage("giveawayMessage", t("giveawayInvalidQuantity"), "error");
+        return;
+    }
+
+    if (!Number.isInteger(code_length) || code_length < 8 || code_length > 32) {
+        showMessage("giveawayMessage", t("giveawayInvalidLength"), "error");
+        return;
+    }
+
+    if (!Number.isInteger(duration_days) || duration_days < 1 || duration_days > 3650) {
+        showMessage("giveawayMessage", t("invalidDays"), "error");
+        return;
+    }
+
+    const confirmed = confirm(
+        t("generateGiveaway") + "\n\n" +
+        quantity + " accounts\n" +
+        code_length + " characters\n" +
+        duration_days + " days"
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = t("generatingGiveaway");
+
+    try {
+        const result = await adminRequest("/api/admin/giveaway", {
+            method:"POST",
+            body:JSON.stringify({
+                quantity,
+                code_length,
+                duration_days
+            })
+        });
+
+        if (!result.success || !Array.isArray(result.accounts) ||
+            result.accounts.length !== quantity) {
+            throw new Error(result.message || t("giveawayFailed"));
+        }
+
+        // Keep plaintext credentials only in this page's memory.
+        giveawayAccounts = result.accounts.map(account => ({
+            username:String(account.username),
+            password:String(account.password),
+            activation_code:String(account.activation_code)
+        }));
+
+        renderGiveawayResults(giveawayAccounts, duration_days);
+        showMessage("giveawayMessage", t("giveawaySuccess"), "success");
+
+    } catch (error) {
+        giveawayAccounts = [];
+        showMessage(
+            "giveawayMessage",
+            t("giveawayFailed") + " " + error.message,
+            "error"
+        );
+    } finally {
+        button.disabled = false;
+        button.textContent = t("generateGiveaway");
     }
 }
 
@@ -944,14 +1224,15 @@ async function loadUsers() {
 
     try {
         const result = await adminRequest("/api/admin/users");
-
-        list.innerHTML = "";
+        list.replaceChildren();
 
         const users = result.users || [];
 
         if (!users.length) {
-            list.innerHTML =
-                '<div class="empty">' + t("noCustomers") + '</div>';
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = t("noCustomers");
+            list.append(empty);
             return;
         }
 
@@ -959,15 +1240,9 @@ async function loadUsers() {
 
         users.forEach(user => {
             const usernameLower = String(user.username || "").toLowerCase();
+            const isProtected = usernameLower === "baseball" || user.protected === true;
 
-            // Treat the reserved username as protected even if an old
-            // database row is missing its protected flag.
-            const isProtected =
-                usernameLower === "baseball" || user.protected === true;
-
-            if (usernameLower === "baseball") {
-                protectedFound = true;
-            }
+            if (usernameLower === "baseball") protectedFound = true;
 
             const card = document.createElement("div");
             card.className = "user-card";
@@ -985,9 +1260,7 @@ async function loadUsers() {
                 ? t("protected")
                 : String(user.status || "unknown").toUpperCase();
 
-            if (isProtected) {
-                status.classList.add("protected");
-            }
+            if (isProtected) status.classList.add("protected");
 
             top.append(username, status);
 
@@ -1019,7 +1292,6 @@ async function loadUsers() {
                 info.className = "protected-info";
                 info.textContent = t("protectedInfo");
                 card.append(info);
-
             } else {
                 const actions = document.createElement("div");
                 actions.className = "actions";
@@ -1047,15 +1319,10 @@ async function loadUsers() {
         });
 
         if (!protectedFound) {
-            showMessage(
-                "usersMessage",
-                t("protectedMissing"),
-                "error"
-            );
+            showMessage("usersMessage", t("protectedMissing"), "error");
         }
-
     } catch (error) {
-        list.innerHTML = "";
+        list.replaceChildren();
         showMessage("usersMessage", error.message, "error");
     }
 }
@@ -1064,12 +1331,8 @@ function formatDate(timestamp) {
     if (!timestamp) return t("notActivated");
 
     const localeMap = {
-        en:"en-GB",
-        es:"es-ES",
-        it:"it-IT",
-        ru:"ru-RU",
-        fr:"fr-FR",
-        pl:"pl-PL"
+        en:"en-GB",es:"es-ES",it:"it-IT",
+        ru:"ru-RU",fr:"fr-FR",pl:"pl-PL"
     };
 
     return new Date(timestamp * 1000).toLocaleString(
@@ -1078,7 +1341,6 @@ function formatDate(timestamp) {
 }
 
 async function resetUserPassword(username) {
-    // Client-side protection. The server independently enforces this too.
     if (String(username).trim().toLowerCase() === "baseball") {
         alert(t("resetProtected"));
         return;
@@ -1087,16 +1349,12 @@ async function resetUserPassword(username) {
     if (!confirm(
         t("confirmReset") + " " + username + "?\n\n" +
         t("resetWarningConfirm")
-    )) {
-        return;
-    }
+    )) return;
 
     try {
         const result = await adminRequest(
-            "/api/admin/users/" +
-            encodeURIComponent(username) +
-            "/reset-password",
-            { method: "POST" }
+            "/api/admin/users/" + encodeURIComponent(username) + "/reset-password",
+            {method:"POST"}
         );
 
         if (!result.success || !result.credentials?.password) {
@@ -1105,29 +1363,22 @@ async function resetUserPassword(username) {
 
         resetAccount = result.credentials;
 
-        document.getElementById("resetUsername").textContent =
-            resetAccount.username;
-
-        document.getElementById("resetPassword").textContent =
-            resetAccount.password;
+        document.getElementById("resetUsername").textContent = resetAccount.username;
+        document.getElementById("resetPassword").textContent = resetAccount.password;
 
         const codeRow = document.getElementById("resetCodeRow");
 
         if (resetAccount.activation_code) {
             document.getElementById("resetCode").textContent =
                 resetAccount.activation_code;
-
             codeRow.style.display = "block";
         } else {
             codeRow.style.display = "none";
         }
 
         switchTab("resetCredentials");
-
         alert(t("resetSuccess"));
-
         await loadUsers();
-
     } catch (error) {
         alert(t("resetFailed") + " " + error.message);
     }
@@ -1139,10 +1390,7 @@ async function extendUser(username) {
         return;
     }
 
-    const answer = prompt(
-        t("askDays") + " " + username + "?"
-    );
-
+    const answer = prompt(t("askDays") + " " + username + "?");
     if (answer === null) return;
 
     const days = Number(answer);
@@ -1154,18 +1402,15 @@ async function extendUser(username) {
 
     try {
         await adminRequest(
-            "/api/admin/users/" +
-            encodeURIComponent(username) +
-            "/extend",
+            "/api/admin/users/" + encodeURIComponent(username) + "/extend",
             {
-                method: "POST",
-                body: JSON.stringify({ days })
+                method:"POST",
+                body:JSON.stringify({days})
             }
         );
 
         alert(t("licenseExtended"));
         await loadUsers();
-
     } catch (error) {
         alert(error.message);
     }
@@ -1177,21 +1422,16 @@ async function revokeUser(username) {
         return;
     }
 
-    if (!confirm(t("confirmRevoke") + " " + username + "?")) {
-        return;
-    }
+    if (!confirm(t("confirmRevoke") + " " + username + "?")) return;
 
     try {
         await adminRequest(
-            "/api/admin/users/" +
-            encodeURIComponent(username) +
-            "/revoke",
-            { method: "POST" }
+            "/api/admin/users/" + encodeURIComponent(username) + "/revoke",
+            {method:"POST"}
         );
 
         alert(t("accountRevoked"));
         await loadUsers();
-
     } catch (error) {
         alert(error.message);
     }
@@ -1201,7 +1441,6 @@ async function copyText(text) {
     try {
         await navigator.clipboard.writeText(text);
         alert(t("copied"));
-
     } catch {
         prompt(t("copyPrompt"), text);
     }
@@ -1231,23 +1470,35 @@ function copyResetCredentials() {
     copyText(text);
 }
 
+function copyGiveawayCredentials() {
+    if (!giveawayAccounts.length) return;
+
+    const text = giveawayAccounts.map((account, index) => {
+        return (
+            "ACCOUNT " + (index + 1) +
+            "\nUsername: " + account.username +
+            "\nPassword: " + account.password +
+            "\nActivation code: " + account.activation_code
+        );
+    }).join("\n\n--------------------\n\n");
+
+    copyText(text);
+}
+
 (async function initialize() {
     loadSavedLanguage();
 
     try {
         await adminRequest("/api/admin/session");
         await loadUsers();
-
     } catch (error) {
-        document.body.innerHTML = "";
+        document.body.replaceChildren();
 
         const box = document.createElement("div");
         box.style.cssText =
             "padding:25px;color:#ff7777;font-family:Arial;white-space:pre-wrap";
 
-        box.textContent =
-            t("accessDenied") + "\n\n" + error.message;
-
+        box.textContent = t("accessDenied") + "\n\n" + error.message;
         document.body.append(box);
     }
 })();
