@@ -399,9 +399,9 @@ function applyLanguage(){
  const loginButton=document.getElementById("loginButton");
  if(!loginButton.disabled)loginButton.textContent=t("login");
 
- if(document.getElementById("memberInfo").dataset.username){
-  document.getElementById("memberInfo").textContent=
-   t("loggedInAs")+document.getElementById("memberInfo").dataset.username;
+ const memberInfo=document.getElementById("memberInfo");
+ if(memberInfo.dataset.username){
+  memberInfo.textContent=t("loggedInAs")+memberInfo.dataset.username;
  }
 
  if(adminStatus.textContent){
@@ -436,7 +436,6 @@ document.getElementById("languageSelect").addEventListener("change",async event=
  }
 });
 
-
 // ==================================================
 // TELEGRAM
 // ==================================================
@@ -447,7 +446,6 @@ if(tg){
  tg.expand();
 }
 
-
 // ==================================================
 // STATE
 // ==================================================
@@ -456,7 +454,6 @@ let token=localStorage.getItem("injury_session");
 let selectedFixture=null;
 let isAdmin=false;
 let adminChecked=false;
-
 
 // ==================================================
 // ELEMENTS
@@ -477,7 +474,6 @@ const publishButton=document.getElementById("publishButton");
 const publishMessage=document.getElementById("publishMessage");
 
 applyLanguage();
-
 
 // ==================================================
 // THEME
@@ -520,13 +516,16 @@ systemTheme.addEventListener("change",()=>{
 });
 applyTheme();
 
-
 // ==================================================
 // API
 // ==================================================
 
 async function apiRequest(path,options={}){
- const headers={...(options.headers||{})};
+ const headers={
+  "X-UI-Language":currentLanguage,
+  ...(options.headers||{})
+ };
+
  if(token)headers.Authorization="Bearer "+token;
 
  const response=await fetch(path,{...options,headers});
@@ -535,7 +534,6 @@ async function apiRequest(path,options={}){
  if(!response.ok)throw new Error(data.detail||t("requestFailed"));
  return data;
 }
-
 
 // ==================================================
 // ADMIN API
@@ -549,6 +547,7 @@ async function adminRequest(path,options={}){
   headers:{
    "Content-Type":"application/json",
    "X-Telegram-Init-Data":tg.initData,
+   "X-UI-Language":currentLanguage,
    ...(options.headers||{})
   }
  });
@@ -557,7 +556,6 @@ async function adminRequest(path,options={}){
  if(!response.ok)throw new Error(data.detail||t("adminRequestFailed"));
  return data;
 }
-
 
 // ==================================================
 // CONTACT
@@ -584,7 +582,6 @@ async function loadPublicConfig(){
  }
 }
 
-
 // ==================================================
 // SCREEN MANAGEMENT
 // ==================================================
@@ -598,7 +595,6 @@ function showApplication(){
  loginScreen.classList.add("hidden");
  appScreen.classList.remove("hidden");
 }
-
 
 // ==================================================
 // TOP NAVIGATION
@@ -626,7 +622,6 @@ function showAdminTab(){
 dashboardTab.addEventListener("click",showDashboardTab);
 adminTab.addEventListener("click",showAdminTab);
 document.getElementById("adminBackButton").addEventListener("click",showDashboardTab);
-
 
 // ==================================================
 // ADMIN SESSION CHECK
@@ -668,7 +663,6 @@ async function checkAdminSession(){
  }
 }
 
-
 // ==================================================
 // LOGIN
 // ==================================================
@@ -686,7 +680,10 @@ document.getElementById("loginForm").addEventListener("submit",async event=>{
  try{
   const response=await fetch("/api/login",{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
+   headers:{
+    "Content-Type":"application/json",
+    "X-UI-Language":currentLanguage
+   },
    body:JSON.stringify({
     username:document.getElementById("username").value.trim(),
     password:document.getElementById("password").value,
@@ -707,7 +704,6 @@ document.getElementById("loginForm").addEventListener("submit",async event=>{
   button.textContent=t("login");
  }
 });
-
 
 // ==================================================
 // MEMBER DASHBOARD
@@ -739,7 +735,6 @@ async function openMemberDashboard(){
   loginMessage.textContent=error.message;
  }
 }
-
 
 // ==================================================
 // LOAD FIXTURES
@@ -789,7 +784,6 @@ async function loadGames(){
  }
 }
 
-
 // ==================================================
 // SELECT MATCH
 // ==================================================
@@ -810,14 +804,14 @@ async function selectGame(game,card){
  publishButton.classList.toggle("hidden",!isAdmin);
 
  try{
-  // Language parameter will be connected after the backend update.
-  const report=await apiRequest("/api/report/"+encodeURIComponent(game.id));
+  const report=await apiRequest(
+   "/api/report/"+encodeURIComponent(game.id)
+  );
   reportContent.textContent=report.text||t("noReport");
  }catch(error){
   reportContent.textContent=error.message;
  }
 }
-
 
 // ==================================================
 // PUBLISH REPORT
@@ -847,13 +841,11 @@ publishButton.addEventListener("click",async()=>{
  }
 });
 
-
 // ==================================================
 // REFRESH FIXTURES
 // ==================================================
 
 document.getElementById("refreshButton").addEventListener("click",loadGames);
-
 
 // ==================================================
 // LOGOUT
@@ -875,7 +867,6 @@ document.getElementById("logoutButton").addEventListener("click",async()=>{
   showAdminTab();
  }
 });
-
 
 // ==================================================
 // INITIALIZATION
