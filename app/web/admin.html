@@ -1,149 +1,195 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#090b10">
-<title>Sales | Admin Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080808">
+<title>Sales / Admin</title>
+
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
-* { box-sizing: border-box; }
+:root {
+    color-scheme: dark;
+    --bg: #080808;
+    --panel: #111;
+    --panel2: #171717;
+    --border: #292929;
+    --text: #f5f5f5;
+    --muted: #929292;
+    --accent: #fff;
+    --danger: #ff5555;
+    --success: #56d68b;
+}
+
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
-    background: #090b10;
-    color: #f4f5f7;
+    padding: 18px;
+    background: var(--bg);
+    color: var(--text);
     font-family: Arial, sans-serif;
 }
 
 .container {
-    max-width: 850px;
+    max-width: 900px;
     margin: auto;
-    padding: 22px 16px 50px;
 }
 
-.brand {
-    color: #9299a8;
-    font-size: 12px;
-    letter-spacing: 3px;
-    font-weight: bold;
-    margin-bottom: 28px;
-}
-
-.top {
+.header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 25px;
+    margin-bottom: 24px;
 }
 
-h1 { font-size: 26px; margin: 0 0 6px; }
+.header h1 {
+    font-size: 22px;
+    margin: 0;
+    letter-spacing: 1px;
+}
 
-.subtitle {
-    color: #9299a8;
-    font-size: 13px;
+.header span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.tab {
+    flex: 1;
+    padding: 13px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--muted);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.tab.active {
+    background: white;
+    color: black;
+}
+
+.panel {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.panel.active {
+    display: block;
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0 0 18px;
+}
+
+h3 {
+    font-size: 14px;
+    margin: 0 0 12px;
+}
+
+label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 7px;
+}
+
+input, select {
+    width: 100%;
+    padding: 13px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: white;
+    outline: none;
+    font-size: 14px;
 }
 
 button {
     border: 0;
     border-radius: 8px;
     padding: 12px 15px;
-    background: #3478f6;
-    color: white;
     font-weight: bold;
     cursor: pointer;
 }
 
-button:disabled { opacity: .5; }
-
-.secondary { background: #252d3b; }
-.danger { background: #a93642; }
-
-.tabs {
-    display: flex;
-    gap: 9px;
-    margin-bottom: 18px;
-}
-
-.tab {
-    background: #151a24;
-    border: 1px solid #293142;
-    color: #aab1bf;
-    flex: 1;
-}
-
-.tab.active {
-    background: #1a2c4b;
-    border-color: #3478f6;
-    color: white;
-}
-
-.panel {
-    background: #11151d;
-    border: 1px solid #252b37;
-    border-radius: 13px;
-    padding: 18px;
-    margin-bottom: 17px;
-}
-
-h2 {
-    font-size: 16px;
-    margin: 0 0 17px;
-}
-
-label {
-    display: block;
-    color: #aab1bf;
-    font-size: 12px;
-    margin: 13px 0 7px;
-}
-
-input {
+.primary {
     width: 100%;
-    padding: 13px;
-    background: #090c12;
-    color: white;
-    border: 1px solid #303746;
-    border-radius: 8px;
-    font-size: 14px;
-    outline: none;
+    background: white;
+    color: black;
 }
 
-input:focus { border-color: #3478f6; }
+.secondary {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: white;
+}
 
-.form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
+.danger {
+    background: #351414;
+    border: 1px solid #6d2929;
+    color: #ff7777;
+}
+
+.small {
+    padding: 8px 11px;
+    font-size: 11px;
 }
 
 .message {
+    display: none;
+    padding: 12px;
+    margin-top: 12px;
+    border-radius: 8px;
     font-size: 13px;
-    margin-top: 13px;
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
-.error { color: #ff6868; }
-.success { color: #51d69a; }
+.message.error {
+    display: block;
+    background: #301313;
+    color: #ff8888;
+}
 
-.hidden { display: none !important; }
+.message.success {
+    display: block;
+    background: #102719;
+    color: var(--success);
+}
 
-.user {
-    border: 1px solid #293142;
-    border-radius: 10px;
-    padding: 14px;
+.user-card {
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel2);
     margin-bottom: 10px;
 }
 
-.user-head {
+.user-top {
     display: flex;
-    align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 9px;
+    align-items: center;
+    margin-bottom: 10px;
 }
 
 .username {
@@ -154,61 +200,100 @@ input:focus { border-color: #3478f6; }
 
 .status {
     font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
     padding: 5px 8px;
     border-radius: 20px;
-    background: #293142;
-    color: #c3cada;
+    background: #292929;
+    color: #ddd;
+    text-transform: uppercase;
 }
 
-.status.active { color: #51d69a; background: #153326; }
-.status.pending { color: #f0c46a; background: #382d17; }
-.status.expired { color: #ff9a76; background: #3a241c; }
-.status.revoked { color: #ff7777; background: #3a1c22; }
+.status.protected {
+    background: #28351f;
+    color: #b7ee85;
+}
 
-.details {
+.meta {
     font-size: 12px;
-    color: #9299a8;
+    color: var(--muted);
     line-height: 1.8;
-    overflow-wrap: anywhere;
 }
 
 .actions {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 7px;
     margin-top: 12px;
 }
 
-.actions button {
-    flex: 1;
-    font-size: 11px;
-    padding: 10px 8px;
+.protected-box {
+    border: 1px solid #4b5c35;
+    background: #151c10;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
 }
 
-.activation {
-    background: #090c12;
-    border: 1px dashed #3478f6;
-    border-radius: 9px;
-    padding: 13px;
-    margin-top: 14px;
+.protected-box p {
+    color: #b8c5a6;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.protected-box h3 {
+    color: #c4ee91;
+}
+
+.credentials {
+    display: none;
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid #4b5c35;
+    background: #151c10;
+    border-radius: 10px;
+}
+
+.credential-row {
+    margin-bottom: 14px;
+}
+
+.credential-label {
+    color: #a4b393;
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+.credential-value {
+    font-family: monospace;
+    font-size: 14px;
     overflow-wrap: anywhere;
+    padding: 10px;
+    background: #090d07;
+    border-radius: 6px;
 }
 
-.activation strong {
-    color: #52a5ff;
-    display: block;
-    margin-bottom: 8px;
+.warning {
+    color: #e6b96b;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 12px;
 }
 
-.small {
-    font-size: 11px;
-    color: #9299a8;
+.empty {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 15px 0;
 }
 
-@media (max-width: 480px) {
-    .form-grid { grid-template-columns: 1fr; }
-    .top { align-items: flex-start; }
+.footer {
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    margin-top: 25px;
+}
+
+.loading {
+    opacity: .5;
+    pointer-events: none;
 }
 </style>
 </head>
@@ -216,93 +301,168 @@ input:focus { border-color: #3478f6; }
 <body>
 <div class="container">
 
-    <div class="brand">BASKETBALL INTELLIGENCE</div>
-
-    <div class="top">
-        <div>
-            <h1>Sales</h1>
-            <div class="subtitle">License and customer management</div>
-        </div>
-        <button class="secondary" onclick="goBack()">Back</button>
+    <div class="header">
+        <h1>SALES / ADMIN</h1>
+        <span>OWNER PANEL</span>
     </div>
 
     <div class="tabs">
-        <button id="createTab" class="tab active" onclick="showTab('create')">
-            Create account
+        <button class="tab active" id="createTab"
+            onclick="switchTab('create')">
+            CREATE
         </button>
-        <button id="usersTab" class="tab" onclick="showTab('users')">
-            Customers
+
+        <button class="tab" id="customersTab"
+            onclick="switchTab('customers')">
+            CUSTOMERS
         </button>
     </div>
 
-    <section id="createSection">
-        <div class="panel">
-            <h2>Generate customer access</h2>
+    <!-- CREATE ACCOUNT -->
 
-            <form id="createForm">
-                <div class="form-grid">
-                    <div>
-                        <label for="newUsername">Custom username</label>
-                        <input id="newUsername"
-                               minlength="3"
-                               maxlength="32"
-                               pattern="[A-Za-z0-9_.-]+"
-                               placeholder="customer123"
-                               required>
-                    </div>
+    <section class="panel active" id="createPanel">
+        <h2>CREATE CUSTOMER ACCOUNT</h2>
 
-                    <div>
-                        <label for="newPassword">Custom password</label>
-                        <input id="newPassword"
-                               type="text"
-                               minlength="8"
-                               placeholder="Minimum 8 characters"
-                               required>
-                    </div>
-                </div>
+        <label>Username</label>
+        <input id="newUsername"
+            placeholder="Enter username"
+            autocomplete="off">
 
-                <label for="duration">License duration (days)</label>
-                <input id="duration"
-                       type="number"
-                       min="1"
-                       max="3650"
-                       value="30"
-                       required>
+        <label>Password</label>
+        <input id="newPassword"
+            placeholder="Minimum 8 characters"
+            autocomplete="new-password">
 
-                <button id="createButton" type="submit"
-                        style="width:100%;margin-top:17px">
-                    Generate access
-                </button>
+        <label>License duration</label>
+        <select id="duration">
+            <option value="7">7 days</option>
+            <option value="14">14 days</option>
+            <option value="30" selected>30 days</option>
+            <option value="60">60 days</option>
+            <option value="90">90 days</option>
+            <option value="180">180 days</option>
+            <option value="365">365 days</option>
+            <option value="3650">3650 days</option>
+        </select>
 
-                <div id="createMessage" class="message"></div>
-            </form>
+        <button class="primary" id="createButton"
+            onclick="createAccount()">
+            CREATE ACCOUNT
+        </button>
 
-            <div id="activationResult" class="activation hidden">
-                <strong>New activation code</strong>
-                <div id="activationCode"></div>
-                <button class="secondary"
-                        style="width:100%;margin-top:12px"
-                        onclick="copyActivationCode()">
-                    Copy activation code
-                </button>
-                <div class="small" style="margin-top:9px">
-                    Save this code now. It is shown only once.
-                </div>
+        <div id="createMessage" class="message"></div>
+
+        <div id="createdCredentials" class="credentials">
+            <h3>ACCOUNT CREATED</h3>
+
+            <div class="credential-row">
+                <div class="credential-label">USERNAME</div>
+                <div class="credential-value" id="createdUsername"></div>
             </div>
+
+            <div class="credential-row">
+                <div class="credential-label">PASSWORD</div>
+                <div class="credential-value" id="createdPassword"></div>
+            </div>
+
+            <div class="credential-row">
+                <div class="credential-label">ACTIVATION CODE</div>
+                <div class="credential-value" id="createdCode"></div>
+            </div>
+
+            <button class="secondary" onclick="copyCredentials()">
+                COPY ALL CREDENTIALS
+            </button>
+
+            <p class="warning">
+                Save these credentials now. The activation code is
+                displayed only once and cannot be recovered later.
+            </p>
         </div>
     </section>
 
-    <section id="usersSection" class="hidden">
-        <div class="panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-                <h2 style="margin:0">Customer accounts</h2>
-                <button class="secondary" onclick="loadUsers()">Refresh</button>
-            </div>
+    <!-- CUSTOMERS -->
 
-            <div id="usersMessage" class="message"></div>
-            <div id="usersList" style="margin-top:17px"></div>
+    <section class="panel" id="customersPanel">
+        <h2>CUSTOMER MANAGEMENT</h2>
+
+        <button class="secondary" onclick="loadUsers()">
+            REFRESH CUSTOMERS
+        </button>
+
+        <div id="usersMessage" class="message"></div>
+        <div id="usersList" style="margin-top:15px">
+            <div class="empty">Loading customers...</div>
         </div>
     </section>
+
+    <!-- PROTECTED ACCOUNT -->
+
+    <section class="panel" id="protectedPanel">
+        <div class="protected-box">
+            <h3>PERMANENT ACCOUNT</h3>
+
+            <p>
+                Username: <strong>baseball</strong><br>
+                Permission: <strong>VIEW MATCHES — PERMANENT</strong><br>
+                License expiration: <strong>NONE</strong><br>
+                Protection: <strong>OWNER ONLY</strong>
+            </p>
+
+            <button class="danger" id="recreateButton"
+                onclick="recreateProtectedAccount()">
+                DELETE & RECREATE BASEBALL ACCOUNT
+            </button>
+
+            <p class="warning">
+                This replaces the existing protected account with a
+                completely new account. Its old password, activation
+                code and sessions will stop working. Other customers
+                are not affected.
+            </p>
+        </div>
+
+        <div id="protectedMessage" class="message"></div>
+
+        <div id="protectedCredentials" class="credentials">
+            <h3>NEW BASEBALL ACCOUNT</h3>
+
+            <div class="credential-row">
+                <div class="credential-label">USERNAME</div>
+                <div class="credential-value" id="protectedUsername"></div>
+            </div>
+
+            <div class="credential-row">
+                <div class="credential-label">PASSWORD</div>
+                <div class="credential-value" id="protectedPassword"></div>
+            </div>
+
+            <div class="credential-row">
+                <div class="credential-label">ACTIVATION CODE</div>
+                <div class="credential-value" id="protectedCode"></div>
+            </div>
+
+            <div class="credential-row">
+                <div class="credential-label">PERMISSION</div>
+                <div class="credential-value">
+                    PERMANENT VIEW MATCHES
+                </div>
+            </div>
+
+            <button class="secondary" onclick="copyProtectedCredentials()">
+                COPY ALL CREDENTIALS
+            </button>
+
+            <p class="warning">
+                Save these credentials immediately. The activation code
+                will not be shown again.
+            </p>
+        </div>
+    </section>
+
+    <div class="footer">
+        Made by @baseballerss
+    </div>
 
 </div>
 
@@ -314,118 +474,260 @@ if (tg) {
     tg.expand();
 }
 
-let latestActivationCode = "";
+let createdAccount = null;
+let protectedAccount = null;
 
-function showTab(tab) {
-    document.getElementById("createSection").classList.toggle(
-        "hidden", tab !== "create"
+function initData() {
+    return tg?.initData || "";
+}
+
+async function adminRequest(url, options = {}) {
+    const data = initData();
+
+    if (!data) {
+        throw new Error(
+            "Telegram authorization unavailable. Reopen the Mini App through Telegram."
+        );
+    }
+
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": data,
+            ...(options.headers || {})
+        }
+    });
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("The server returned an invalid response.");
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            result.detail || result.message || "Request failed."
+        );
+    }
+
+    return result;
+}
+
+function switchTab(tab) {
+    document.getElementById("createPanel").classList.toggle(
+        "active", tab === "create"
     );
 
-    document.getElementById("usersSection").classList.toggle(
-        "hidden", tab !== "users"
+    document.getElementById("customersPanel").classList.toggle(
+        "active", tab === "customers"
+    );
+
+    document.getElementById("protectedPanel").classList.toggle(
+        "active", tab === "protected"
     );
 
     document.getElementById("createTab").classList.toggle(
         "active", tab === "create"
     );
 
-    document.getElementById("usersTab").classList.toggle(
-        "active", tab === "users"
+    document.getElementById("customersTab").classList.toggle(
+        "active", tab === "customers"
     );
 
-    if (tab === "users") loadUsers();
-}
-
-function goBack() {
-    window.location.href = "/";
+    if (tab === "customers") {
+        loadUsers();
+    }
 }
 
 function showMessage(id, message, type) {
     const element = document.getElementById(id);
     element.textContent = message;
-    element.className = "message " + (type || "");
+    element.className = "message " + type;
 }
 
-async function adminRequest(path, options = {}) {
-    if (!tg?.initData) {
-        throw new Error("Open this page inside the Telegram Mini App.");
+async function createAccount() {
+    const button = document.getElementById("createButton");
+
+    const username = document.getElementById("newUsername").value.trim();
+    const password = document.getElementById("newPassword").value;
+    const duration_days = Number(
+        document.getElementById("duration").value
+    );
+
+    document.getElementById("createdCredentials").style.display = "none";
+
+    if (!username || !password) {
+        showMessage(
+            "createMessage",
+            "Enter a username and password.",
+            "error"
+        );
+        return;
     }
 
-    const response = await fetch(path, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            "X-Telegram-Init-Data": tg.initData,
-            ...(options.headers || {})
-        }
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        throw new Error(data.detail || "Request failed.");
-    }
-
-    return data;
-}
-
-document.getElementById("createForm").addEventListener(
-    "submit",
-    async (event) => {
-        event.preventDefault();
-
-        const button = document.getElementById("createButton");
-        const result = document.getElementById("activationResult");
-
-        button.disabled = true;
-        button.textContent = "Generating...";
-        result.classList.add("hidden");
-        latestActivationCode = "";
-
-        try {
-            const data = await adminRequest("/api/admin/users", {
-                method: "POST",
-                body: JSON.stringify({
-                    username: document.getElementById("newUsername").value.trim(),
-                    password: document.getElementById("newPassword").value,
-                    duration_days: Number(document.getElementById("duration").value)
-                })
-            });
-
-            latestActivationCode = data.activation_code;
-
-            document.getElementById("activationCode").textContent =
-                latestActivationCode;
-
-            result.classList.remove("hidden");
-
-            document.getElementById("newPassword").value = "";
-
-            showMessage(
-                "createMessage",
-                "Account created successfully. Send the username, password and activation code to the customer securely.",
-                "success"
-            );
-
-        } catch (error) {
-            showMessage("createMessage", error.message, "error");
-        } finally {
-            button.disabled = false;
-            button.textContent = "Generate access";
-        }
-    }
-);
-
-async function copyActivationCode() {
-    if (!latestActivationCode) return;
+    button.disabled = true;
+    button.textContent = "CREATING...";
 
     try {
-        await navigator.clipboard.writeText(latestActivationCode);
-        showMessage("createMessage", "Activation code copied.", "success");
+        const result = await adminRequest("/api/admin/users", {
+            method: "POST",
+            body: JSON.stringify({
+                username,
+                password,
+                duration_days
+            })
+        });
+
+        createdAccount = {
+            username: result.username,
+            password,
+            activation_code: result.activation_code
+        };
+
+        document.getElementById("createdUsername").textContent =
+            createdAccount.username;
+
+        document.getElementById("createdPassword").textContent =
+            createdAccount.password;
+
+        document.getElementById("createdCode").textContent =
+            createdAccount.activation_code;
+
+        document.getElementById("createdCredentials").style.display =
+            "block";
+
+        document.getElementById("newUsername").value = "";
+        document.getElementById("newPassword").value = "";
+
+        showMessage(
+            "createMessage",
+            "Account created successfully.",
+            "success"
+        );
+
     } catch (error) {
         showMessage(
             "createMessage",
-            "Clipboard unavailable. Select and copy the code manually.",
+            error.message,
+            "error"
+        );
+    } finally {
+        button.disabled = false;
+        button.textContent = "CREATE ACCOUNT";
+    }
+}
+
+async function loadUsers() {
+    const list = document.getElementById("usersList");
+
+    list.innerHTML = '<div class="empty">Loading...</div>';
+
+    try {
+        const result = await adminRequest("/api/admin/users");
+
+        list.innerHTML = "";
+
+        const users = result.users || [];
+
+        if (!users.length) {
+            list.innerHTML =
+                '<div class="empty">No customer accounts found.</div>';
+            return;
+        }
+
+        let protectedFound = false;
+
+        users.forEach(user => {
+            if (
+                user.username.toLowerCase() === "baseball" &&
+                user.protected
+            ) {
+                protectedFound = true;
+            }
+
+            const card = document.createElement("div");
+            card.className = "user-card";
+
+            const top = document.createElement("div");
+            top.className = "user-top";
+
+            const username = document.createElement("div");
+            username.className = "username";
+            username.textContent = user.username;
+
+            const status = document.createElement("div");
+            status.className = "status";
+            status.textContent = user.status || "unknown";
+
+            if (user.protected) {
+                status.classList.add("protected");
+            }
+
+            top.append(username, status);
+
+            const meta = document.createElement("div");
+            meta.className = "meta";
+
+            meta.textContent =
+                "Duration: " + user.duration_days + " days";
+
+            const expiry = document.createElement("div");
+            expiry.textContent = user.protected
+                ? "Expiration: Never"
+                : "Expires: " + formatDate(user.expires_at);
+
+            const permission = document.createElement("div");
+            permission.textContent = user.view_matches_permanent
+                ? "Permission: Permanent VIEW MATCHES"
+                : "Permission: Standard license";
+
+            meta.append(expiry, permission);
+            card.append(top, meta);
+
+            if (!user.protected) {
+                const actions = document.createElement("div");
+                actions.className = "actions";
+
+                const extend = document.createElement("button");
+                extend.className = "secondary small";
+                extend.textContent = "+30 DAYS";
+                extend.onclick = () => extendUser(user.username);
+
+                const revoke = document.createElement("button");
+                revoke.className = "danger small";
+                revoke.textContent = "REVOKE";
+                revoke.onclick = () => revokeUser(user.username);
+
+                actions.append(extend, revoke);
+                card.append(actions);
+            }
+
+            list.append(card);
+        });
+
+        const protectedTab = document.getElementById("protectedPanel");
+        protectedTab.style.display = "block";
+
+        if (!protectedFound) {
+            showMessage(
+                "usersMessage",
+                "Protected baseball account was not found. Do not recreate until the database has been checked.",
+                "error"
+            );
+        } else {
+            const message = document.getElementById("usersMessage");
+            message.className = "message";
+            message.textContent = "";
+        }
+
+    } catch (error) {
+        list.innerHTML = "";
+        showMessage(
+            "usersMessage",
+            error.message,
             "error"
         );
     }
@@ -437,146 +739,172 @@ function formatDate(timestamp) {
     return new Date(timestamp * 1000).toLocaleString();
 }
 
-async function loadUsers() {
-    const list = document.getElementById("usersList");
-
-    list.textContent = "Loading customers...";
-
-    try {
-        const data = await adminRequest("/api/admin/users");
-
-        list.innerHTML = "";
-
-        if (!data.users || data.users.length === 0) {
-            list.textContent = "No customer accounts yet.";
-            return;
-        }
-
-        data.users.forEach(user => {
-            const card = document.createElement("div");
-            card.className = "user";
-
-            const head = document.createElement("div");
-            head.className = "user-head";
-
-            const username = document.createElement("div");
-            username.className = "username";
-            username.textContent = user.username;
-
-            const status = document.createElement("span");
-            status.className = "status " + user.status;
-            status.textContent = user.status;
-
-            head.appendChild(username);
-            head.appendChild(status);
-
-            const details = document.createElement("div");
-            details.className = "details";
-
-            details.textContent =
-                "Created: " + formatDate(user.created_at) +
-                "\nActivated: " + formatDate(user.activated_at) +
-                "\nExpires: " + formatDate(user.expires_at) +
-                "\nOriginal duration: " + user.duration_days + " days";
-
-            card.appendChild(head);
-            card.appendChild(details);
-
-            if (user.status !== "revoked") {
-                const actions = document.createElement("div");
-                actions.className = "actions";
-
-                const extend = document.createElement("button");
-                extend.className = "secondary";
-                extend.textContent = "+30 days";
-                extend.onclick = () => extendUser(user.username, 30);
-
-                const customExtend = document.createElement("button");
-                customExtend.className = "secondary";
-                customExtend.textContent = "Custom extension";
-                customExtend.onclick = () => customExtension(user.username);
-
-                const revoke = document.createElement("button");
-                revoke.className = "danger";
-                revoke.textContent = "Revoke";
-                revoke.onclick = () => revokeUser(user.username);
-
-                actions.appendChild(extend);
-                actions.appendChild(customExtend);
-                actions.appendChild(revoke);
-
-                card.appendChild(actions);
-            }
-
-            list.appendChild(card);
-        });
-
-        showMessage(
-            "usersMessage",
-            data.users.length + " customer accounts found.",
-            "success"
-        );
-
-    } catch (error) {
-        list.textContent = "";
-        showMessage("usersMessage", error.message, "error");
-    }
-}
-
-async function extendUser(username, days) {
-    if (!confirm("Extend " + username + " by " + days + " days?")) return;
-
-    try {
-        await adminRequest(
-            "/api/admin/users/" + encodeURIComponent(username) + "/extend",
-            {
-                method: "POST",
-                body: JSON.stringify({days})
-            }
-        );
-
-        await loadUsers();
-        showMessage("usersMessage", "License extended successfully.", "success");
-
-    } catch (error) {
-        showMessage("usersMessage", error.message, "error");
-    }
-}
-
-async function customExtension(username) {
-    const answer = prompt("How many days should be added?");
+async function extendUser(username) {
+    const answer = prompt(
+        "How many days should be added to " + username + "?"
+    );
 
     if (answer === null) return;
 
     const days = Number(answer);
 
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
-        alert("Enter a whole number between 1 and 3650.");
+        alert("Enter a number between 1 and 3650.");
         return;
     }
 
-    await extendUser(username, days);
+    try {
+        await adminRequest(
+            "/api/admin/users/" + encodeURIComponent(username) + "/extend",
+            {
+                method: "POST",
+                body: JSON.stringify({ days })
+            }
+        );
+
+        alert("License extended.");
+        await loadUsers();
+
+    } catch (error) {
+        alert(error.message);
+    }
 }
 
 async function revokeUser(username) {
-    if (!confirm(
-        "Permanently revoke access for " + username +
-        "? Existing sessions will stop working."
-    )) return;
+    if (!confirm("Revoke account " + username + "?")) {
+        return;
+    }
 
     try {
         await adminRequest(
             "/api/admin/users/" + encodeURIComponent(username) + "/revoke",
-            {method: "POST"}
+            { method: "POST" }
+        );
+
+        alert("Account revoked.");
+        await loadUsers();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function recreateProtectedAccount() {
+    const first = confirm(
+        "WARNING: This will permanently delete the current baseball account and all its sessions. Continue?"
+    );
+
+    if (!first) return;
+
+    const second = prompt(
+        'Type RECREATE BASEBALL to confirm this operation.'
+    );
+
+    if (second !== "RECREATE BASEBALL") {
+        alert("Confirmation did not match. Nothing was changed.");
+        return;
+    }
+
+    const button = document.getElementById("recreateButton");
+
+    button.disabled = true;
+    button.textContent = "RECREATING...";
+
+    document.getElementById("protectedCredentials").style.display =
+        "none";
+
+    try {
+        const result = await adminRequest(
+            "/api/admin/protected-account/recreate",
+            { method: "POST" }
+        );
+
+        if (!result.success || !result.credentials) {
+            throw new Error(
+                "The server did not confirm successful recreation."
+            );
+        }
+
+        protectedAccount = result.credentials;
+
+        document.getElementById("protectedUsername").textContent =
+            protectedAccount.username;
+
+        document.getElementById("protectedPassword").textContent =
+            protectedAccount.password;
+
+        document.getElementById("protectedCode").textContent =
+            protectedAccount.activation_code;
+
+        document.getElementById("protectedCredentials").style.display =
+            "block";
+
+        showMessage(
+            "protectedMessage",
+            "The protected account was recreated successfully.",
+            "success"
         );
 
         await loadUsers();
-        showMessage("usersMessage", "Account access revoked.", "success");
 
     } catch (error) {
-        showMessage("usersMessage", error.message, "error");
+        showMessage(
+            "protectedMessage",
+            error.message,
+            "error"
+        );
+    } finally {
+        button.disabled = false;
+        button.textContent = "DELETE & RECREATE BASEBALL ACCOUNT";
     }
 }
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        alert("Copied.");
+    } catch {
+        prompt("Copy your credentials:", text);
+    }
+}
+
+function copyCredentials() {
+    if (!createdAccount) return;
+
+    copyText(
+        "Username: " + createdAccount.username +
+        "\nPassword: " + createdAccount.password +
+        "\nActivation code: " + createdAccount.activation_code
+    );
+}
+
+function copyProtectedCredentials() {
+    if (!protectedAccount) return;
+
+    copyText(
+        "Username: " + protectedAccount.username +
+        "\nPassword: " + protectedAccount.password +
+        "\nActivation code: " + protectedAccount.activation_code +
+        "\nPermission: Permanent VIEW MATCHES"
+    );
+}
+
+// Verify administrator access before loading sensitive data.
+(async function initialize() {
+    try {
+        await adminRequest("/api/admin/session");
+
+        await loadUsers();
+
+    } catch (error) {
+        document.body.innerHTML =
+            '<div style="padding:25px;color:#ff7777;font-family:Arial">' +
+            '<h2>ADMIN ACCESS DENIED</h2>' +
+            '<p></p></div>';
+
+        document.querySelector("p").textContent = error.message;
+    }
+})();
 </script>
 </body>
 </html>
