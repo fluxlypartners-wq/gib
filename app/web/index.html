@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080808" id="themeColor">
 <title>Basketball Injury Dashboard</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -11,359 +11,364 @@
 <style>
 :root {
     color-scheme: dark;
-    --bg: #080808;
-    --panel: #111111;
-    --panel2: #191919;
-    --border: #292929;
-    --text: #f5f5f5;
-    --muted: #929292;
-    --accent: #ffffff;
-    --accent-text: #080808;
-    --red: #ff6262;
-    --green: #64d99b;
-    --yellow: #d6d6d6;
-    --input: #151515;
-    --hover: #222222;
-    --shadow: 0 12px 35px rgba(0,0,0,.18);
+    --bg:#080808;
+    --panel:#111111;
+    --panel2:#191919;
+    --border:#292929;
+    --text:#f5f5f5;
+    --muted:#929292;
+    --accent:#ffffff;
+    --accentText:#080808;
+    --input:#151515;
+    --hover:#222222;
+    --red:#ff6262;
+    --green:#64d99b;
 }
 
 :root[data-theme="light"] {
-    color-scheme: light;
-    --bg: #f5f5f5;
-    --panel: #ffffff;
-    --panel2: #f0f0f0;
-    --border: #dedede;
-    --text: #111111;
-    --muted: #777777;
-    --accent: #111111;
-    --accent-text: #ffffff;
-    --red: #d93636;
-    --green: #16834c;
-    --yellow: #777777;
-    --input: #fafafa;
-    --hover: #e8e8e8;
-    --shadow: 0 12px 35px rgba(0,0,0,.045);
+    color-scheme:light;
+    --bg:#f5f5f5;
+    --panel:#ffffff;
+    --panel2:#f0f0f0;
+    --border:#dedede;
+    --text:#111111;
+    --muted:#777777;
+    --accent:#111111;
+    --accentText:#ffffff;
+    --input:#fafafa;
+    --hover:#e8e8e8;
+    --red:#d93636;
+    --green:#16834c;
 }
 
 * {
-    box-sizing: border-box;
+    box-sizing:border-box;
 }
 
 body {
-    margin: 0;
-    padding: 22px 18px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-    min-height: 100vh;
-    transition: background .2s ease, color .2s ease;
+    margin:0;
+    padding:20px 16px;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+    min-height:100vh;
 }
 
 .container {
-    max-width: 650px;
-    margin: 0 auto;
-    min-height: calc(100vh - 44px);
-    display: flex;
-    flex-direction: column;
+    max-width:680px;
+    margin:auto;
+    min-height:calc(100vh - 40px);
+    display:flex;
+    flex-direction:column;
 }
 
-.main-content {
-    flex: 1;
+.main {
+    flex:1;
 }
 
 .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 38px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:27px;
 }
 
 .logo {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 3px;
-    color: var(--muted);
-    text-transform: uppercase;
+    color:var(--muted);
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:3px;
 }
 
 .theme-control {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 9px;
+    display:flex;
+    gap:3px;
+    padding:4px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:9px;
 }
 
 .theme-button {
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    border-radius: 6px;
-    padding: 7px 9px;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
+    padding:7px 8px;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    border-radius:6px;
+    font-size:9px;
+    font-weight:800;
 }
 
 .theme-button.active {
-    background: var(--accent);
-    color: var(--accent-text);
+    background:var(--accent);
+    color:var(--accentText);
 }
 
 h1 {
-    font-size: 27px;
-    letter-spacing: -1px;
-    margin: 0 0 8px;
-    font-weight: 750;
+    font-size:27px;
+    letter-spacing:-1px;
+    margin:0 0 7px;
 }
 
 .subtitle {
-    color: var(--muted);
-    font-size: 13px;
-    margin-bottom: 27px;
-    line-height: 1.6;
+    color:var(--muted);
+    font-size:13px;
+    line-height:1.6;
+    margin-bottom:25px;
 }
 
 .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 21px;
-    margin-bottom: 15px;
-    box-shadow: var(--shadow);
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:13px;
+    padding:19px;
+    margin-bottom:15px;
 }
 
 label {
-    display: block;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    margin: 17px 0 8px;
-    letter-spacing: .3px;
+    display:block;
+    color:var(--muted);
+    font-size:11px;
+    font-weight:800;
+    margin:17px 0 8px;
 }
 
 input {
-    width: 100%;
-    padding: 14px;
-    background: var(--input);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    outline: none;
-    font-size: 14px;
-    transition: border .2s ease, background .2s ease;
+    width:100%;
+    padding:14px;
+    background:var(--input);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:8px;
+    outline:none;
+    font-size:14px;
 }
 
 input:focus {
-    border-color: var(--text);
+    border-color:var(--text);
 }
 
 button {
-    border: 0;
-    border-radius: 8px;
-    padding: 13px 16px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: .5px;
-    cursor: pointer;
-    transition: opacity .2s ease, background .2s ease;
+    border:0;
+    border-radius:8px;
+    padding:12px 15px;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:.4px;
+    cursor:pointer;
 }
 
 button:disabled {
-    opacity: .45;
-    cursor: not-allowed;
+    opacity:.5;
+    cursor:not-allowed;
 }
 
 .primary {
-    width: 100%;
-    margin-top: 21px;
-    background: var(--accent);
-    color: var(--accent-text);
-}
-
-.primary:hover,
-.secondary:hover {
-    opacity: .8;
+    width:100%;
+    margin-top:19px;
+    background:var(--accent);
+    color:var(--accentText);
 }
 
 .secondary {
-    background: var(--panel2);
-    color: var(--text);
-    border: 1px solid var(--border);
-}
-
-.contact {
-    text-align: center;
-    margin-top: 24px;
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.6;
-}
-
-.contact a {
-    display: inline-block;
-    margin-top: 5px;
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 800;
-}
-
-.contact a:hover {
-    opacity: .65;
-}
-
-.remember {
-    margin-top: 17px;
-    padding: 13px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--muted);
-    background: var(--panel2);
-    font-size: 11px;
-    line-height: 1.7;
-}
-
-.remember strong {
-    color: var(--text);
-    letter-spacing: .5px;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
 }
 
 .hidden {
-    display: none !important;
+    display:none !important;
 }
 
 .message {
-    font-size: 12px;
-    margin-top: 13px;
-    line-height: 1.5;
-    color: var(--red);
+    font-size:12px;
+    margin-top:12px;
+    line-height:1.6;
+    overflow-wrap:anywhere;
+    color:var(--red);
 }
 
 .message.success {
-    color: var(--green);
-}
-
-.topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 22px;
-}
-
-.topbar button {
-    padding: 10px 13px;
-    font-size: 10px;
-}
-
-.section-title {
-    font-size: 14px;
-    font-weight: 800;
-    margin-bottom: 16px;
-    letter-spacing: -.2px;
-}
-
-.game {
-    padding: 16px;
-    background: var(--panel2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    margin-bottom: 9px;
-    cursor: pointer;
-    transition: border .2s ease, background .2s ease;
-}
-
-.game:hover {
-    background: var(--hover);
-}
-
-.game.selected {
-    border-color: var(--text);
-}
-
-.game-teams {
-    font-size: 14px;
-    font-weight: 800;
-    margin-bottom: 8px;
-}
-
-.game-meta {
-    color: var(--muted);
-    font-size: 11px;
-    line-height: 1.7;
-}
-
-.report {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    line-height: 1.8;
-    color: var(--text);
+    color:var(--green);
 }
 
 .status {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 5px;
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.6;
 }
 
-.admin-link {
-    display: block;
-    color: var(--text);
-    text-decoration: none;
-    font-size: 12px;
-    font-weight: 700;
-    margin: 18px 0;
+.status.success {
+    color:var(--green);
 }
 
-.admin-link:hover {
-    opacity: .65;
+.remember {
+    margin-top:17px;
+    padding:13px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--panel2);
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.7;
+}
+
+.remember strong {
+    color:var(--text);
+}
+
+.contact {
+    text-align:center;
+    margin-top:23px;
+    color:var(--muted);
+    font-size:12px;
+}
+
+.contact a {
+    display:inline-block;
+    margin-top:6px;
+    color:var(--text);
+    text-decoration:none;
+    font-weight:800;
+}
+
+/* TOP BOOKMARK NAVIGATION */
+
+.navigation {
+    display:flex;
+    gap:7px;
+    padding:5px;
+    margin-bottom:24px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:11px;
+}
+
+.nav-tab {
+    flex:1;
+    padding:13px 8px;
+    background:transparent;
+    color:var(--muted);
+    border:1px solid transparent;
+    font-size:10px;
+    letter-spacing:.6px;
+}
+
+.nav-tab.active {
+    background:var(--accent);
+    color:var(--accentText);
+}
+
+.nav-tab:not(.active):hover {
+    background:var(--hover);
+    color:var(--text);
+}
+
+/* DASHBOARD */
+
+.topbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    margin-bottom:21px;
+}
+
+.topbar button {
+    padding:10px 12px;
+}
+
+.section-title {
+    font-size:14px;
+    font-weight:800;
+    margin-bottom:15px;
+}
+
+.game {
+    padding:15px;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:9px;
+    margin-top:9px;
+    cursor:pointer;
+}
+
+.game:hover {
+    background:var(--hover);
+}
+
+.game.selected {
+    border-color:var(--text);
+}
+
+.game-teams {
+    font-size:14px;
+    font-weight:800;
+    margin-bottom:7px;
+}
+
+.game-meta {
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.7;
+}
+
+.report {
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    font-size:12px;
+    line-height:1.8;
 }
 
 .loading {
-    color: var(--muted);
-    font-size: 12px;
-    padding: 10px 0;
+    color:var(--muted);
+    font-size:12px;
+    padding:12px 0;
 }
 
 .app-footer {
-    width: 100%;
-    text-align: center;
-    padding: 30px 12px 12px;
-    color: var(--muted);
-    font-size: 11px;
-    letter-spacing: .3px;
+    text-align:center;
+    padding:28px 10px 12px;
+    color:var(--muted);
+    font-size:11px;
 }
 
 .app-footer a {
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 800;
+    color:var(--text);
+    font-weight:800;
+    text-decoration:none;
 }
 
-.app-footer a:hover {
-    opacity: .6;
+.admin-frame {
+    display:block;
+    width:100%;
+    height:1000px;
+    border:0;
+    background:var(--panel);
 }
 
-@media (max-width: 420px) {
+@media(max-width:420px) {
     body {
-        padding: 17px 14px;
+        padding:16px 13px;
     }
 
     .panel {
-        padding: 17px;
+        padding:16px;
     }
 
     h1 {
-        font-size: 24px;
+        font-size:24px;
+    }
+
+    .nav-tab {
+        font-size:9px;
+        padding:12px 5px;
     }
 
     .theme-button {
-        padding: 7px 7px;
-        font-size: 9px;
+        font-size:8px;
+        padding:7px 6px;
     }
 }
 </style>
@@ -372,97 +377,118 @@ button:disabled {
 <body>
 <div class="container">
 
-    <div class="main-content">
+<div class="main">
 
-        <div class="header">
-            <div class="logo">SPORTS INTELLIGENCE</div>
+    <header class="header">
+        <div class="logo">SPORTS INTELLIGENCE</div>
 
-            <div class="theme-control" aria-label="Appearance">
-                <button class="theme-button" data-theme-choice="dark">DARK</button>
-                <button class="theme-button" data-theme-choice="light">LIGHT</button>
-                <button class="theme-button" data-theme-choice="system">SYSTEM</button>
-            </div>
+        <div class="theme-control">
+            <button class="theme-button" data-theme="dark">DARK</button>
+            <button class="theme-button" data-theme="light">LIGHT</button>
+            <button class="theme-button" data-theme="system">SYSTEM</button>
+        </div>
+    </header>
+
+
+    <!-- LOGIN SCREEN -->
+
+    <section id="loginScreen">
+
+        <h1>Member Login</h1>
+
+        <div class="subtitle">
+            Sign in to access basketball fixtures and injury reports.
         </div>
 
-        <!-- LOGIN SCREEN -->
+        <div class="panel">
 
-        <section id="loginScreen">
+            <form id="loginForm">
 
-            <h1>Member Login</h1>
+                <label for="username">USERNAME</label>
+                <input
+                    id="username"
+                    autocomplete="username"
+                    required
+                >
 
-            <div class="subtitle">
-                Sign in to access basketball fixtures and injury reports.
+                <label for="password">PASSWORD</label>
+                <input
+                    id="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <label for="activationCode">
+                    ACTIVATION CODE
+                    <span class="status">(first login only)</span>
+                </label>
+
+                <input
+                    id="activationCode"
+                    autocomplete="off"
+                    placeholder="Enter your activation code"
+                >
+
+                <button class="primary" id="loginButton" type="submit">
+                    LOGIN
+                </button>
+
+            </form>
+
+            <div id="loginMessage" class="message"></div>
+
+            <div class="remember">
+                <strong>REMEMBER!</strong>
+                After entering your username and password, save them somewhere safe.
+                These will be your login credentials whenever you want to access your account again.
             </div>
 
-            <div class="panel">
-
-                <form id="loginForm">
-
-                    <label for="username">USERNAME</label>
-                    <input
-                        id="username"
-                        autocomplete="username"
-                        required
-                    >
-
-                    <label for="password">PASSWORD</label>
-                    <input
-                        id="password"
-                        type="password"
-                        autocomplete="current-password"
-                        required
-                    >
-
-                    <label for="activationCode">
-                        ACTIVATION CODE
-                        <span class="status">(first login only)</span>
-                    </label>
-
-                    <input
-                        id="activationCode"
-                        autocomplete="off"
-                        placeholder="Enter your activation code"
-                    >
-
-                    <button class="primary" type="submit">
-                        LOGIN
-                    </button>
-
-                </form>
-
-                <div id="loginMessage" class="message"></div>
-
-                <div class="remember">
-                    <strong>REMEMBER!</strong>
-                    After entering your username and password, save them somewhere safe.
-                    These will be your login credentials whenever you want to access your account again.
-                </div>
-
-                <div class="contact">
-                    <div>To purchase access, contact:</div>
-                    <a
-                        id="contactLink"
-                        href="#"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="hidden"
-                    ></a>
-                </div>
-
+            <div class="contact">
+                <div>To purchase access, contact:</div>
+                <a id="contactLink" class="hidden" href="#" target="_blank" rel="noopener noreferrer"></a>
             </div>
-        </section>
+
+        </div>
+
+    </section>
+
+
+    <!-- APPLICATION SCREEN -->
+
+    <section id="appScreen" class="hidden">
+
+        <!-- TOP NAVIGATION -->
+
+        <nav class="navigation">
+
+            <button
+                id="dashboardTab"
+                class="nav-tab active"
+                type="button"
+            >
+                DASHBOARD
+            </button>
+
+            <button
+                id="adminTab"
+                class="nav-tab hidden"
+                type="button"
+            >
+                SALES / ADMIN
+            </button>
+
+        </nav>
 
 
         <!-- DASHBOARD -->
 
-        <section id="dashboardScreen" class="hidden">
+        <section id="dashboardPage">
 
             <div class="topbar">
                 <div>
                     <h1>Dashboard</h1>
-                    <div class="status" id="memberInfo">
-                        Member account
-                    </div>
+                    <div class="status" id="memberInfo"></div>
                 </div>
 
                 <button class="secondary" id="logoutButton">
@@ -472,15 +498,13 @@ button:disabled {
 
             <div class="panel">
 
-                <div class="section-title">
-                    Basketball Fixtures
-                </div>
+                <div class="section-title">Basketball Fixtures</div>
 
                 <button class="secondary" id="refreshButton">
                     REFRESH FIXTURES
                 </button>
 
-                <div id="gamesList" style="margin-top:16px">
+                <div id="gamesList" style="margin-top:15px">
                     <div class="loading">Loading fixtures...</div>
                 </div>
 
@@ -488,13 +512,14 @@ button:disabled {
 
             <div id="reportPanel" class="panel hidden">
 
-                <div class="section-title">
-                    Injury Report
-                </div>
+                <div class="section-title">Injury Report</div>
 
                 <div id="reportContent" class="report"></div>
 
-                <button class="primary hidden" id="publishButton">
+                <button
+                    class="primary hidden"
+                    id="publishButton"
+                >
                     PUBLISH TO TELEGRAM CHANNEL
                 </button>
 
@@ -502,31 +527,61 @@ button:disabled {
 
             </div>
 
-            <a
-                id="adminLink"
-                class="admin-link hidden"
-                href="/admin"
-                target="_blank"
-            >
-                OPEN SALES / ADMIN PANEL →
-            </a>
+        </section>
+
+
+        <!-- ADMIN / SALES -->
+
+        <section id="adminPage" class="hidden">
+
+            <div class="topbar">
+                <div>
+                    <h1>Sales / Admin</h1>
+                    <div class="status success">
+                        Administrator access verified
+                    </div>
+                </div>
+
+                <button class="secondary" id="adminBackButton">
+                    DASHBOARD
+                </button>
+            </div>
+
+            <div class="panel" style="padding:0;overflow:hidden">
+                <iframe
+                    id="adminFrame"
+                    class="admin-frame"
+                    title="Sales and administration"
+                    src="about:blank"
+                ></iframe>
+            </div>
 
         </section>
 
-    </div>
+        <div id="adminStatus" class="status"></div>
 
-    <footer class="app-footer">
-        Made by
-        <a
-            href="https://t.me/baseballerss"
-            target="_blank"
-            rel="noopener noreferrer"
-        >@baseballerss</a>
-    </footer>
+    </section>
 
 </div>
 
+<footer class="app-footer">
+    Made by
+    <a href="https://t.me/baseballerss" target="_blank" rel="noopener noreferrer">
+        @baseballerss
+    </a>
+</footer>
+
+</div>
+
+
 <script>
+"use strict";
+
+
+// ==================================================
+// TELEGRAM
+// ==================================================
+
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -534,110 +589,119 @@ if (tg) {
     tg.expand();
 }
 
-const API = "";
+
+// ==================================================
+// STATE
+// ==================================================
 
 let token = localStorage.getItem("injury_session");
 let selectedFixture = null;
 let isAdmin = false;
+let adminChecked = false;
 
 
-// THEME MANAGEMENT
+// ==================================================
+// ELEMENTS
+// ==================================================
 
-const themeButtons = document.querySelectorAll("[data-theme-choice]");
-const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+const loginScreen = document.getElementById("loginScreen");
+const appScreen = document.getElementById("appScreen");
 
-function getSavedTheme() {
-    const saved = localStorage.getItem("injury_theme");
+const dashboardPage = document.getElementById("dashboardPage");
+const adminPage = document.getElementById("adminPage");
 
-    return ["dark", "light", "system"].includes(saved)
-        ? saved
-        : "system";
+const dashboardTab = document.getElementById("dashboardTab");
+const adminTab = document.getElementById("adminTab");
+
+const adminStatus = document.getElementById("adminStatus");
+
+const loginMessage = document.getElementById("loginMessage");
+const gamesList = document.getElementById("gamesList");
+
+const reportPanel = document.getElementById("reportPanel");
+const reportContent = document.getElementById("reportContent");
+
+const publishButton = document.getElementById("publishButton");
+const publishMessage = document.getElementById("publishMessage");
+
+
+// ==================================================
+// THEME
+// ==================================================
+
+const themeButtons = document.querySelectorAll("[data-theme]");
+
+const systemTheme = window.matchMedia(
+    "(prefers-color-scheme: dark)"
+);
+
+let currentTheme = localStorage.getItem("injury_theme") || "system";
+
+if (!["dark", "light", "system"].includes(currentTheme)) {
+    currentTheme = "system";
 }
 
-let currentTheme = getSavedTheme();
-
 function applyTheme() {
-    let effectiveTheme = currentTheme;
 
-    if (currentTheme === "system") {
-        effectiveTheme = systemTheme.matches ? "dark" : "light";
+    let theme = currentTheme;
+
+    if (theme === "system") {
+        theme = systemTheme.matches ? "dark" : "light";
     }
 
-    document.documentElement.dataset.theme = effectiveTheme;
+    document.documentElement.dataset.theme = theme;
 
-    document.querySelector('meta[name="theme-color"]').content =
-        effectiveTheme === "dark" ? "#080808" : "#f5f5f5";
+    document.getElementById("themeColor").content =
+        theme === "dark" ? "#080808" : "#f5f5f5";
 
-    themeButtons.forEach((button) => {
-        const active = button.dataset.themeChoice === currentTheme;
-
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-pressed", String(active));
+    themeButtons.forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.theme === currentTheme
+        );
     });
 
     if (tg) {
-        tg.setHeaderColor(
-            effectiveTheme === "dark" ? "#080808" : "#f5f5f5"
-        );
-
-        tg.setBackgroundColor(
-            effectiveTheme === "dark" ? "#080808" : "#f5f5f5"
-        );
+        tg.setHeaderColor(theme === "dark" ? "#080808" : "#f5f5f5");
+        tg.setBackgroundColor(theme === "dark" ? "#080808" : "#f5f5f5");
     }
 }
 
-themeButtons.forEach((button) => {
+themeButtons.forEach(button => {
     button.addEventListener("click", () => {
-        currentTheme = button.dataset.themeChoice;
-
+        currentTheme = button.dataset.theme;
         localStorage.setItem("injury_theme", currentTheme);
-
         applyTheme();
     });
 });
 
 systemTheme.addEventListener("change", () => {
-    if (currentTheme === "system") {
-        applyTheme();
-    }
+    if (currentTheme === "system") applyTheme();
 });
 
 applyTheme();
 
 
-// ELEMENTS
-
-const loginScreen = document.getElementById("loginScreen");
-const dashboardScreen = document.getElementById("dashboardScreen");
-const loginMessage = document.getElementById("loginMessage");
-const gamesList = document.getElementById("gamesList");
-const reportPanel = document.getElementById("reportPanel");
-const reportContent = document.getElementById("reportContent");
-const publishButton = document.getElementById("publishButton");
-const publishMessage = document.getElementById("publishMessage");
-
-
-// API REQUESTS
+// ==================================================
+// API
+// ==================================================
 
 async function apiRequest(path, options = {}) {
+
     const headers = {
         ...(options.headers || {})
     };
 
     if (token) {
-        headers["Authorization"] = "Bearer " + token;
+        headers.Authorization = "Bearer " + token;
     }
 
-    const response = await fetch(API + path, {
+    const response = await fetch(path, {
         ...options,
         headers
     });
 
-    let data = {};
-
-    try {
-        data = await response.json();
-    } catch (_) {}
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
         throw new Error(data.detail || "Request failed.");
@@ -647,20 +711,53 @@ async function apiRequest(path, options = {}) {
 }
 
 
-// PUBLIC CONTACT CONFIGURATION
+// ==================================================
+// ADMIN API
+// ==================================================
+
+async function adminRequest(path, options = {}) {
+
+    if (!tg?.initData) {
+        throw new Error(
+            "Telegram authorization data is missing. Reopen the Mini App through Telegram."
+        );
+    }
+
+    const response = await fetch(path, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": tg.initData,
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.detail || "Administrator request failed.");
+    }
+
+    return data;
+}
+
+
+// ==================================================
+// CONTACT
+// ==================================================
 
 async function loadPublicConfig() {
+
     const link = document.getElementById("contactLink");
 
     try {
+
         const response = await fetch(
             "/api/public-config",
-            { cache: "no-store" }
+            {cache: "no-store"}
         );
 
-        if (!response.ok) {
-            throw new Error("Could not load contact.");
-        }
+        if (!response.ok) return;
 
         const config = await response.json();
 
@@ -671,7 +768,6 @@ async function loadPublicConfig() {
         username = username.replace(/^@/, "");
 
         if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
-            link.classList.add("hidden");
             return;
         }
 
@@ -681,39 +777,162 @@ async function loadPublicConfig() {
 
     } catch (error) {
         console.error("Contact configuration error:", error);
-        link.classList.add("hidden");
     }
 }
 
 
+// ==================================================
+// SCREEN MANAGEMENT
+// ==================================================
+
+function showLogin() {
+    loginScreen.classList.remove("hidden");
+    appScreen.classList.add("hidden");
+}
+
+function showApplication() {
+    loginScreen.classList.add("hidden");
+    appScreen.classList.remove("hidden");
+}
+
+
+// ==================================================
+// TOP NAVIGATION
+// ==================================================
+
+function showDashboardTab() {
+
+    dashboardPage.classList.remove("hidden");
+    adminPage.classList.add("hidden");
+
+    dashboardTab.classList.add("active");
+    adminTab.classList.remove("active");
+}
+
+function showAdminTab() {
+
+    if (!isAdmin) return;
+
+    dashboardPage.classList.add("hidden");
+    adminPage.classList.remove("hidden");
+
+    dashboardTab.classList.remove("active");
+    adminTab.classList.add("active");
+
+    const frame = document.getElementById("adminFrame");
+
+    if (frame.src === "about:blank") {
+        frame.src = "/admin";
+    }
+}
+
+dashboardTab.addEventListener("click", showDashboardTab);
+adminTab.addEventListener("click", showAdminTab);
+
+document.getElementById("adminBackButton").addEventListener(
+    "click",
+    showDashboardTab
+);
+
+
+// ==================================================
+// ADMIN SESSION CHECK
+// ==================================================
+
+async function checkAdminSession() {
+
+    adminChecked = false;
+    isAdmin = false;
+
+    adminTab.classList.add("hidden");
+
+    if (!tg) {
+        adminStatus.textContent =
+            "Telegram Web App not detected.";
+
+        return false;
+    }
+
+    if (!tg.initData) {
+        adminStatus.textContent =
+            "Open the app using your Telegram bot to verify administrator access.";
+
+        return false;
+    }
+
+    try {
+
+        const data = await adminRequest(
+            "/api/admin/session",
+            {method: "GET"}
+        );
+
+        isAdmin = data.is_admin === true;
+        adminChecked = true;
+
+        if (isAdmin) {
+
+            adminTab.classList.remove("hidden");
+
+            adminStatus.textContent =
+                "Administrator access verified.";
+
+            adminStatus.classList.add("success");
+
+            return true;
+        }
+
+        return false;
+
+    } catch (error) {
+
+        adminChecked = true;
+
+        adminStatus.classList.remove("success");
+
+        adminStatus.textContent =
+            "Administrator access unavailable: " + error.message;
+
+        console.log("Admin session check:", error.message);
+
+        return false;
+    }
+}
+
+
+// ==================================================
 // LOGIN
+// ==================================================
 
 document.getElementById("loginForm").addEventListener(
     "submit",
-    async (event) => {
+    async event => {
+
         event.preventDefault();
 
         loginMessage.textContent = "";
         loginMessage.classList.remove("success");
 
-        const username = document.getElementById("username").value.trim();
-        const password = document.getElementById("password").value;
-        const activation_code = document.getElementById("activationCode").value.trim();
+        const button = document.getElementById("loginButton");
+
+        button.disabled = true;
+        button.textContent = "LOGGING IN...";
 
         try {
+
             const response = await fetch("/api/login", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    username,
-                    password,
-                    activation_code
+                    username: document.getElementById("username").value.trim(),
+                    password: document.getElementById("password").value,
+                    activation_code: document.getElementById("activationCode").value.trim()
                 })
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
                 throw new Error(data.detail || "Login failed.");
@@ -723,90 +942,72 @@ document.getElementById("loginForm").addEventListener(
 
             localStorage.setItem("injury_session", token);
 
-            await openDashboard();
+            await openMemberDashboard();
 
         } catch (error) {
+
             loginMessage.textContent = error.message;
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = "LOGIN";
         }
     }
 );
 
 
-// SCREEN MANAGEMENT
+// ==================================================
+// MEMBER DASHBOARD
+// ==================================================
 
-function showLogin() {
-    loginScreen.classList.remove("hidden");
-    dashboardScreen.classList.add("hidden");
-}
-
-function showDashboard() {
-    loginScreen.classList.add("hidden");
-    dashboardScreen.classList.remove("hidden");
-}
-
-
-// ADMIN DETECTION
-
-async function checkAdmin() {
-    if (!tg || !tg.initData) {
-        return false;
-    }
+async function openMemberDashboard() {
 
     try {
-        const response = await fetch("/api/admin/users", {
-            headers: {
-                "X-Telegram-Init-Data": tg.initData
-            }
-        });
 
-        return response.ok;
-
-    } catch (_) {
-        return false;
-    }
-}
-
-
-// OPEN DASHBOARD
-
-async function openDashboard() {
-    try {
         const user = await apiRequest("/api/me");
 
-        showDashboard();
+        showApplication();
 
         document.getElementById("memberInfo").textContent =
             "Logged in as " + (user.username || "Member");
 
-        isAdmin = await checkAdmin();
+        showDashboardTab();
 
-        document.getElementById("adminLink").classList.toggle(
+        publishButton.classList.toggle(
             "hidden",
             !isAdmin
         );
 
-        publishButton.classList.add("hidden");
-
         await loadGames();
 
     } catch (error) {
+
         localStorage.removeItem("injury_session");
         token = null;
 
-        showLogin();
+        if (isAdmin) {
+            showApplication();
+            showAdminTab();
+            return;
+        }
 
+        showLogin();
         loginMessage.textContent = error.message;
     }
 }
 
 
+// ==================================================
 // LOAD FIXTURES
+// ==================================================
 
 async function loadGames() {
-    gamesList.innerHTML =
-        '<div class="loading">Loading fixtures...</div>';
+
+    gamesList.textContent = "Loading fixtures...";
 
     try {
+
         const data = await apiRequest("/api/games");
 
         gamesList.innerHTML = "";
@@ -818,17 +1019,22 @@ async function loadGames() {
             return;
         }
 
-        games.forEach((game) => {
+        games.forEach(game => {
+
             const card = document.createElement("div");
+
             card.className = "game";
             card.dataset.id = game.id;
 
             const teams = document.createElement("div");
+
             teams.className = "game-teams";
             teams.textContent = game.away + " @ " + game.home;
 
             const meta = document.createElement("div");
+
             meta.className = "game-meta";
+
             meta.textContent =
                 game.league +
                 " • " +
@@ -847,29 +1053,39 @@ async function loadGames() {
         });
 
     } catch (error) {
+
         gamesList.textContent = error.message;
     }
 }
 
 
+// ==================================================
 // SELECT MATCH
+// ==================================================
 
 async function selectGame(game, card) {
+
     selectedFixture = game;
 
-    document.querySelectorAll(".game").forEach((item) => {
+    document.querySelectorAll(".game").forEach(item => {
         item.classList.remove("selected");
     });
 
     card.classList.add("selected");
 
     reportPanel.classList.remove("hidden");
+
     reportContent.textContent = "Loading injury report...";
+
     publishMessage.textContent = "";
 
-    publishButton.classList.toggle("hidden", !isAdmin);
+    publishButton.classList.toggle(
+        "hidden",
+        !isAdmin
+    );
 
     try {
+
         const report = await apiRequest(
             "/api/report/" + encodeURIComponent(game.id)
         );
@@ -878,39 +1094,33 @@ async function selectGame(game, card) {
             report.text || "No report available.";
 
     } catch (error) {
+
         reportContent.textContent = error.message;
     }
 }
 
 
+// ==================================================
 // PUBLISH REPORT
+// ==================================================
 
 publishButton.addEventListener("click", async () => {
-    if (!selectedFixture || !isAdmin || !tg?.initData) {
-        return;
-    }
+
+    if (!selectedFixture || !isAdmin) return;
 
     publishButton.disabled = true;
+
     publishMessage.textContent = "Publishing report...";
     publishMessage.classList.remove("success");
 
     try {
-        const response = await fetch("/api/publish", {
+
+        await adminRequest("/api/publish", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Telegram-Init-Data": tg.initData
-            },
             body: JSON.stringify({
                 fixture_id: selectedFixture.id
             })
         });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Publishing failed.");
-        }
 
         publishMessage.textContent =
             "Report published successfully.";
@@ -918,15 +1128,19 @@ publishButton.addEventListener("click", async () => {
         publishMessage.classList.add("success");
 
     } catch (error) {
+
         publishMessage.textContent = error.message;
 
     } finally {
+
         publishButton.disabled = false;
     }
 });
 
 
-// REFRESH
+// ==================================================
+// REFRESH FIXTURES
+// ==================================================
 
 document.getElementById("refreshButton").addEventListener(
     "click",
@@ -934,11 +1148,14 @@ document.getElementById("refreshButton").addEventListener(
 );
 
 
+// ==================================================
 // LOGOUT
+// ==================================================
 
 document.getElementById("logoutButton").addEventListener(
     "click",
     async () => {
+
         try {
             await apiRequest("/api/logout", {
                 method: "POST"
@@ -949,24 +1166,62 @@ document.getElementById("logoutButton").addEventListener(
 
         token = null;
         selectedFixture = null;
-        isAdmin = false;
 
         reportPanel.classList.add("hidden");
 
         showLogin();
+
+        // Admin authorization is independent of member logout.
+        // The Sales tab remains available after member logout.
+        if (isAdmin) {
+            showApplication();
+            showAdminTab();
+        }
     }
 );
 
 
+// ==================================================
 // INITIALIZATION
+// ==================================================
 
-loadPublicConfig();
+async function initializeApp() {
 
-if (token) {
-    openDashboard();
-} else {
-    showLogin();
+    await loadPublicConfig();
+
+    // Check Telegram administrator access first.
+    // This does not require a customer account.
+
+    await checkAdminSession();
+
+    if (token) {
+
+        await openMemberDashboard();
+
+        // Admin can access Sales even if the member session
+        // is missing, expired or not yet created.
+
+        if (isAdmin) {
+            showApplication();
+            adminTab.classList.remove("hidden");
+        }
+
+    } else if (isAdmin) {
+
+        showApplication();
+        showAdminTab();
+
+        document.getElementById("memberInfo").textContent =
+            "Administrator";
+
+    } else {
+
+        showLogin();
+    }
 }
+
+initializeApp();
+
 </script>
 </body>
 </html>
