@@ -40,6 +40,10 @@ class AuthStore:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
     @staticmethod
+    def _normalize_activation_code(code: str) -> str:
+        return re.sub(r"\s+", "", str(code or "")).upper()
+
+    @staticmethod
     def _now() -> int:
         return int(time.time())
 
@@ -101,7 +105,6 @@ class AuthStore:
                     ADD COLUMN protected INTEGER NOT NULL DEFAULT 0
                 """)
 
-            # Preserve and protect an existing baseball account.
             db.execute("""
                 UPDATE users
                 SET protected = 1,
@@ -130,7 +133,9 @@ class AuthStore:
     ):
         salt = secrets.token_bytes(16)
         password_hash = self._hash_password(password, salt)
-        activation_hash = self._hash_value(activation_code)
+        activation_hash = self._hash_value(
+            self._normalize_activation_code(activation_code)
+        )
 
         now = self._now()
 
@@ -164,13 +169,6 @@ class AuthStore:
         return cursor.lastrowid
 
     def recreate_protected_account(self) -> dict:
-        """
-        Atomically delete and recreate only the protected baseball account.
-
-        If anything fails, SQLite rolls the entire operation back.
-        The replacement account receives a new database ID,
-        fresh credentials and permanent VIEW MATCHES access.
-        """
         username = PROTECTED_USERNAME
         password, activation_code = self._generate_credentials()
 
@@ -194,19 +192,16 @@ class AuthStore:
 
                 old_id = existing["id"]
 
-                # Explicitly delete associated sessions first.
                 db.execute(
                     "DELETE FROM sessions WHERE user_id = ?",
                     (old_id,),
                 )
 
-                # Delete the old protected account.
                 db.execute(
                     "DELETE FROM users WHERE id = ?",
                     (old_id,),
                 )
 
-                # Create a completely new protected account.
                 new_id = self._insert_protected_account(
                     db,
                     username,
@@ -250,9 +245,7 @@ class AuthStore:
                 "Password must contain at least 8 characters."
             )
 
-        protected = self._is_protected(username)
-
-        if protected:
+        if self._is_protected(username):
             raise ValueError(
                 "The protected username can only be created "
                 "using the protected-account operation."
@@ -272,7 +265,9 @@ class AuthStore:
             .replace("_", "")
             .upper()
         )
-        activation_hash = self._hash_value(activation_code)
+        activation_hash = self._hash_value(
+            self._normalize_activation_code(activation_code)
+        )
 
         now = self._now()
 
@@ -310,6 +305,103 @@ class AuthStore:
             "duration_days": int(duration_days),
         }
 
+    def reset_user_password(self, username: str) -> dict:
+        """
+        Generate a new password for an existing account.
+
+        Existing sessions are invalidated.
+        License duration and activation status are preserved.
+        Pending accounts receive a new activation code.
+        """
+        username = username.strip()
+
+        if not username:
+            raise ValueError("Username is required.")
+
+        new_password = secrets.token_urlsafe(18)
+        salt = secrets.token_bytes(16)
+        password_hash = self._hash_password(new_password, salt)
+
+        with self._connect() as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+
+                user = db.execute(
+                    """
+                    SELECT id, username, activated_at
+                    FROM users
+                    WHERE username = ? COLLATE NOCASE
+                    """,
+                    (username,),
+                ).fetchone()
+
+                if not user:
+                    raise ValueError("User not found.")
+
+                new_activation_code = None
+                new_activation_hash = None
+
+                if user["activated_at"] is None:
+                    new_activation_code = (
+                        "BC-" + secrets.token_urlsafe(15)
+                        .replace("-", "")
+                        .replace("_", "")
+                        .upper()
+                    )
+                    new_activation_hash = self._hash_value(
+                        self._normalize_activation_code(
+                            new_activation_code
+                        )
+                    )
+
+                if new_activation_code is not None:
+                    db.execute(
+                        """
+                        UPDATE users
+                        SET password_salt = ?,
+                            password_hash = ?,
+                            activation_hash = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            salt.hex(),
+                            password_hash,
+                            new_activation_hash,
+                            user["id"],
+                        ),
+                    )
+                else:
+                    db.execute(
+                        """
+                        UPDATE users
+                        SET password_salt = ?,
+                            password_hash = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            salt.hex(),
+                            password_hash,
+                            user["id"],
+                        ),
+                    )
+
+                db.execute(
+                    "DELETE FROM sessions WHERE user_id = ?",
+                    (user["id"],),
+                )
+
+                db.commit()
+
+            except Exception:
+                db.rollback()
+                raise
+
+        return {
+            "username": user["username"],
+            "password": new_password,
+            "activation_code": new_activation_code,
+        }
+
     def login(
         self,
         username: str,
@@ -317,7 +409,9 @@ class AuthStore:
         activation_code: str = "",
     ) -> str:
         username = username.strip()
-        activation_code = activation_code.strip()
+        activation_code = self._normalize_activation_code(
+            activation_code
+        )
 
         with self._connect() as db:
             user = db.execute(
