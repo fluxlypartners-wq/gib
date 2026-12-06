@@ -1023,9 +1023,9 @@ def main():
     )
 
     application.job_queue.run_repeating(
-        scheduled_poll,
-        interval=cfg.poll_minutes * 60,
-        first=30
+    scheduled_poll,
+    interval=cfg.poll_minutes * 60,
+    first=30
     )
 
     application.run_polling()
