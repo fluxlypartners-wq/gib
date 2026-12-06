@@ -1,193 +1,215 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090b10">
 <title>Basketball Injury Dashboard</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
+:root {
+    color-scheme: dark;
+    --bg: #090b10;
+    --panel: #11151d;
+    --panel2: #171d28;
+    --border: #252d3b;
+    --text: #f3f5f8;
+    --muted: #8d98aa;
+    --accent: #55a7ff;
+    --red: #ff626c;
+    --green: #42cf91;
+    --yellow: #f0c66b;
+}
+
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
-    background: #090b10;
-    color: #f4f5f7;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
     font-family: Arial, sans-serif;
     min-height: 100vh;
 }
 
 .container {
-    width: 100%;
     max-width: 650px;
-    margin: auto;
-    padding: 24px 17px 45px;
+    margin: 0 auto;
 }
 
-.brand {
-    font-size: 13px;
-    color: #9299a8;
+.logo {
+    font-size: 12px;
     letter-spacing: 3px;
-    font-weight: bold;
-    margin-bottom: 35px;
+    color: var(--muted);
+    margin-bottom: 30px;
+    text-transform: uppercase;
 }
 
 h1 {
-    font-size: 27px;
+    font-size: 25px;
     margin: 0 0 8px;
 }
 
 .subtitle {
-    color: #9299a8;
-    font-size: 14px;
-    margin-bottom: 28px;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 25px;
     line-height: 1.5;
 }
 
 .panel {
-    background: #11151d;
-    border: 1px solid #252b37;
+    background: var(--panel);
+    border: 1px solid var(--border);
     border-radius: 14px;
     padding: 20px;
-    margin-bottom: 17px;
+    margin-bottom: 16px;
 }
 
 label {
     display: block;
     font-size: 12px;
-    color: #aab1bf;
-    margin-bottom: 8px;
+    color: var(--muted);
+    margin: 15px 0 7px;
 }
 
 input {
     width: 100%;
     padding: 14px;
-    background: #090c12;
-    color: white;
-    border: 1px solid #303746;
+    background: var(--panel2);
+    border: 1px solid var(--border);
     border-radius: 9px;
+    color: white;
     outline: none;
-    margin-bottom: 17px;
-    font-size: 14px;
+    font-size: 15px;
 }
 
-input:focus {
-    border-color: #4285ff;
-}
+input:focus { border-color: var(--accent); }
 
 button {
     border: 0;
     border-radius: 9px;
-    padding: 14px;
-    width: 100%;
-    background: #3478f6;
-    color: white;
-    font-weight: bold;
+    padding: 13px 16px;
     font-size: 14px;
+    font-weight: bold;
     cursor: pointer;
 }
 
-button:disabled {
-    opacity: .5;
-    cursor: not-allowed;
+.primary {
+    width: 100%;
+    margin-top: 20px;
+    background: var(--accent);
+    color: #07111e;
+}
+
+.secondary {
+    background: var(--panel2);
+    color: white;
+    border: 1px solid var(--border);
 }
 
 .contact {
     text-align: center;
-    border-top: 1px solid #252b37;
     margin-top: 22px;
-    padding-top: 19px;
     font-size: 13px;
-    color: #aab1bf;
+    color: var(--muted);
 }
 
 .contact a {
     display: inline-block;
-    margin-top: 9px;
-    color: #52a5ff;
-    font-size: 17px;
-    font-weight: bold;
+    margin-top: 8px;
+    color: var(--accent);
     text-decoration: none;
+    font-weight: bold;
 }
 
-.error {
-    color: #ff6868;
-    font-size: 13px;
-    margin-top: 12px;
-}
-
-.success {
-    color: #51d69a;
-    font-size: 13px;
-    margin-top: 12px;
+.remember {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--yellow);
+    font-size: 12px;
+    line-height: 1.6;
 }
 
 .hidden { display: none !important; }
 
-.topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 25px;
+.message {
+    font-size: 13px;
+    margin-top: 14px;
+    line-height: 1.5;
+    color: var(--red);
 }
 
-.small-button {
-    width: auto;
-    padding: 9px 13px;
+.message.success { color: var(--green); }
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.topbar button {
+    padding: 9px 12px;
     font-size: 12px;
-    background: #202735;
 }
 
 .section-title {
-    font-size: 16px;
-    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 14px;
 }
 
 .game {
     padding: 15px;
-    border: 1px solid #252b37;
-    background: #11151d;
-    border-radius: 11px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
     margin-bottom: 10px;
     cursor: pointer;
 }
 
-.game.selected {
-    border-color: #3478f6;
-    background: #141d2e;
-}
+.game.selected { border-color: var(--accent); }
 
 .game-teams {
     font-size: 15px;
     font-weight: bold;
-    margin-bottom: 9px;
+    margin-bottom: 8px;
 }
 
 .game-meta {
-    color: #9299a8;
+    color: var(--muted);
     font-size: 12px;
-    line-height: 1.7;
+    line-height: 1.6;
 }
 
 .report {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: 13px;
     line-height: 1.7;
-    color: #e4e8ef;
-    overflow-wrap: anywhere;
+    color: #dce3ed;
 }
 
 .status {
-    font-size: 12px;
-    color: #9299a8;
-    margin-top: 12px;
+    font-size: 11px;
+    color: var(--muted);
 }
 
 .admin-link {
-    color: #52a5ff;
+    display: block;
+    color: var(--accent);
     text-decoration: none;
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+.loading {
+    color: var(--muted);
     font-size: 13px;
 }
 </style>
@@ -196,117 +218,162 @@ button:disabled {
 <body>
 <div class="container">
 
-    <div class="brand">BASKETBALL INTELLIGENCE</div>
+    <div class="logo">SPORTS INTELLIGENCE</div>
+
+    <!-- LOGIN SCREEN -->
 
     <section id="loginScreen">
-        <h1>Welcome back.</h1>
+
+        <h1>Member Login</h1>
+
         <div class="subtitle">
             Sign in to access basketball fixtures and injury reports.
         </div>
 
         <div class="panel">
+
             <form id="loginForm">
+
                 <label for="username">Username</label>
-                <input id="username" autocomplete="username" required>
+                <input
+                    id="username"
+                    autocomplete="username"
+                    required
+                >
 
                 <label for="password">Password</label>
-                <input id="password" type="password"
-                       autocomplete="current-password" required>
+                <input
+                    id="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
 
-                <label for="activationCode">Activation code</label>
-                <input id="activationCode"
-                       placeholder="Required for first login">
+                <label for="activationCode">
+                    Activation Code
+                    <span class="status">(first login only)</span>
+                </label>
 
-                <button id="loginButton" type="submit">Sign in</button>
-                <div id="loginMessage"></div>
+                <input
+                    id="activationCode"
+                    autocomplete="off"
+                    placeholder="Enter your activation code"
+                >
+
+                <button class="primary" type="submit">
+                    LOGIN
+                </button>
+
             </form>
 
-            <div class="contact">
-                To purchase access, contact:
-                <br>
-                <a id="contactLink" href="#" target="_blank" rel="noopener">
-                    @YourContact
-                </a>
+            <div id="loginMessage" class="message"></div>
+
+            <div class="remember">
+                <strong>REMEMBER!</strong>
+                After entering your username and password, save them somewhere safe.
+                These will be your login credentials whenever you want to access your account again.
             </div>
+
+            <div class="contact">
+                <div>To purchase access, contact:</div>
+                <a
+                    id="contactLink"
+                    href="#"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="hidden"
+                ></a>
+            </div>
+
         </div>
     </section>
 
-    <section id="dashboard" class="hidden">
+
+    <!-- DASHBOARD -->
+
+    <section id="dashboardScreen" class="hidden">
+
         <div class="topbar">
             <div>
                 <h1>Dashboard</h1>
-                <div class="subtitle" style="margin:5px 0 0">
-                    Basketball injury intelligence
+                <div class="status" id="memberInfo">
+                    Member account
                 </div>
             </div>
-            <button class="small-button" onclick="logout()">Log out</button>
+
+            <button class="secondary" id="logoutButton">
+                LOG OUT
+            </button>
         </div>
 
         <div class="panel">
-            <div id="accountInfo" class="game-meta">Loading account...</div>
-        </div>
 
-        <div id="adminArea" class="panel hidden">
-            <div class="section-title">Administrator</div>
-            <a class="admin-link" href="/admin">Open Sales & Account Management →</a>
-        </div>
+            <div class="section-title">
+                Basketball Fixtures
+            </div>
 
-        <div class="section-title">Today's fixtures</div>
-        <button id="refreshButton" onclick="loadGames()">Refresh fixtures</button>
-
-        <div id="gamesStatus" class="status"></div>
-        <div id="gamesList" style="margin-top:15px"></div>
-
-        <div id="reportPanel" class="panel hidden">
-            <div class="section-title">Injury report</div>
-            <div id="reportContent" class="report"></div>
-
-            <button id="publishButton"
-                    class="hidden"
-                    style="margin-top:18px"
-                    onclick="publishReport()">
-                Publish report to Telegram channel
+            <button class="secondary" id="refreshButton">
+                REFRESH FIXTURES
             </button>
 
-            <div id="publishMessage" class="status"></div>
+            <div id="gamesList" style="margin-top:16px">
+                <div class="loading">Loading fixtures...</div>
+            </div>
+
         </div>
+
+        <div id="reportPanel" class="panel hidden">
+
+            <div class="section-title">
+                Injury Report
+            </div>
+
+            <div id="reportContent" class="report"></div>
+
+            <button class="primary hidden" id="publishButton">
+                PUBLISH TO TELEGRAM CHANNEL
+            </button>
+
+            <div id="publishMessage" class="message"></div>
+
+        </div>
+
+        <a
+            id="adminLink"
+            class="admin-link hidden"
+            href="/admin"
+            target="_blank"
+        >
+            Open Sales / Admin Panel →
+        </a>
+
     </section>
 
 </div>
 
 <script>
 const tg = window.Telegram?.WebApp;
+
 if (tg) {
     tg.ready();
     tg.expand();
 }
 
 const API = "";
-const CONTACT_USERNAME = "@YourContact";
 
 let token = localStorage.getItem("injury_session");
 let selectedFixture = null;
 let isAdmin = false;
 
-const contactLink = document.getElementById("contactLink");
+const loginScreen = document.getElementById("loginScreen");
+const dashboardScreen = document.getElementById("dashboardScreen");
+const loginMessage = document.getElementById("loginMessage");
+const gamesList = document.getElementById("gamesList");
+const reportPanel = document.getElementById("reportPanel");
+const reportContent = document.getElementById("reportContent");
+const publishButton = document.getElementById("publishButton");
+const publishMessage = document.getElementById("publishMessage");
 
-function configureContact() {
-    const username = CONTACT_USERNAME.replace(/^@/, "").trim();
-
-    if (!username) {
-        contactLink.textContent = "Contact unavailable";
-        contactLink.removeAttribute("href");
-        return;
-    }
-
-    contactLink.textContent = "@" + username;
-    contactLink.href = "https://t.me/" + encodeURIComponent(username);
-}
-
-function showMessage(element, message, type) {
-    element.textContent = message;
-    element.className = type || "status";
-}
 
 async function apiRequest(path, options = {}) {
     const headers = {
@@ -314,7 +381,7 @@ async function apiRequest(path, options = {}) {
     };
 
     if (token) {
-        headers.Authorization = "Bearer " + token;
+        headers["Authorization"] = "Bearer " + token;
     }
 
     const response = await fetch(API + path, {
@@ -322,7 +389,11 @@ async function apiRequest(path, options = {}) {
         headers
     });
 
-    const data = await response.json().catch(() => ({}));
+    let data = {};
+
+    try {
+        data = await response.json();
+    } catch (_) {}
 
     if (!response.ok) {
         throw new Error(data.detail || "Request failed.");
@@ -331,75 +402,111 @@ async function apiRequest(path, options = {}) {
     return data;
 }
 
-document.getElementById("loginForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
 
-    const button = document.getElementById("loginButton");
-    const message = document.getElementById("loginMessage");
+// PUBLIC CONTACT CONFIGURATION
 
-    button.disabled = true;
-    button.textContent = "Signing in...";
-    showMessage(message, "", "");
+async function loadPublicConfig() {
+    const link = document.getElementById("contactLink");
 
     try {
-        const response = await fetch("/api/login", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                username: document.getElementById("username").value,
-                password: document.getElementById("password").value,
-                activation_code: document.getElementById("activationCode").value
-            })
-        });
-
-        const data = await response.json();
+        const response = await fetch(
+            "/api/public-config",
+            { cache: "no-store" }
+        );
 
         if (!response.ok) {
-            throw new Error(data.detail || "Login failed.");
+            throw new Error("Could not load contact.");
         }
 
-        token = data.token;
-        localStorage.setItem("injury_session", token);
+        const config = await response.json();
 
-        document.getElementById("password").value = "";
-        document.getElementById("activationCode").value = "";
+        let username = String(
+            config.contact_username || ""
+        ).trim();
 
-        await openDashboard();
+        username = username.replace(/^@/, "");
 
-    } catch (error) {
-        showMessage(message, error.message, "error");
-    } finally {
-        button.disabled = false;
-        button.textContent = "Sign in";
-    }
-});
+        if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+            link.classList.add("hidden");
+            return;
+        }
 
-async function openDashboard() {
-    try {
-        const user = await apiRequest("/api/me");
-
-        document.getElementById("loginScreen").classList.add("hidden");
-        document.getElementById("dashboard").classList.remove("hidden");
-
-        const expiry = new Date(user.expires_at * 1000);
-
-        document.getElementById("accountInfo").textContent =
-            "Signed in as " + user.username +
-            " • License expires: " + expiry.toLocaleDateString();
-
-        checkAdmin();
-        await loadGames();
+        link.textContent = "@" + username;
+        link.href = "https://t.me/" + username;
+        link.classList.remove("hidden");
 
     } catch (error) {
-        token = null;
-        localStorage.removeItem("injury_session");
-        document.getElementById("loginScreen").classList.remove("hidden");
-        document.getElementById("dashboard").classList.add("hidden");
+        console.error("Contact configuration error:", error);
+        link.classList.add("hidden");
     }
 }
 
+
+// LOGIN
+
+document.getElementById("loginForm").addEventListener(
+    "submit",
+    async (event) => {
+        event.preventDefault();
+
+        loginMessage.textContent = "";
+        loginMessage.classList.remove("success");
+
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+        const activation_code = document.getElementById("activationCode").value.trim();
+
+        try {
+            const response = await fetch("/api/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username,
+                    password,
+                    activation_code
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Login failed.");
+            }
+
+            token = data.token;
+
+            localStorage.setItem("injury_session", token);
+
+            await openDashboard();
+
+        } catch (error) {
+            loginMessage.textContent = error.message;
+        }
+    }
+);
+
+
+// SCREEN MANAGEMENT
+
+function showLogin() {
+    loginScreen.classList.remove("hidden");
+    dashboardScreen.classList.add("hidden");
+}
+
+function showDashboard() {
+    loginScreen.classList.add("hidden");
+    dashboardScreen.classList.remove("hidden");
+}
+
+
+// ADMIN DETECTION
+
 async function checkAdmin() {
-    if (!tg?.initData) return;
+    if (!tg || !tg.initData) {
+        return false;
+    }
 
     try {
         const response = await fetch("/api/admin/users", {
@@ -408,37 +515,69 @@ async function checkAdmin() {
             }
         });
 
-        if (response.ok) {
-            isAdmin = true;
-            document.getElementById("adminArea").classList.remove("hidden");
-        }
-    } catch (error) {
-        console.error(error);
+        return response.ok;
+
+    } catch (_) {
+        return false;
     }
 }
 
-async function loadGames() {
-    const list = document.getElementById("gamesList");
-    const status = document.getElementById("gamesStatus");
-    const button = document.getElementById("refreshButton");
 
-    button.disabled = true;
-    showMessage(status, "Loading fixtures...", "status");
-    list.innerHTML = "";
+// OPEN DASHBOARD
+
+async function openDashboard() {
+    try {
+        const user = await apiRequest("/api/me");
+
+        showDashboard();
+
+        document.getElementById("memberInfo").textContent =
+            "Logged in as " + (user.username || "Member");
+
+        isAdmin = await checkAdmin();
+
+        document.getElementById("adminLink").classList.toggle(
+            "hidden",
+            !isAdmin
+        );
+
+        publishButton.classList.add("hidden");
+
+        await loadGames();
+
+    } catch (error) {
+        localStorage.removeItem("injury_session");
+        token = null;
+
+        showLogin();
+
+        loginMessage.textContent = error.message;
+    }
+}
+
+
+// LOAD FIXTURES
+
+async function loadGames() {
+    gamesList.innerHTML =
+        '<div class="loading">Loading fixtures...</div>';
 
     try {
         const data = await apiRequest("/api/games");
 
-        if (!data.games || data.games.length === 0) {
-            showMessage(status, "No fixtures found for today.", "status");
+        gamesList.innerHTML = "";
+
+        const games = data.games || [];
+
+        if (!games.length) {
+            gamesList.textContent = "No fixtures available today.";
             return;
         }
 
-        showMessage(status, data.games.length + " fixtures available.", "success");
-
-        data.games.forEach(game => {
+        games.forEach((game) => {
             const card = document.createElement("div");
             card.className = "game";
+            card.dataset.id = game.id;
 
             const teams = document.createElement("div");
             teams.className = "game-teams";
@@ -446,63 +585,70 @@ async function loadGames() {
 
             const meta = document.createElement("div");
             meta.className = "game-meta";
-            meta.textContent = game.league + " • " + game.status;
+            meta.textContent =
+                game.league +
+                " • " +
+                (game.start_time || "Time unavailable") +
+                " • " +
+                game.status;
 
             card.appendChild(teams);
             card.appendChild(meta);
 
-            card.addEventListener("click", () => selectGame(game, card));
+            card.addEventListener("click", () => {
+                selectGame(game, card);
+            });
 
-            list.appendChild(card);
+            gamesList.appendChild(card);
         });
 
     } catch (error) {
-        showMessage(status, error.message, "error");
-    } finally {
-        button.disabled = false;
+        gamesList.textContent = error.message;
     }
 }
 
+
+// SELECT MATCH
+
 async function selectGame(game, card) {
-    document.querySelectorAll(".game").forEach(item => {
+    selectedFixture = game;
+
+    document.querySelectorAll(".game").forEach((item) => {
         item.classList.remove("selected");
     });
 
     card.classList.add("selected");
-    selectedFixture = game;
 
-    const panel = document.getElementById("reportPanel");
-    const content = document.getElementById("reportContent");
-    const publish = document.getElementById("publishButton");
+    reportPanel.classList.remove("hidden");
+    reportContent.textContent = "Loading injury report...";
+    publishMessage.textContent = "";
 
-    panel.classList.remove("hidden");
-    publish.classList.add("hidden");
-    content.textContent = "Loading injury report...";
+    publishButton.classList.toggle("hidden", !isAdmin);
 
     try {
-        const data = await apiRequest(
+        const report = await apiRequest(
             "/api/report/" + encodeURIComponent(game.id)
         );
 
-        content.textContent = data.text;
-
-        if (isAdmin && tg?.initData) {
-            publish.classList.remove("hidden");
-        }
+        reportContent.textContent =
+            report.text || "No report available.";
 
     } catch (error) {
-        content.textContent = "Could not load injury report: " + error.message;
+        reportContent.textContent = error.message;
     }
 }
 
-async function publishReport() {
-    if (!selectedFixture || !tg?.initData) return;
 
-    const button = document.getElementById("publishButton");
-    const message = document.getElementById("publishMessage");
+// PUBLISH REPORT
 
-    button.disabled = true;
-    showMessage(message, "Publishing...", "status");
+publishButton.addEventListener("click", async () => {
+    if (!selectedFixture || !isAdmin || !tg?.initData) {
+        return;
+    }
+
+    publishButton.disabled = true;
+    publishMessage.textContent = "Publishing report...";
+    publishMessage.classList.remove("success");
 
     try {
         const response = await fetch("/api/publish", {
@@ -522,31 +668,60 @@ async function publishReport() {
             throw new Error(data.detail || "Publishing failed.");
         }
 
-        showMessage(message, "Report published successfully.", "success");
+        publishMessage.textContent =
+            "Report published successfully.";
+
+        publishMessage.classList.add("success");
 
     } catch (error) {
-        showMessage(message, error.message, "error");
+        publishMessage.textContent = error.message;
+
     } finally {
-        button.disabled = false;
+        publishButton.disabled = false;
     }
-}
+});
 
-async function logout() {
-    try {
-        await apiRequest("/api/logout", {method: "POST"});
-    } catch (error) {
-        console.error(error);
+
+// REFRESH
+
+document.getElementById("refreshButton").addEventListener(
+    "click",
+    loadGames
+);
+
+
+// LOGOUT
+
+document.getElementById("logoutButton").addEventListener(
+    "click",
+    async () => {
+        try {
+            await apiRequest("/api/logout", {
+                method: "POST"
+            });
+        } catch (_) {}
+
+        localStorage.removeItem("injury_session");
+
+        token = null;
+        selectedFixture = null;
+        isAdmin = false;
+
+        reportPanel.classList.add("hidden");
+
+        showLogin();
     }
+);
 
-    token = null;
-    localStorage.removeItem("injury_session");
-    location.reload();
-}
 
-configureContact();
+// INITIALIZATION
+
+loadPublicConfig();
 
 if (token) {
     openDashboard();
+} else {
+    showLogin();
 }
 </script>
 </body>
