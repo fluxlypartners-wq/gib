@@ -10,7 +10,7 @@ import httpx
 BASE_URL = "https://api.sportsapi.app/v2"
 
 # Keep below the Starter limit of 20 requests/minute.
-MIN_REQUEST_INTERVAL = 3.2
+MIN_REQUEST_INTERVAL = 7.0
 MAX_RETRIES = 3
 
 
