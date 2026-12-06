@@ -13,6 +13,14 @@ PBKDF2_ITERATIONS = 310_000
 SESSION_DAYS = 7
 PROTECTED_USERNAME = "baseball"
 
+GIVEAWAY_MAX_BATCH = 100
+GIVEAWAY_MIN_CODE_LENGTH = 8
+GIVEAWAY_MAX_CODE_LENGTH = 32
+GIVEAWAY_DEFAULT_DURATION_DAYS = 30
+
+GIVEAWAY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+GIVEAWAY_USERNAME_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+
 
 class AuthStore:
     def __init__(self, path: str):
@@ -212,6 +220,190 @@ class AuthStore:
             "activation_code": activation_code,
             "duration_days": int(duration_days),
         }
+
+    def create_giveaway_accounts(
+        self,
+        quantity: int,
+        code_length: int,
+        duration_days: int = GIVEAWAY_DEFAULT_DURATION_DAYS,
+    ) -> list[dict]:
+        """
+        Create a batch of giveaway accounts atomically.
+
+        Each account receives:
+        - A randomly generated username.
+        - A randomly generated password.
+        - A unique activation code.
+
+        Plain-text credentials are returned once to the admin.
+        Only password hashes and activation-code hashes are stored.
+        """
+
+        try:
+            quantity = int(quantity)
+            code_length = int(code_length)
+            duration_days = int(duration_days)
+        except (TypeError, ValueError):
+            raise ValueError("Giveaway settings must be valid integers.")
+
+        if not 1 <= quantity <= GIVEAWAY_MAX_BATCH:
+            raise ValueError(
+                f"Giveaway quantity must be between 1 and "
+                f"{GIVEAWAY_MAX_BATCH}."
+            )
+
+        if not (
+            GIVEAWAY_MIN_CODE_LENGTH
+            <= code_length
+            <= GIVEAWAY_MAX_CODE_LENGTH
+        ):
+            raise ValueError(
+                f"Activation key length must be between "
+                f"{GIVEAWAY_MIN_CODE_LENGTH} and "
+                f"{GIVEAWAY_MAX_CODE_LENGTH} characters."
+            )
+
+        if not 1 <= duration_days <= 3650:
+            raise ValueError(
+                "License duration must be between 1 and 3650 days."
+            )
+
+        now = self._now()
+        generated_accounts = []
+
+        with self._connect() as db:
+            try:
+                # Lock the database for the duration of this batch.
+                db.execute("BEGIN IMMEDIATE")
+
+                batch_usernames = set()
+                batch_activation_hashes = set()
+
+                for _ in range(quantity):
+                    username = None
+
+                    # Generate a username that is unique both in this
+                    # batch and in the existing database.
+                    for _attempt in range(50):
+                        candidate = (
+                            "gw_"
+                            + "".join(
+                                secrets.choice(
+                                    GIVEAWAY_USERNAME_ALPHABET
+                                )
+                                for _ in range(12)
+                            )
+                        )
+
+                        if self._is_protected(candidate):
+                            continue
+
+                        if candidate.casefold() in batch_usernames:
+                            continue
+
+                        existing = db.execute(
+                            """
+                            SELECT 1
+                            FROM users
+                            WHERE username = ? COLLATE NOCASE
+                            """,
+                            (candidate,),
+                        ).fetchone()
+
+                        if existing is None:
+                            username = candidate
+                            break
+
+                    if username is None:
+                        raise RuntimeError(
+                            "Could not generate a unique giveaway username."
+                        )
+
+                    # Generate an activation code with the exact requested
+                    # number of characters after the BC- prefix.
+                    activation_code = None
+                    activation_hash = None
+
+                    for _attempt in range(50):
+                        random_part = "".join(
+                            secrets.choice(GIVEAWAY_ALPHABET)
+                            for _ in range(code_length)
+                        )
+
+                        candidate_code = "BC-" + random_part
+                        candidate_hash = self._hash_value(
+                            self._normalize_activation_code(
+                                candidate_code
+                            )
+                        )
+
+                        if candidate_hash in batch_activation_hashes:
+                            continue
+
+                        existing_code = db.execute(
+                            """
+                            SELECT 1
+                            FROM users
+                            WHERE activation_hash = ?
+                            """,
+                            (candidate_hash,),
+                        ).fetchone()
+
+                        if existing_code is None:
+                            activation_code = candidate_code
+                            activation_hash = candidate_hash
+                            break
+
+                    if activation_code is None:
+                        raise RuntimeError(
+                            "Could not generate a unique activation key."
+                        )
+
+                    password = secrets.token_urlsafe(18)
+                    salt = secrets.token_bytes(16)
+                    password_hash = self._hash_password(password, salt)
+
+                    db.execute(
+                        """
+                        INSERT INTO users (
+                            username,
+                            password_salt,
+                            password_hash,
+                            activation_hash,
+                            duration_days,
+                            created_at,
+                            protected,
+                            view_matches_permanent
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+                        """,
+                        (
+                            username,
+                            salt.hex(),
+                            password_hash,
+                            activation_hash,
+                            duration_days,
+                            now,
+                        ),
+                    )
+
+                    batch_usernames.add(username.casefold())
+                    batch_activation_hashes.add(activation_hash)
+
+                    generated_accounts.append({
+                        "username": username,
+                        "password": password,
+                        "activation_code": activation_code,
+                        "duration_days": duration_days,
+                    })
+
+                db.commit()
+
+            except Exception:
+                db.rollback()
+                raise
+
+        return generated_accounts
 
     def reset_user_password(self, username: str) -> dict:
         username = username.strip()
