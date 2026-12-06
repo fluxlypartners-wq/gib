@@ -115,6 +115,7 @@ class ExtendUserRequest(BaseModel):
 # --------------------------------------------------
 
 def verify_telegram_init_data(init_data: str) -> dict:
+
     if not init_data:
         raise HTTPException(
             401,
@@ -142,9 +143,11 @@ def verify_telegram_init_data(init_data: str) -> dict:
         for key, value in sorted(values.items())
     )
 
+    # Correct Telegram Web App HMAC verification
+
     secret_key = hmac.new(
-        b"WebAppData",
         settings.telegram_bot_token.encode(),
+        b"WebAppData",
         hashlib.sha256,
     ).digest()
 
@@ -174,7 +177,7 @@ def verify_telegram_init_data(init_data: str) -> dict:
             "Invalid Telegram authorization date."
         )
 
-    if time.time() - auth_date > 86400:
+    if auth_date <= 0 or time.time() - auth_date > 86400:
         raise HTTPException(
             401,
             "Telegram authorization expired."
@@ -196,15 +199,26 @@ def verify_telegram_init_data(init_data: str) -> dict:
         )
 
     if user_id != settings.telegram_admin_id:
+        logger.warning(
+            "Admin access denied. Telegram ID: %s",
+            user_id,
+        )
+
         raise HTTPException(
             403,
             "Administrator access required."
         )
 
+    logger.info(
+        "Administrator authenticated: %s",
+        user_id,
+    )
+
     return user
 
 
 def require_admin(init_data: str | None):
+
     if not init_data:
         raise HTTPException(
             401,
@@ -480,6 +494,7 @@ async def build_report(
 
 @api.get("/")
 async def index():
+
     return FileResponse(
         WEB_DIR / "index.html"
     )
@@ -487,6 +502,7 @@ async def index():
 
 @api.get("/admin")
 async def admin_page():
+
     return FileResponse(
         WEB_DIR / "admin.html"
     )
@@ -494,6 +510,7 @@ async def admin_page():
 
 @api.get("/healthz")
 async def health():
+
     return {
         "status": "ok"
     }
@@ -806,6 +823,9 @@ async def myid_command(
     context: ContextTypes.DEFAULT_TYPE,
 ):
 
+    if not update.effective_user:
+        return
+
     await update.message.reply_text(
         f"Your Telegram ID: {update.effective_user.id}"
     )
@@ -848,6 +868,15 @@ async def post_init(
             "Show your Telegram ID",
         ),
     ])
+
+    logger.info(
+        "Bot and web server initialized."
+    )
+
+    logger.info(
+        "Configured admin Telegram ID: %s",
+        settings.telegram_admin_id,
+    )
 
 
 # --------------------------------------------------
