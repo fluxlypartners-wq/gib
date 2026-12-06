@@ -1,1 +1,32 @@
-# gib
+# Basketball Injury Intelligence — SportsAPI
+
+This version removes SofaScore scraping and BALLDONTLIE. It uses SportsAPI v2.
+
+## Commands
+- `/games` — basketball fixtures for the current local day.
+- `/injuries` — injury reports for leagues represented in today's basketball fixtures.
+- `/health` — bot and database snapshot status.
+
+## Automatic alerts
+Set `TELEGRAM_CHAT_ID` to a numeric Telegram chat/channel ID. Add the bot as an administrator if posting to a channel. The bot checks every `POLL_MINUTES` and sends new or changed injury records.
+
+## Important coverage limitation
+SportsAPI documents `GET /v2/leagues/{id}/injuries` as returning a league injury report only where its source maintains one. An empty list means no report is available; it does not mean all players are healthy.
+
+This implementation discovers leagues from the current day's basketball fixtures, then queries the injury endpoint for each distinct league. It does not claim injury coverage for every one of the 1,100+ basketball competitions. A league with no game today is not checked by this initial version.
+
+The `/v2/fixtures` endpoint is paginated by leagues. Each page costs an API request; each distinct league then requires one injury endpoint request. Review your API quota before lowering the polling interval or raising page limits.
+
+## Railway deployment
+1. Add `TELEGRAM_BOT_TOKEN` and `SPORTSAPI_API_KEY` in Railway → Service → Variables.
+2. Add `TELEGRAM_CHAT_ID` if you want automatic channel alerts.
+3. Set `DISPLAY_TIMEZONE=Europe/Warsaw`, `POLL_MINUTES=30`, `MAX_FIXTURE_PAGES=100`, `REQUEST_CONCURRENCY=5`.
+4. Attach a Railway Volume mounted at `/data` to preserve `/data/injuries.db`.
+5. Deploy with the included Dockerfile.
+6. Test `/start`, `/health`, `/games`, `/injuries`.
+
+## Security
+Keep tokens only in Railway Variables. Never paste them into GitHub source code, screenshots, or chat. Rotate any exposed Telegram token or API key.
+
+## Scope
+This initial migration records injury snapshots and detects changes. It does not yet calculate games missed: that requires a reliable historic fixture timeline and a verified injury period. It also never infers an OUT status from a missing player.
