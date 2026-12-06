@@ -676,50 +676,7 @@ async def publish(
 
 
 # --------------------------------------------------
-# ADMIN: RECREATE PROTECTED ACCOUNT
-# --------------------------------------------------
-
-@api.post("/api/admin/protected-account/recreate")
-async def admin_recreate_protected_account(
-    x_telegram_init_data: str | None = Header(default=None),
-):
-    require_admin(x_telegram_init_data)
-
-    try:
-        result = await asyncio.to_thread(
-            auth.recreate_protected_account
-        )
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        )
-
-    except Exception:
-        logger.exception(
-            "Protected account recreation failed."
-        )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Account recreation failed.",
-        )
-
-    logger.warning(
-        "Protected account recreated by administrator. Account ID: %s",
-        result["id"],
-    )
-
-    return {
-        "success": True,
-        "message": "Protected account recreated successfully.",
-        "credentials": result,
-    }
-
-
-# --------------------------------------------------
-# ADMIN: RESET USER PASSWORD
+# ADMIN: RESET CUSTOMER PASSWORD
 # --------------------------------------------------
 
 @api.post("/api/admin/users/{username}/reset-password")
@@ -728,6 +685,13 @@ async def admin_reset_user_password(
     x_telegram_init_data: str | None = Header(default=None),
 ):
     require_admin(x_telegram_init_data)
+
+    # Defense in depth: the reserved account cannot be reset.
+    if username.strip().casefold() == "baseball":
+        raise HTTPException(
+            status_code=403,
+            detail="The protected account cannot have its password reset.",
+        )
 
     try:
         result = await asyncio.to_thread(
