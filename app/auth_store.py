@@ -1,6 +1,6 @@
+
 import hashlib
 import hmac
-import os
 import re
 import secrets
 import sqlite3
@@ -11,6 +11,8 @@ from typing import Optional
 
 PBKDF2_ITERATIONS = 310_000
 SESSION_DAYS = 7
+
+PROTECTED_USERNAME = "baseball"
 
 
 class AuthStore:
@@ -42,6 +44,10 @@ class AuthStore:
     def _now() -> int:
         return int(time.time())
 
+    @staticmethod
+    def _is_protected_username(username: str) -> bool:
+        return username.strip().casefold() == PROTECTED_USERNAME
+
     async def init(self):
         with self._connect() as db:
             db.executescript("""
@@ -55,7 +61,9 @@ class AuthStore:
                     created_at INTEGER NOT NULL,
                     activated_at INTEGER,
                     expires_at INTEGER,
-                    revoked INTEGER NOT NULL DEFAULT 0
+                    revoked INTEGER NOT NULL DEFAULT 0,
+                    view_matches_permanent INTEGER NOT NULL DEFAULT 0,
+                    protected INTEGER NOT NULL DEFAULT 0
                 );
 
                 CREATE TABLE IF NOT EXISTS sessions (
@@ -74,6 +82,37 @@ class AuthStore:
                 ON users(username);
             """)
 
+            # Migrate existing databases safely.
+            columns = {
+                row["name"]
+                for row in db.execute("PRAGMA table_info(users)").fetchall()
+            }
+
+            if "view_matches_permanent" not in columns:
+                db.execute("""
+                    ALTER TABLE users
+                    ADD COLUMN view_matches_permanent
+                    INTEGER NOT NULL DEFAULT 0
+                """)
+
+            if "protected" not in columns:
+                db.execute("""
+                    ALTER TABLE users
+                    ADD COLUMN protected INTEGER NOT NULL DEFAULT 0
+                """)
+
+            # Protect the existing baseball account if it already exists.
+            db.execute("""
+                UPDATE users
+                SET
+                    protected = 1,
+                    view_matches_permanent = 1,
+                    duration_days = 3650,
+                    expires_at = NULL,
+                    revoked = 0
+                WHERE username = ? COLLATE NOCASE
+            """, (PROTECTED_USERNAME,))
+
     def create_user(
         self,
         username: str,
@@ -91,14 +130,24 @@ class AuthStore:
         if len(password) < 8:
             raise ValueError("Password must contain at least 8 characters.")
 
-        if not 1 <= int(duration_days) <= 3650:
-            raise ValueError("License duration must be between 1 and 3650 days.")
+        protected = self._is_protected_username(username)
+
+        if not protected and not 1 <= int(duration_days) <= 3650:
+            raise ValueError(
+                "License duration must be between 1 and 3650 days."
+            )
+
+        if protected:
+            duration_days = 3650
 
         salt = secrets.token_bytes(16)
         password_hash = self._hash_password(password, salt)
 
         activation_code = (
-            "BC-" + secrets.token_urlsafe(12).replace("-", "").replace("_", "").upper()
+            "BC-" + secrets.token_urlsafe(12)
+            .replace("-", "")
+            .replace("_", "")
+            .upper()
         )
         activation_hash = self._hash_value(activation_code)
 
@@ -114,9 +163,11 @@ class AuthStore:
                         password_hash,
                         activation_hash,
                         duration_days,
-                        created_at
+                        created_at,
+                        view_matches_permanent,
+                        protected
                     )
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         username,
@@ -125,17 +176,21 @@ class AuthStore:
                         activation_hash,
                         int(duration_days),
                         now,
+                        1 if protected else 0,
+                        1 if protected else 0,
                     ),
                 )
         except sqlite3.IntegrityError:
-            raise ValueError("That username already exists.")
+            raise ValueError(
+                "Matching ID — username already exists. Change it."
+            )
 
-        # The activation code is returned only once.
-        # Only its hash is stored in the database.
         return {
             "username": username,
             "activation_code": activation_code,
             "duration_days": int(duration_days),
+            "view_matches_permanent": protected,
+            "protected": protected,
         }
 
     def login(
@@ -149,7 +204,11 @@ class AuthStore:
 
         with self._connect() as db:
             user = db.execute(
-                "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
+                """
+                SELECT *
+                FROM users
+                WHERE username = ? COLLATE NOCASE
+                """,
                 (username,),
             ).fetchone()
 
@@ -159,20 +218,26 @@ class AuthStore:
             salt = bytes.fromhex(user["password_salt"])
             supplied_hash = self._hash_password(password, salt)
 
-            if not hmac.compare_digest(supplied_hash, user["password_hash"]):
+            if not hmac.compare_digest(
+                supplied_hash,
+                user["password_hash"],
+            ):
                 raise ValueError("Invalid username or password.")
 
-            if user["revoked"]:
+            protected = bool(user["protected"])
+
+            if user["revoked"] and not protected:
                 raise ValueError("This account has been revoked.")
 
             now = self._now()
 
-            # First login: activation code is mandatory.
             if user["activated_at"] is None:
                 if not activation_code:
                     raise ValueError("Activation code is required.")
 
-                supplied_activation_hash = self._hash_value(activation_code)
+                supplied_activation_hash = self._hash_value(
+                    activation_code
+                )
 
                 if not user["activation_hash"] or not hmac.compare_digest(
                     supplied_activation_hash,
@@ -180,12 +245,15 @@ class AuthStore:
                 ):
                     raise ValueError("Invalid activation code.")
 
-                expires_at = now + (user["duration_days"] * 86400)
+                expires_at = None if protected else (
+                    now + (user["duration_days"] * 86400)
+                )
 
                 db.execute(
                     """
                     UPDATE users
-                    SET activated_at = ?,
+                    SET
+                        activated_at = ?,
                         expires_at = ?,
                         activation_hash = NULL
                     WHERE id = ?
@@ -193,9 +261,11 @@ class AuthStore:
                     (now, expires_at, user["id"]),
                 )
 
-            else:
-                # Subsequent logins do not need an activation code.
-                if user["expires_at"] is None or user["expires_at"] <= now:
+            elif not protected:
+                if (
+                    user["expires_at"] is None
+                    or user["expires_at"] <= now
+                ):
                     raise ValueError("Your license has expired.")
 
             token = secrets.token_urlsafe(32)
@@ -233,6 +303,8 @@ class AuthStore:
                     users.activated_at,
                     users.expires_at,
                     users.revoked,
+                    users.protected,
+                    users.view_matches_permanent,
                     sessions.expires_at AS session_expires_at
                 FROM sessions
                 JOIN users ON users.id = sessions.user_id
@@ -244,7 +316,9 @@ class AuthStore:
             if not row:
                 return None
 
-            if row["revoked"]:
+            protected = bool(row["protected"])
+
+            if row["revoked"] and not protected:
                 return None
 
             if row["session_expires_at"] <= now:
@@ -257,13 +331,21 @@ class AuthStore:
             if row["activated_at"] is None:
                 return None
 
-            if row["expires_at"] is None or row["expires_at"] <= now:
-                return None
+            if not protected:
+                if (
+                    row["expires_at"] is None
+                    or row["expires_at"] <= now
+                ):
+                    return None
 
             return {
                 "id": row["id"],
                 "username": row["username"],
                 "expires_at": row["expires_at"],
+                "protected": protected,
+                "view_matches_permanent": bool(
+                    row["view_matches_permanent"]
+                ),
             }
 
     def logout(self, token: str):
@@ -289,7 +371,9 @@ class AuthStore:
                     created_at,
                     activated_at,
                     expires_at,
-                    revoked
+                    revoked,
+                    protected,
+                    view_matches_permanent
                 FROM users
                 ORDER BY created_at DESC
                 """
@@ -298,7 +382,11 @@ class AuthStore:
         result = []
 
         for row in rows:
-            if row["revoked"]:
+            protected = bool(row["protected"])
+
+            if protected:
+                status = "protected"
+            elif row["revoked"]:
                 status = "revoked"
             elif row["activated_at"] is None:
                 status = "pending"
@@ -315,6 +403,10 @@ class AuthStore:
                 "activated_at": row["activated_at"],
                 "expires_at": row["expires_at"],
                 "revoked": bool(row["revoked"]),
+                "protected": protected,
+                "view_matches_permanent": bool(
+                    row["view_matches_permanent"]
+                ),
                 "status": status,
             })
 
@@ -324,18 +416,29 @@ class AuthStore:
         days = int(days)
 
         if not 1 <= days <= 3650:
-            raise ValueError("Extension must be between 1 and 3650 days.")
+            raise ValueError(
+                "Extension must be between 1 and 3650 days."
+            )
 
         now = self._now()
 
         with self._connect() as db:
             user = db.execute(
-                "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
+                """
+                SELECT *
+                FROM users
+                WHERE username = ? COLLATE NOCASE
+                """,
                 (username.strip(),),
             ).fetchone()
 
             if not user:
                 raise ValueError("User not found.")
+
+            if user["protected"]:
+                raise ValueError(
+                    "This protected account has permanent access."
+                )
 
             if user["revoked"]:
                 raise ValueError("Cannot extend a revoked account.")
@@ -370,12 +473,21 @@ class AuthStore:
     def revoke_user(self, username: str):
         with self._connect() as db:
             user = db.execute(
-                "SELECT id FROM users WHERE username = ? COLLATE NOCASE",
+                """
+                SELECT id, protected
+                FROM users
+                WHERE username = ? COLLATE NOCASE
+                """,
                 (username.strip(),),
             ).fetchone()
 
             if not user:
                 raise ValueError("User not found.")
+
+            if user["protected"]:
+                raise ValueError(
+                    "This protected account cannot be revoked."
+                )
 
             db.execute(
                 "UPDATE users SET revoked = 1 WHERE id = ?",
