@@ -28,10 +28,20 @@ body {
 .container {max-width:900px;margin:auto}
 .header {
     display:flex;justify-content:space-between;
-    align-items:center;gap:12px;margin-bottom:24px
+    align-items:center;gap:12px;margin-bottom:24px;
+    flex-wrap:wrap
 }
 .header h1 {font-size:22px;margin:0;letter-spacing:1px}
+.header-right {
+    display:flex;align-items:center;gap:10px
+}
 .header span {color:var(--muted);font-size:11px}
+.language-select {
+    width:auto;margin:0;padding:9px 10px;
+    border-radius:8px;font-size:12px;
+    background:var(--panel2);border:1px solid var(--border);
+    color:white;max-width:150px
+}
 .tabs {display:flex;gap:8px;margin-bottom:20px}
 .tab {
     flex:1;padding:13px;background:var(--panel);
@@ -120,101 +130,111 @@ button:disabled {opacity:.5;cursor:not-allowed}
 
 <div class="header">
     <h1>SALES / ADMIN</h1>
-    <span>OWNER PANEL</span>
+    <div class="header-right">
+        <span id="ownerLabel">OWNER PANEL</span>
+        <select id="languageSelect" class="language-select" aria-label="Select language">
+            <option value="en">🇬🇧 English</option>
+            <option value="es">🇪🇸 Español</option>
+            <option value="it">🇮🇹 Italiano</option>
+            <option value="ru">🇷🇺 Русский</option>
+            <option value="fr">🇫🇷 Français</option>
+            <option value="pl">🇵🇱 Polski</option>
+        </select>
+    </div>
 </div>
 
 <div class="tabs">
-    <button class="tab active" id="createTab" onclick="switchTab('create')">CREATE</button>
-    <button class="tab" id="customersTab" onclick="switchTab('customers')">CUSTOMERS</button>
+    <button class="tab active" id="createTab" onclick="switchTab('create')" data-i18n="createTab">CREATE</button>
+    <button class="tab" id="customersTab" onclick="switchTab('customers')" data-i18n="customersTab">CUSTOMERS</button>
 </div>
 
 <section class="panel active" id="createPanel">
-    <h2>CREATE CUSTOMER ACCOUNT</h2>
+    <h2 data-i18n="createTitle">CREATE CUSTOMER ACCOUNT</h2>
 
-    <label>Username</label>
+    <label data-i18n="usernameLabel">Username</label>
     <input id="newUsername" placeholder="Enter username" autocomplete="off">
 
-    <label>Password</label>
+    <label data-i18n="passwordLabel">Password</label>
     <input id="newPassword" placeholder="Minimum 8 characters" autocomplete="new-password">
 
-    <label>License duration</label>
+    <label data-i18n="durationLabel">License duration</label>
     <select id="duration">
-        <option value="7">7 days</option>
-        <option value="14">14 days</option>
-        <option value="30" selected>30 days</option>
-        <option value="60">60 days</option>
-        <option value="90">90 days</option>
-        <option value="180">180 days</option>
-        <option value="365">365 days</option>
-        <option value="3650">3650 days</option>
+        <option value="7" data-i18n="days7">7 days</option>
+        <option value="14" data-i18n="days14">14 days</option>
+        <option value="30" selected data-i18n="days30">30 days</option>
+        <option value="60" data-i18n="days60">60 days</option>
+        <option value="90" data-i18n="days90">90 days</option>
+        <option value="180" data-i18n="days180">180 days</option>
+        <option value="365" data-i18n="days365">365 days</option>
+        <option value="3650" data-i18n="days3650">3650 days</option>
     </select>
 
-    <button class="primary" id="createButton" onclick="createAccount()">CREATE ACCOUNT</button>
+    <button class="primary" id="createButton" onclick="createAccount()" data-i18n="createButton">CREATE ACCOUNT</button>
     <div id="createMessage" class="message"></div>
 
     <div id="createdCredentials" class="credentials">
-        <h3>ACCOUNT CREATED</h3>
+        <h3 data-i18n="accountCreated">ACCOUNT CREATED</h3>
 
         <div class="credential-row">
-            <div class="credential-label">USERNAME</div>
+            <div class="credential-label" data-i18n="usernameUpper">USERNAME</div>
             <div class="credential-value" id="createdUsername"></div>
         </div>
 
         <div class="credential-row">
-            <div class="credential-label">PASSWORD</div>
+            <div class="credential-label" data-i18n="passwordUpper">PASSWORD</div>
             <div class="credential-value" id="createdPassword"></div>
         </div>
 
         <div class="credential-row">
-            <div class="credential-label">ACTIVATION CODE</div>
+            <div class="credential-label" data-i18n="activationCode">ACTIVATION CODE</div>
             <div class="credential-value" id="createdCode"></div>
         </div>
 
-        <button class="secondary" onclick="copyCredentials()">COPY ALL CREDENTIALS</button>
-        <p class="warning">Save these credentials now. The activation code is displayed only once.</p>
+        <button class="secondary" onclick="copyCredentials()" data-i18n="copyAll">COPY ALL CREDENTIALS</button>
+        <p class="warning" data-i18n="saveCredentials">Save these credentials now. The activation code is displayed only once.</p>
     </div>
 </section>
 
 <section class="panel" id="customersPanel">
-    <h2>CUSTOMER MANAGEMENT</h2>
+    <h2 data-i18n="customerManagement">CUSTOMER MANAGEMENT</h2>
 
-    <button class="secondary" onclick="loadUsers()">REFRESH CUSTOMERS</button>
+    <button class="secondary" onclick="loadUsers()" data-i18n="refreshCustomers">REFRESH CUSTOMERS</button>
 
     <div id="usersMessage" class="message"></div>
 
     <div id="usersList" style="margin-top:15px">
-        <div class="empty">Loading customers...</div>
+        <div class="empty" data-i18n="loadingCustomers">Loading customers...</div>
     </div>
 </section>
 
 <section class="panel" id="resetCredentialsPanel">
-    <h2>RESET ACCOUNT CREDENTIALS</h2>
+    <h2 data-i18n="resetTitle">RESET ACCOUNT CREDENTIALS</h2>
 
     <div class="credentials" id="resetCredentials" style="display:block">
         <div class="credential-row">
-            <div class="credential-label">USERNAME</div>
+            <div class="credential-label" data-i18n="usernameUpper">USERNAME</div>
             <div class="credential-value" id="resetUsername"></div>
         </div>
 
         <div class="credential-row">
-            <div class="credential-label">NEW PASSWORD</div>
+            <div class="credential-label" data-i18n="newPassword">NEW PASSWORD</div>
             <div class="credential-value" id="resetPassword"></div>
         </div>
 
         <div class="credential-row" id="resetCodeRow">
-            <div class="credential-label">NEW ACTIVATION CODE</div>
+            <div class="credential-label" data-i18n="newActivationCode">NEW ACTIVATION CODE</div>
             <div class="credential-value" id="resetCode"></div>
         </div>
 
-        <button class="secondary" onclick="copyResetCredentials()">COPY CREDENTIALS</button>
+        <button class="secondary" onclick="copyResetCredentials()" data-i18n="copyCredentials">COPY CREDENTIALS</button>
 
-        <p class="warning">
+        <p class="warning" data-i18n="resetWarning">
             Save these credentials now. The new password is shown only once.
             All previous sessions have been invalidated.
         </p>
     </div>
 
-    <button class="secondary" onclick="switchTab('customers')">BACK TO CUSTOMERS</button>
+    <button class="secondary" onclick="switchTab('customers')" data-i18n="backCustomers">BACK TO CUSTOMERS</button>
 </section>
 
 <div class="footer">Made by @baseballerss</div>
@@ -228,8 +248,540 @@ if (tg) {
     tg.expand();
 }
 
+const translations = {
+en: {
+    owner:"OWNER PANEL",
+    createTab:"CREATE",
+    customersTab:"CUSTOMERS",
+    createTitle:"CREATE CUSTOMER ACCOUNT",
+    usernameLabel:"Username",
+    passwordLabel:"Password",
+    durationLabel:"License duration",
+    usernamePlaceholder:"Enter username",
+    passwordPlaceholder:"Minimum 8 characters",
+    days7:"7 days",days14:"14 days",days30:"30 days",
+    days60:"60 days",days90:"90 days",days180:"180 days",
+    days365:"365 days",days3650:"3650 days",
+    createButton:"CREATE ACCOUNT",
+    creating:"CREATING...",
+    accountCreated:"ACCOUNT CREATED",
+    usernameUpper:"USERNAME",
+    passwordUpper:"PASSWORD",
+    activationCode:"ACTIVATION CODE",
+    copyAll:"COPY ALL CREDENTIALS",
+    saveCredentials:"Save these credentials now. The activation code is displayed only once.",
+    customerManagement:"CUSTOMER MANAGEMENT",
+    refreshCustomers:"REFRESH CUSTOMERS",
+    loadingCustomers:"Loading customers...",
+    resetTitle:"RESET ACCOUNT CREDENTIALS",
+    newPassword:"NEW PASSWORD",
+    newActivationCode:"NEW ACTIVATION CODE",
+    copyCredentials:"COPY CREDENTIALS",
+    resetWarning:"Save these credentials now. The new password is shown only once. All previous sessions have been invalidated.",
+    backCustomers:"BACK TO CUSTOMERS",
+    loading:"Loading...",
+    noCustomers:"No customer accounts found.",
+    protected:"PROTECTED",
+    duration:"Duration",
+    lifetime:"Lifetime",
+    expiration:"Expiration",
+    never:"Never",
+    expires:"Expires",
+    permission:"Permission",
+    permanentView:"Permanent VIEW MATCHES",
+    standardLicense:"Standard license",
+    protectedInfo:"Protected owner account. Password reset, license extension, revocation and account recreation are disabled.",
+    resetPassword:"RESET PASSWORD",
+    extend30:"+30 DAYS",
+    revoke:"REVOKE",
+    notActivated:"Not activated",
+    protectedMissing:"The protected baseball account was not returned by the server. No account recreation will be attempted.",
+    enterCredentials:"Enter a username and password.",
+    reservedUsername:"This username is reserved and cannot be created as a customer account.",
+    accountCreatedSuccess:"Account created successfully.",
+    resetProtected:"The protected account cannot have its password reset.",
+    confirmReset:"Reset the password for",
+    resetWarningConfirm:"The old password and all active sessions will stop working.",
+    missingCredentials:"The server did not return the new credentials.",
+    resetSuccess:"Password reset successfully. Save the new credentials now.",
+    resetFailed:"Password reset failed:",
+    extendProtected:"The protected account cannot be extended.",
+    askDays:"How many days should be added to",
+    invalidDays:"Enter a number between 1 and 3650.",
+    licenseExtended:"License extended.",
+    revokeProtected:"The protected account cannot be revoked.",
+    confirmRevoke:"Revoke account",
+    accountRevoked:"Account revoked.",
+    copied:"Copied.",
+    copyPrompt:"Copy your credentials:",
+    accessDenied:"ADMIN ACCESS DENIED",
+    telegramUnavailable:"Telegram authorization unavailable. Open the Mini App through Telegram.",
+    serverInvalid:"Server returned HTTP",
+    invalidResponse:"with an invalid response:",
+    httpError:"HTTP",
+    daysSuffix:"days",
+    durationLabelText:"Duration:",
+    expirationLabel:"Expiration:",
+    permissionLabel:"Permission:"
+},
+es: {
+    owner:"PANEL DEL PROPIETARIO",
+    createTab:"CREAR",
+    customersTab:"CLIENTES",
+    createTitle:"CREAR CUENTA DE CLIENTE",
+    usernameLabel:"Usuario",
+    passwordLabel:"Contraseña",
+    durationLabel:"Duración de la licencia",
+    usernamePlaceholder:"Introduce el usuario",
+    passwordPlaceholder:"Mínimo 8 caracteres",
+    days7:"7 días",days14:"14 días",days30:"30 días",
+    days60:"60 días",days90:"90 días",days180:"180 días",
+    days365:"365 días",days3650:"3650 días",
+    createButton:"CREAR CUENTA",
+    creating:"CREANDO...",
+    accountCreated:"CUENTA CREADA",
+    usernameUpper:"USUARIO",
+    passwordUpper:"CONTRASEÑA",
+    activationCode:"CÓDIGO DE ACTIVACIÓN",
+    copyAll:"COPIAR TODAS LAS CREDENCIALES",
+    saveCredentials:"Guarda estas credenciales ahora. El código de activación solo se muestra una vez.",
+    customerManagement:"GESTIÓN DE CLIENTES",
+    refreshCustomers:"ACTUALIZAR CLIENTES",
+    loadingCustomers:"Cargando clientes...",
+    resetTitle:"RESTABLECER CREDENCIALES",
+    newPassword:"NUEVA CONTRASEÑA",
+    newActivationCode:"NUEVO CÓDIGO DE ACTIVACIÓN",
+    copyCredentials:"COPIAR CREDENCIALES",
+    resetWarning:"Guarda estas credenciales ahora. La nueva contraseña solo se muestra una vez. Todas las sesiones anteriores han sido invalidadas.",
+    backCustomers:"VOLVER A CLIENTES",
+    loading:"Cargando...",
+    noCustomers:"No se encontraron cuentas de clientes.",
+    protected:"PROTEGIDA",
+    duration:"Duración",
+    lifetime:"De por vida",
+    expiration:"Caducidad",
+    never:"Nunca",
+    expires:"Caduca",
+    permission:"Permiso",
+    permanentView:"VIEW MATCHES permanente",
+    standardLicense:"Licencia estándar",
+    protectedInfo:"Cuenta protegida del propietario. El restablecimiento de contraseña, la ampliación, la revocación y la recreación están deshabilitados.",
+    resetPassword:"RESTABLECER CONTRASEÑA",
+    extend30:"+30 DÍAS",
+    revoke:"REVOCAR",
+    notActivated:"No activada",
+    protectedMissing:"El servidor no devolvió la cuenta protegida baseball. No se intentará recrearla.",
+    enterCredentials:"Introduce un usuario y una contraseña.",
+    reservedUsername:"Este nombre de usuario está reservado y no se puede crear como cuenta de cliente.",
+    accountCreatedSuccess:"Cuenta creada correctamente.",
+    resetProtected:"No se puede restablecer la contraseña de la cuenta protegida.",
+    confirmReset:"¿Restablecer la contraseña de",
+    resetWarningConfirm:"La contraseña anterior y todas las sesiones activas dejarán de funcionar.",
+    missingCredentials:"El servidor no devolvió las nuevas credenciales.",
+    resetSuccess:"Contraseña restablecida. Guarda las nuevas credenciales ahora.",
+    resetFailed:"Error al restablecer la contraseña:",
+    extendProtected:"No se puede ampliar la cuenta protegida.",
+    askDays:"¿Cuántos días deseas añadir a",
+    invalidDays:"Introduce un número entre 1 y 3650.",
+    licenseExtended:"Licencia ampliada.",
+    revokeProtected:"No se puede revocar la cuenta protegida.",
+    confirmRevoke:"¿Revocar la cuenta",
+    accountRevoked:"Cuenta revocada.",
+    copied:"Copiado.",
+    copyPrompt:"Copia tus credenciales:",
+    accessDenied:"ACCESO DE ADMINISTRADOR DENEGADO",
+    telegramUnavailable:"Autorización de Telegram no disponible. Abre la Mini App desde Telegram.",
+    serverInvalid:"El servidor devolvió HTTP",
+    invalidResponse:"con una respuesta no válida:",
+    httpError:"HTTP",
+    daysSuffix:"días",
+    durationLabelText:"Duración:",
+    expirationLabel:"Caducidad:",
+    permissionLabel:"Permiso:"
+},
+it: {
+    owner:"PANNELLO PROPRIETARIO",
+    createTab:"CREA",
+    customersTab:"CLIENTI",
+    createTitle:"CREA ACCOUNT CLIENTE",
+    usernameLabel:"Nome utente",
+    passwordLabel:"Password",
+    durationLabel:"Durata licenza",
+    usernamePlaceholder:"Inserisci il nome utente",
+    passwordPlaceholder:"Minimo 8 caratteri",
+    days7:"7 giorni",days14:"14 giorni",days30:"30 giorni",
+    days60:"60 giorni",days90:"90 giorni",days180:"180 giorni",
+    days365:"365 giorni",days3650:"3650 giorni",
+    createButton:"CREA ACCOUNT",
+    creating:"CREAZIONE...",
+    accountCreated:"ACCOUNT CREATO",
+    usernameUpper:"NOME UTENTE",
+    passwordUpper:"PASSWORD",
+    activationCode:"CODICE DI ATTIVAZIONE",
+    copyAll:"COPIA TUTTE LE CREDENZIALI",
+    saveCredentials:"Salva subito queste credenziali. Il codice di attivazione viene mostrato una sola volta.",
+    customerManagement:"GESTIONE CLIENTI",
+    refreshCustomers:"AGGIORNA CLIENTI",
+    loadingCustomers:"Caricamento clienti...",
+    resetTitle:"REIMPOSTA CREDENZIALI ACCOUNT",
+    newPassword:"NUOVA PASSWORD",
+    newActivationCode:"NUOVO CODICE DI ATTIVAZIONE",
+    copyCredentials:"COPIA CREDENZIALI",
+    resetWarning:"Salva subito queste credenziali. La nuova password viene mostrata una sola volta. Tutte le sessioni precedenti sono state invalidate.",
+    backCustomers:"TORNA AI CLIENTI",
+    loading:"Caricamento...",
+    noCustomers:"Nessun account cliente trovato.",
+    protected:"PROTETTO",
+    duration:"Durata",
+    lifetime:"A vita",
+    expiration:"Scadenza",
+    never:"Mai",
+    expires:"Scade",
+    permission:"Permesso",
+    permanentView:"VIEW MATCHES permanente",
+    standardLicense:"Licenza standard",
+    protectedInfo:"Account proprietario protetto. Reimpostazione password, estensione licenza, revoca e ricreazione account sono disabilitate.",
+    resetPassword:"REIMPOSTA PASSWORD",
+    extend30:"+30 GIORNI",
+    revoke:"REVOCA",
+    notActivated:"Non attivato",
+    protectedMissing:"L'account protetto baseball non è stato restituito dal server. Non verrà tentata alcuna ricreazione.",
+    enterCredentials:"Inserisci nome utente e password.",
+    reservedUsername:"Questo nome utente è riservato e non può essere creato come account cliente.",
+    accountCreatedSuccess:"Account creato correttamente.",
+    resetProtected:"La password dell'account protetto non può essere reimpostata.",
+    confirmReset:"Reimpostare la password di",
+    resetWarningConfirm:"La vecchia password e tutte le sessioni attive smetteranno di funzionare.",
+    missingCredentials:"Il server non ha restituito le nuove credenziali.",
+    resetSuccess:"Password reimpostata. Salva subito le nuove credenziali.",
+    resetFailed:"Reimpostazione password non riuscita:",
+    extendProtected:"L'account protetto non può essere esteso.",
+    askDays:"Quanti giorni vuoi aggiungere a",
+    invalidDays:"Inserisci un numero tra 1 e 3650.",
+    licenseExtended:"Licenza estesa.",
+    revokeProtected:"L'account protetto non può essere revocato.",
+    confirmRevoke:"Revocare l'account",
+    accountRevoked:"Account revocato.",
+    copied:"Copiato.",
+    copyPrompt:"Copia le tue credenziali:",
+    accessDenied:"ACCESSO AMMINISTRATORE NEGATO",
+    telegramUnavailable:"Autorizzazione Telegram non disponibile. Apri la Mini App tramite Telegram.",
+    serverInvalid:"Il server ha restituito HTTP",
+    invalidResponse:"con una risposta non valida:",
+    httpError:"HTTP",
+    daysSuffix:"giorni",
+    durationLabelText:"Durata:",
+    expirationLabel:"Scadenza:",
+    permissionLabel:"Permesso:"
+},
+ru: {
+    owner:"ПАНЕЛЬ ВЛАДЕЛЬЦА",
+    createTab:"СОЗДАТЬ",
+    customersTab:"КЛИЕНТЫ",
+    createTitle:"СОЗДАТЬ АККАУНТ КЛИЕНТА",
+    usernameLabel:"Имя пользователя",
+    passwordLabel:"Пароль",
+    durationLabel:"Срок лицензии",
+    usernamePlaceholder:"Введите имя пользователя",
+    passwordPlaceholder:"Минимум 8 символов",
+    days7:"7 дней",days14:"14 дней",days30:"30 дней",
+    days60:"60 дней",days90:"90 дней",days180:"180 дней",
+    days365:"365 дней",days3650:"3650 дней",
+    createButton:"СОЗДАТЬ АККАУНТ",
+    creating:"СОЗДАНИЕ...",
+    accountCreated:"АККАУНТ СОЗДАН",
+    usernameUpper:"ИМЯ ПОЛЬЗОВАТЕЛЯ",
+    passwordUpper:"ПАРОЛЬ",
+    activationCode:"КОД АКТИВАЦИИ",
+    copyAll:"КОПИРОВАТЬ ВСЕ ДАННЫЕ",
+    saveCredentials:"Сохраните эти данные сейчас. Код активации отображается только один раз.",
+    customerManagement:"УПРАВЛЕНИЕ КЛИЕНТАМИ",
+    refreshCustomers:"ОБНОВИТЬ СПИСОК",
+    loadingCustomers:"Загрузка клиентов...",
+    resetTitle:"СБРОС ДАННЫХ АККАУНТА",
+    newPassword:"НОВЫЙ ПАРОЛЬ",
+    newActivationCode:"НОВЫЙ КОД АКТИВАЦИИ",
+    copyCredentials:"КОПИРОВАТЬ ДАННЫЕ",
+    resetWarning:"Сохраните эти данные сейчас. Новый пароль отображается только один раз. Все предыдущие сеансы завершены.",
+    backCustomers:"НАЗАД К КЛИЕНТАМ",
+    loading:"Загрузка...",
+    noCustomers:"Аккаунты клиентов не найдены.",
+    protected:"ЗАЩИЩЁН",
+    duration:"Срок",
+    lifetime:"Бессрочно",
+    expiration:"Истечение",
+    never:"Никогда",
+    expires:"Истекает",
+    permission:"Доступ",
+    permanentView:"Постоянный VIEW MATCHES",
+    standardLicense:"Стандартная лицензия",
+    protectedInfo:"Защищённый аккаунт владельца. Сброс пароля, продление лицензии, отзыв доступа и пересоздание аккаунта отключены.",
+    resetPassword:"СБРОСИТЬ ПАРОЛЬ",
+    extend30:"+30 ДНЕЙ",
+    revoke:"ОТОЗВАТЬ",
+    notActivated:"Не активирован",
+    protectedMissing:"Защищённый аккаунт baseball не был возвращён сервером. Пересоздание аккаунта выполняться не будет.",
+    enterCredentials:"Введите имя пользователя и пароль.",
+    reservedUsername:"Это имя пользователя зарезервировано и не может быть создано как аккаунт клиента.",
+    accountCreatedSuccess:"Аккаунт успешно создан.",
+    resetProtected:"Для защищённого аккаунта нельзя сбросить пароль.",
+    confirmReset:"Сбросить пароль для",
+    resetWarningConfirm:"Старый пароль и все активные сеансы перестанут работать.",
+    missingCredentials:"Сервер не вернул новые данные для входа.",
+    resetSuccess:"Пароль успешно сброшен. Сохраните новые данные.",
+    resetFailed:"Не удалось сбросить пароль:",
+    extendProtected:"Защищённый аккаунт нельзя продлить.",
+    askDays:"На сколько дней продлить аккаунт",
+    invalidDays:"Введите число от 1 до 3650.",
+    licenseExtended:"Лицензия продлена.",
+    revokeProtected:"Защищённый аккаунт нельзя отключить.",
+    confirmRevoke:"Отозвать доступ к аккаунту",
+    accountRevoked:"Доступ к аккаунту отозван.",
+    copied:"Скопировано.",
+    copyPrompt:"Скопируйте данные для входа:",
+    accessDenied:"ДОСТУП АДМИНИСТРАТОРА ЗАПРЕЩЁН",
+    telegramUnavailable:"Авторизация Telegram недоступна. Откройте Mini App через Telegram.",
+    serverInvalid:"Сервер вернул HTTP",
+    invalidResponse:"с некорректным ответом:",
+    httpError:"HTTP",
+    daysSuffix:"дней",
+    durationLabelText:"Срок:",
+    expirationLabel:"Истечение:",
+    permissionLabel:"Доступ:"
+},
+fr: {
+    owner:"PANNEAU PROPRIÉTAIRE",
+    createTab:"CRÉER",
+    customersTab:"CLIENTS",
+    createTitle:"CRÉER UN COMPTE CLIENT",
+    usernameLabel:"Nom d'utilisateur",
+    passwordLabel:"Mot de passe",
+    durationLabel:"Durée de licence",
+    usernamePlaceholder:"Saisir le nom d'utilisateur",
+    passwordPlaceholder:"8 caractères minimum",
+    days7:"7 jours",days14:"14 jours",days30:"30 jours",
+    days60:"60 jours",days90:"90 jours",days180:"180 jours",
+    days365:"365 jours",days3650:"3650 jours",
+    createButton:"CRÉER LE COMPTE",
+    creating:"CRÉATION...",
+    accountCreated:"COMPTE CRÉÉ",
+    usernameUpper:"NOM D'UTILISATEUR",
+    passwordUpper:"MOT DE PASSE",
+    activationCode:"CODE D'ACTIVATION",
+    copyAll:"COPIER TOUTES LES IDENTIFIANTS",
+    saveCredentials:"Enregistrez ces identifiants maintenant. Le code d'activation ne s'affiche qu'une seule fois.",
+    customerManagement:"GESTION DES CLIENTS",
+    refreshCustomers:"ACTUALISER LES CLIENTS",
+    loadingCustomers:"Chargement des clients...",
+    resetTitle:"RÉINITIALISER LES IDENTIFIANTS",
+    newPassword:"NOUVEAU MOT DE PASSE",
+    newActivationCode:"NOUVEAU CODE D'ACTIVATION",
+    copyCredentials:"COPIER LES IDENTIFIANTS",
+    resetWarning:"Enregistrez ces identifiants maintenant. Le nouveau mot de passe ne s'affiche qu'une seule fois. Toutes les sessions précédentes ont été invalidées.",
+    backCustomers:"RETOUR AUX CLIENTS",
+    loading:"Chargement...",
+    noCustomers:"Aucun compte client trouvé.",
+    protected:"PROTÉGÉ",
+    duration:"Durée",
+    lifetime:"À vie",
+    expiration:"Expiration",
+    never:"Jamais",
+    expires:"Expire",
+    permission:"Autorisation",
+    permanentView:"VIEW MATCHES permanent",
+    standardLicense:"Licence standard",
+    protectedInfo:"Compte propriétaire protégé. La réinitialisation du mot de passe, la prolongation de licence, la révocation et la recréation du compte sont désactivées.",
+    resetPassword:"RÉINITIALISER LE MOT DE PASSE",
+    extend30:"+30 JOURS",
+    revoke:"RÉVOQUER",
+    notActivated:"Non activé",
+    protectedMissing:"Le compte protégé baseball n'a pas été renvoyé par le serveur. Aucune recréation ne sera tentée.",
+    enterCredentials:"Saisissez un nom d'utilisateur et un mot de passe.",
+    reservedUsername:"Ce nom d'utilisateur est réservé et ne peut pas être créé comme compte client.",
+    accountCreatedSuccess:"Compte créé avec succès.",
+    resetProtected:"Le mot de passe du compte protégé ne peut pas être réinitialisé.",
+    confirmReset:"Réinitialiser le mot de passe de",
+    resetWarningConfirm:"L'ancien mot de passe et toutes les sessions actives cesseront de fonctionner.",
+    missingCredentials:"Le serveur n'a pas renvoyé les nouveaux identifiants.",
+    resetSuccess:"Mot de passe réinitialisé. Enregistrez les nouveaux identifiants maintenant.",
+    resetFailed:"Échec de la réinitialisation du mot de passe :",
+    extendProtected:"Le compte protégé ne peut pas être prolongé.",
+    askDays:"Combien de jours ajouter à",
+    invalidDays:"Saisissez un nombre entre 1 et 3650.",
+    licenseExtended:"Licence prolongée.",
+    revokeProtected:"Le compte protégé ne peut pas être révoqué.",
+    confirmRevoke:"Révoquer le compte",
+    accountRevoked:"Compte révoqué.",
+    copied:"Copié.",
+    copyPrompt:"Copiez vos identifiants :",
+    accessDenied:"ACCÈS ADMINISTRATEUR REFUSÉ",
+    telegramUnavailable:"Autorisation Telegram indisponible. Ouvrez la Mini App via Telegram.",
+    serverInvalid:"Le serveur a renvoyé HTTP",
+    invalidResponse:"avec une réponse invalide :",
+    httpError:"HTTP",
+    daysSuffix:"jours",
+    durationLabelText:"Durée :",
+    expirationLabel:"Expiration :",
+    permissionLabel:"Autorisation :"
+},
+pl: {
+    owner:"PANEL WŁAŚCICIELA",
+    createTab:"UTWÓRZ",
+    customersTab:"KLIENCI",
+    createTitle:"UTWÓRZ KONTO KLIENTA",
+    usernameLabel:"Nazwa użytkownika",
+    passwordLabel:"Hasło",
+    durationLabel:"Czas trwania licencji",
+    usernamePlaceholder:"Wpisz nazwę użytkownika",
+    passwordPlaceholder:"Minimum 8 znaków",
+    days7:"7 dni",days14:"14 dni",days30:"30 dni",
+    days60:"60 dni",days90:"90 dni",days180:"180 dni",
+    days365:"365 dni",days3650:"3650 dni",
+    createButton:"UTWÓRZ KONTO",
+    creating:"TWORZENIE...",
+    accountCreated:"KONTO UTWORZONE",
+    usernameUpper:"NAZWA UŻYTKOWNIKA",
+    passwordUpper:"HASŁO",
+    activationCode:"KOD AKTYWACYJNY",
+    copyAll:"KOPIUJ WSZYSTKIE DANE",
+    saveCredentials:"Zapisz dane logowania teraz. Kod aktywacyjny jest wyświetlany tylko raz.",
+    customerManagement:"ZARZĄDZANIE KLIENTAMI",
+    refreshCustomers:"ODŚWIEŻ KLIENTÓW",
+    loadingCustomers:"Ładowanie klientów...",
+    resetTitle:"RESETOWANIE DANYCH KONTA",
+    newPassword:"NOWE HASŁO",
+    newActivationCode:"NOWY KOD AKTYWACYJNY",
+    copyCredentials:"KOPIUJ DANE",
+    resetWarning:"Zapisz dane logowania teraz. Nowe hasło jest wyświetlane tylko raz. Wszystkie poprzednie sesje zostały unieważnione.",
+    backCustomers:"WRÓĆ DO KLIENTÓW",
+    loading:"Ładowanie...",
+    noCustomers:"Nie znaleziono kont klientów.",
+    protected:"CHRONIONE",
+    duration:"Czas trwania",
+    lifetime:"Bezterminowo",
+    expiration:"Wygaśnięcie",
+    never:"Nigdy",
+    expires:"Wygasa",
+    permission:"Uprawnienie",
+    permanentView:"Bezterminowy dostęp VIEW MATCHES",
+    standardLicense:"Standardowa licencja",
+    protectedInfo:"Chronione konto właściciela. Reset hasła, przedłużenie licencji, cofnięcie dostępu i ponowne utworzenie konta są wyłączone.",
+    resetPassword:"RESETUJ HASŁO",
+    extend30:"+30 DNI",
+    revoke:"COFNIJ DOSTĘP",
+    notActivated:"Nieaktywowane",
+    protectedMissing:"Serwer nie zwrócił chronionego konta baseball. Nie zostanie podjęta próba jego ponownego utworzenia.",
+    enterCredentials:"Wpisz nazwę użytkownika i hasło.",
+    reservedUsername:"Ta nazwa użytkownika jest zarezerwowana i nie może zostać utworzona jako konto klienta.",
+    accountCreatedSuccess:"Konto zostało utworzone.",
+    resetProtected:"Nie można zresetować hasła chronionego konta.",
+    confirmReset:"Czy zresetować hasło użytkownika",
+    resetWarningConfirm:"Stare hasło i wszystkie aktywne sesje przestaną działać.",
+    missingCredentials:"Serwer nie zwrócił nowych danych logowania.",
+    resetSuccess:"Hasło zostało zresetowane. Zapisz nowe dane logowania.",
+    resetFailed:"Nie udało się zresetować hasła:",
+    extendProtected:"Nie można przedłużyć chronionego konta.",
+    askDays:"O ile dni przedłużyć konto",
+    invalidDays:"Wpisz liczbę od 1 do 3650.",
+    licenseExtended:"Licencja została przedłużona.",
+    revokeProtected:"Nie można cofnąć dostępu do chronionego konta.",
+    confirmRevoke:"Czy cofnąć dostęp do konta",
+    accountRevoked:"Dostęp do konta został cofnięty.",
+    copied:"Skopiowano.",
+    copyPrompt:"Skopiuj dane logowania:",
+    accessDenied:"ODMOWA DOSTĘPU ADMINISTRATORA",
+    telegramUnavailable:"Autoryzacja Telegrama jest niedostępna. Otwórz Mini App przez Telegram.",
+    serverInvalid:"Serwer zwrócił HTTP",
+    invalidResponse:"z nieprawidłową odpowiedzią:",
+    httpError:"HTTP",
+    daysSuffix:"dni",
+    durationLabelText:"Czas trwania:",
+    expirationLabel:"Wygaśnięcie:",
+    permissionLabel:"Uprawnienie:"
+}
+};
+
+let currentLanguage = "en";
 let createdAccount = null;
 let resetAccount = null;
+let currentTab = "create";
+
+function t(key) {
+    return translations[currentLanguage]?.[key] ||
+           translations.en[key] ||
+           key;
+}
+
+function applyLanguage() {
+    document.documentElement.lang = currentLanguage;
+
+    document.querySelectorAll("[data-i18n]").forEach(element => {
+        const key = element.dataset.i18n;
+        if (translations[currentLanguage]?.[key]) {
+            element.textContent = t(key);
+        }
+    });
+
+    document.getElementById("ownerLabel").textContent = t("owner");
+
+    document.getElementById("newUsername").placeholder =
+        t("usernamePlaceholder");
+
+    document.getElementById("newPassword").placeholder =
+        t("passwordPlaceholder");
+
+    const createButton = document.getElementById("createButton");
+    if (!createButton.disabled) {
+        createButton.textContent = t("createButton");
+    }
+
+    document.getElementById("languageSelect").value = currentLanguage;
+
+    if (document.getElementById("customersPanel").classList.contains("active")) {
+        renderUserLoadingState();
+        loadUsers();
+    }
+}
+
+function setLanguage(language) {
+    if (!translations[language]) language = "en";
+
+    currentLanguage = language;
+
+    try {
+        localStorage.setItem("injury_language", language);
+    } catch (error) {
+        console.warn("Could not save language preference.", error);
+    }
+
+    applyLanguage();
+}
+
+function loadSavedLanguage() {
+    let saved = "en";
+
+    try {
+        saved = localStorage.getItem("injury_language") || "en";
+    } catch (error) {
+        console.warn("Could not read language preference.", error);
+    }
+
+    currentLanguage = translations[saved] ? saved : "en";
+    applyLanguage();
+}
+
+document.getElementById("languageSelect").addEventListener("change", event => {
+    setLanguage(event.target.value);
+});
+
+window.addEventListener("storage", event => {
+    if (event.key === "injury_language" && event.newValue) {
+        currentLanguage = translations[event.newValue]
+            ? event.newValue
+            : "en";
+        applyLanguage();
+    }
+});
 
 function initData() {
     return tg?.initData || "";
@@ -239,9 +791,7 @@ async function adminRequest(url, options = {}) {
     const data = initData();
 
     if (!data) {
-        throw new Error(
-            "Telegram authorization unavailable. Open the Mini App through Telegram."
-        );
+        throw new Error(t("telegramUnavailable"));
     }
 
     const response = await fetch(url, {
@@ -260,14 +810,14 @@ async function adminRequest(url, options = {}) {
         result = JSON.parse(raw);
     } catch {
         throw new Error(
-            "Server returned HTTP " + response.status +
-            " with an invalid response: " + raw.slice(0, 300)
+            t("serverInvalid") + " " + response.status +
+            " " + t("invalidResponse") + " " + raw.slice(0, 300)
         );
     }
 
     if (!response.ok) {
         throw new Error(
-            "HTTP " + response.status + ": " +
+            t("httpError") + " " + response.status + ": " +
             (result.detail || result.message || raw)
         );
     }
@@ -276,6 +826,8 @@ async function adminRequest(url, options = {}) {
 }
 
 function switchTab(tab) {
+    currentTab = tab;
+
     ["create", "customers", "resetCredentials"].forEach(name => {
         document.getElementById(name + "Panel").classList.toggle(
             "active",
@@ -310,6 +862,11 @@ function clearMessage(id) {
     element.className = "message";
 }
 
+function renderUserLoadingState() {
+    document.getElementById("usersList").innerHTML =
+        '<div class="empty">' + t("loading") + '</div>';
+}
+
 async function createAccount() {
     const button = document.getElementById("createButton");
 
@@ -322,25 +879,17 @@ async function createAccount() {
     document.getElementById("createdCredentials").style.display = "none";
 
     if (!username || !password) {
-        showMessage(
-            "createMessage",
-            "Enter a username and password.",
-            "error"
-        );
+        showMessage("createMessage", t("enterCredentials"), "error");
         return;
     }
 
     if (username.toLowerCase() === "baseball") {
-        showMessage(
-            "createMessage",
-            "This username is reserved and cannot be created as a customer account.",
-            "error"
-        );
+        showMessage("createMessage", t("reservedUsername"), "error");
         return;
     }
 
     button.disabled = true;
-    button.textContent = "CREATING...";
+    button.textContent = t("creating");
 
     try {
         const result = await adminRequest("/api/admin/users", {
@@ -374,7 +923,7 @@ async function createAccount() {
 
         showMessage(
             "createMessage",
-            "Account created successfully.",
+            t("accountCreatedSuccess"),
             "success"
         );
 
@@ -383,7 +932,7 @@ async function createAccount() {
 
     } finally {
         button.disabled = false;
-        button.textContent = "CREATE ACCOUNT";
+        button.textContent = t("createButton");
     }
 }
 
@@ -391,7 +940,7 @@ async function loadUsers() {
     const list = document.getElementById("usersList");
 
     clearMessage("usersMessage");
-    list.innerHTML = '<div class="empty">Loading...</div>';
+    renderUserLoadingState();
 
     try {
         const result = await adminRequest("/api/admin/users");
@@ -402,7 +951,7 @@ async function loadUsers() {
 
         if (!users.length) {
             list.innerHTML =
-                '<div class="empty">No customer accounts found.</div>';
+                '<div class="empty">' + t("noCustomers") + '</div>';
             return;
         }
 
@@ -433,8 +982,8 @@ async function loadUsers() {
             const status = document.createElement("div");
             status.className = "status";
             status.textContent = isProtected
-                ? "PROTECTED"
-                : (user.status || "unknown");
+                ? t("protected")
+                : String(user.status || "unknown").toUpperCase();
 
             if (isProtected) {
                 status.classList.add("protected");
@@ -446,19 +995,21 @@ async function loadUsers() {
             meta.className = "meta";
 
             const duration = document.createElement("div");
-            duration.textContent = isProtected
-                ? "Duration: Lifetime"
-                : "Duration: " + user.duration_days + " days";
+            duration.textContent = t("durationLabelText") + " " +
+                (isProtected
+                    ? t("lifetime")
+                    : user.duration_days + " " + t("daysSuffix"));
 
             const expiry = document.createElement("div");
             expiry.textContent = isProtected
-                ? "Expiration: Never"
-                : "Expires: " + formatDate(user.expires_at);
+                ? t("expirationLabel") + " " + t("never")
+                : t("expires") + ": " + formatDate(user.expires_at);
 
             const permission = document.createElement("div");
-            permission.textContent = isProtected || user.view_matches_permanent
-                ? "Permission: Permanent VIEW MATCHES"
-                : "Permission: Standard license";
+            permission.textContent = t("permissionLabel") + " " +
+                (isProtected || user.view_matches_permanent
+                    ? t("permanentView")
+                    : t("standardLicense"));
 
             meta.append(duration, expiry, permission);
             card.append(top, meta);
@@ -466,9 +1017,7 @@ async function loadUsers() {
             if (isProtected) {
                 const info = document.createElement("div");
                 info.className = "protected-info";
-                info.textContent =
-                    "Protected owner account. Password reset, license extension, " +
-                    "revocation and account recreation are disabled.";
+                info.textContent = t("protectedInfo");
                 card.append(info);
 
             } else {
@@ -477,17 +1026,17 @@ async function loadUsers() {
 
                 const reset = document.createElement("button");
                 reset.className = "secondary small";
-                reset.textContent = "RESET PASSWORD";
+                reset.textContent = t("resetPassword");
                 reset.onclick = () => resetUserPassword(user.username);
 
                 const extend = document.createElement("button");
                 extend.className = "secondary small";
-                extend.textContent = "+30 DAYS";
+                extend.textContent = t("extend30");
                 extend.onclick = () => extendUser(user.username);
 
                 const revoke = document.createElement("button");
                 revoke.className = "danger small";
-                revoke.textContent = "REVOKE";
+                revoke.textContent = t("revoke");
                 revoke.onclick = () => revokeUser(user.username);
 
                 actions.append(reset, extend, revoke);
@@ -500,7 +1049,7 @@ async function loadUsers() {
         if (!protectedFound) {
             showMessage(
                 "usersMessage",
-                "The protected baseball account was not returned by the server. No account recreation will be attempted.",
+                t("protectedMissing"),
                 "error"
             );
         }
@@ -512,21 +1061,32 @@ async function loadUsers() {
 }
 
 function formatDate(timestamp) {
-    if (!timestamp) return "Not activated";
+    if (!timestamp) return t("notActivated");
 
-    return new Date(timestamp * 1000).toLocaleString();
+    const localeMap = {
+        en:"en-GB",
+        es:"es-ES",
+        it:"it-IT",
+        ru:"ru-RU",
+        fr:"fr-FR",
+        pl:"pl-PL"
+    };
+
+    return new Date(timestamp * 1000).toLocaleString(
+        localeMap[currentLanguage] || "en-GB"
+    );
 }
 
 async function resetUserPassword(username) {
     // Client-side protection. The server independently enforces this too.
     if (String(username).trim().toLowerCase() === "baseball") {
-        alert("The protected account cannot have its password reset.");
+        alert(t("resetProtected"));
         return;
     }
 
     if (!confirm(
-        "Reset the password for " + username + "?\n\n" +
-        "The old password and all active sessions will stop working."
+        t("confirmReset") + " " + username + "?\n\n" +
+        t("resetWarningConfirm")
     )) {
         return;
     }
@@ -540,9 +1100,7 @@ async function resetUserPassword(username) {
         );
 
         if (!result.success || !result.credentials?.password) {
-            throw new Error(
-                "The server did not return the new credentials."
-            );
+            throw new Error(t("missingCredentials"));
         }
 
         resetAccount = result.credentials;
@@ -566,23 +1124,23 @@ async function resetUserPassword(username) {
 
         switchTab("resetCredentials");
 
-        alert("Password reset successfully. Save the new credentials now.");
+        alert(t("resetSuccess"));
 
         await loadUsers();
 
     } catch (error) {
-        alert("Password reset failed: " + error.message);
+        alert(t("resetFailed") + " " + error.message);
     }
 }
 
 async function extendUser(username) {
     if (String(username).trim().toLowerCase() === "baseball") {
-        alert("The protected account cannot be extended.");
+        alert(t("extendProtected"));
         return;
     }
 
     const answer = prompt(
-        "How many days should be added to " + username + "?"
+        t("askDays") + " " + username + "?"
     );
 
     if (answer === null) return;
@@ -590,7 +1148,7 @@ async function extendUser(username) {
     const days = Number(answer);
 
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
-        alert("Enter a number between 1 and 3650.");
+        alert(t("invalidDays"));
         return;
     }
 
@@ -605,7 +1163,7 @@ async function extendUser(username) {
             }
         );
 
-        alert("License extended.");
+        alert(t("licenseExtended"));
         await loadUsers();
 
     } catch (error) {
@@ -615,11 +1173,11 @@ async function extendUser(username) {
 
 async function revokeUser(username) {
     if (String(username).trim().toLowerCase() === "baseball") {
-        alert("The protected account cannot be revoked.");
+        alert(t("revokeProtected"));
         return;
     }
 
-    if (!confirm("Revoke account " + username + "?")) {
+    if (!confirm(t("confirmRevoke") + " " + username + "?")) {
         return;
     }
 
@@ -631,7 +1189,7 @@ async function revokeUser(username) {
             { method: "POST" }
         );
 
-        alert("Account revoked.");
+        alert(t("accountRevoked"));
         await loadUsers();
 
     } catch (error) {
@@ -642,10 +1200,10 @@ async function revokeUser(username) {
 async function copyText(text) {
     try {
         await navigator.clipboard.writeText(text);
-        alert("Copied.");
+        alert(t("copied"));
 
     } catch {
-        prompt("Copy your credentials:", text);
+        prompt(t("copyPrompt"), text);
     }
 }
 
@@ -674,6 +1232,8 @@ function copyResetCredentials() {
 }
 
 (async function initialize() {
+    loadSavedLanguage();
+
     try {
         await adminRequest("/api/admin/session");
         await loadUsers();
@@ -686,7 +1246,7 @@ function copyResetCredentials() {
             "padding:25px;color:#ff7777;font-family:Arial;white-space:pre-wrap";
 
         box.textContent =
-            "ADMIN ACCESS DENIED\n\n" + error.message;
+            t("accessDenied") + "\n\n" + error.message;
 
         document.body.append(box);
     }
