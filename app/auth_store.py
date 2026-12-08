@@ -97,8 +97,14 @@ class AuthStore:
                 CREATE INDEX IF NOT EXISTS idx_sessions_user
                 ON sessions(user_id);
 
+                CREATE INDEX IF NOT EXISTS idx_sessions_expires
+                ON sessions(expires_at);
+
                 CREATE INDEX IF NOT EXISTS idx_users_username
                 ON users(username);
+
+                CREATE INDEX IF NOT EXISTS idx_users_expires
+                ON users(expires_at);
             """)
 
             columns = {
@@ -125,6 +131,7 @@ class AuthStore:
 
             # Purge expired licenses and their sessions atomically; protected account is never purged.
             db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
+            db.execute("DELETE FROM sessions WHERE expires_at <= ?", (self._now(),))
 
             # Enforce permanent protection on the reserved account.
             # This does not recreate the account or change its password.
@@ -136,6 +143,22 @@ class AuthStore:
                     revoked = 0
                 WHERE username = ? COLLATE NOCASE
             """, (PROTECTED_USERNAME,))
+
+    def purge_expired(self) -> dict:
+        now = self._now()
+        with self._connect() as db:
+            expired_users = db.execute(
+                "DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?",
+                (now,),
+            ).rowcount
+            expired_sessions = db.execute(
+                "DELETE FROM sessions WHERE expires_at <= ?",
+                (now,),
+            ).rowcount
+        return {
+            "users_deleted": max(0, int(expired_users or 0)),
+            "sessions_deleted": max(0, int(expired_sessions or 0)),
+        }
 
     def _generate_credentials(self):
         password = secrets.token_urlsafe(18)
