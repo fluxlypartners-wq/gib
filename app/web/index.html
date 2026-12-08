@@ -189,7 +189,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
 
   <div id="reportPanel" class="panel hidden">
-   <div class="section-title" data-i18n="injuryReport">Injury Report</div>
+   <div class="section-title" id="matchInjuryTitle">MATCH INJURY CENTER</div><div class="status" id="matchInjuryMeta">Injuries for both teams in this fixture</div>
    <div id="reportContent" class="report"></div>
    <button class="primary hidden" id="publishButton" data-i18n="publish">PUBLISH TO TELEGRAM CHANNEL</button>
    <div id="publishMessage" class="message"></div>
@@ -467,7 +467,7 @@ let isAdmin=false;
 let allGames=[];
 let allInjuries=[];
 let activeDataTab="matches";
-let injuryPollTimer=null;
+let injuryPollTimer=null;\nlet matchReportPollTimer=null;
 let adminChecked=false;
 
 // ==================================================
@@ -848,27 +848,31 @@ document.getElementById("injuryLeagueFilter").addEventListener("change",renderIn
 
 async function selectGame(game,card){
  selectedFixture=game;
-
- document.querySelectorAll(".game").forEach(item=>{
-  item.classList.remove("selected");
- });
-
+ if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
+ document.querySelectorAll(".game").forEach(item=>item.classList.remove("selected"));
  card.classList.add("selected");
  reportPanel.classList.remove("hidden");
+ document.getElementById("matchInjuryTitle").textContent=game.away+" @ "+game.home+" · INJURY CENTER";
+ document.getElementById("matchInjuryMeta").textContent=game.league+" · Injuries reported for both participating teams";
  reportContent.textContent=t("loadingReport");
  publishMessage.textContent="";
  publishMessage.classList.remove("success");
-
  publishButton.classList.toggle("hidden",!isAdmin);
-
+ await loadSelectedMatchReport(game.id);
+}
+async function loadSelectedMatchReport(fixtureId){
  try{
-  const report=await apiRequest(
-   "/api/report/"+encodeURIComponent(game.id)
-  );
+  const report=await apiRequest("/api/report/"+encodeURIComponent(fixtureId));
+  if(!selectedFixture||String(selectedFixture.id)!==String(fixtureId))return;
   reportContent.textContent=report.text||t("noReport");
- }catch(error){
-  reportContent.textContent=error.message;
- }
+  document.getElementById("matchInjuryMeta").textContent=
+   report.loading?"Collecting the first injury snapshot in the background…":
+   report.stale?"Showing saved injury data · background refresh in progress":
+   "Cached match-specific injury report · "+(report.injuries?.length||0)+" reported player(s)";
+  if(report.loading&&selectedFixture&&String(selectedFixture.id)===String(fixtureId)){
+   matchReportPollTimer=setTimeout(()=>loadSelectedMatchReport(fixtureId),4000);
+  }
+ }catch(error){reportContent.textContent=error.message;}
 }
 
 // ==================================================
