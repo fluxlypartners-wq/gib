@@ -798,9 +798,18 @@ async def build_report(
         team = row.get("team") if isinstance(row.get("team"), dict) else {}
         team_id = str(team.get("id") or "").strip()
         team_name = str(team.get("name") or "").strip().casefold()
+        normalized_participants = {
+            flashscore._normalize_team_name(name) for name in participating_team_names if name
+        }
+        normalized_team = flashscore._normalize_team_name(team_name)
+        flashscore_name_match = (
+            row.get("_source") == "Flashscore"
+            and normalized_team
+            and normalized_team in normalized_participants
+        )
         if (team_id and team_id in participating_team_ids) or (
             team_name in participating_team_names and (not team_id or row.get("_source") == "Flashscore")
-        ):
+        ) or flashscore_name_match:
             match_injuries.append(row)
 
     report_text = format_injury_report(fixture, match_injuries, language)

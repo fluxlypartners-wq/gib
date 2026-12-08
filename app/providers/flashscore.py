@@ -193,21 +193,51 @@ class FlashscoreBasketballProvider:
 
     @staticmethod
     def _team(record: dict, side: str) -> dict:
+        teams = record.get("teams") if isinstance(record.get("teams"), dict) else {}
         candidates = (
             record.get(f"{side}Team"),
+            record.get(f"{side}team"),
             record.get(side),
-            (record.get("teams") or {}).get(side) if isinstance(record.get("teams"), dict) else None,
+            teams.get(side),
+            teams.get("home" if side == "home" else "away"),
         )
         for candidate in candidates:
             if isinstance(candidate, dict):
                 return candidate
             if isinstance(candidate, str) and candidate.strip():
-                return {"name": candidate.strip(), "id": record.get(f"{side}Id")}
-        return {}
+                return {"name": candidate.strip(), "id": record.get(f"{side}Id") or record.get(f"{side}TeamId")}
+        name = record.get(f"{side}TeamName") or record.get(f"{side}_name") or record.get(f"{side}Name")
+        team_id = record.get(f"{side}TeamId") or record.get(f"{side}_id") or record.get(f"{side}Id")
+        return {"name": str(name or "").strip(), "id": team_id}
 
     @staticmethod
     def _team_name(team: dict) -> str:
-        return str(team.get("name") or team.get("title") or team.get("teamName") or "").strip()
+        return str(
+            team.get("name") or team.get("title") or team.get("teamName")
+            or team.get("participantName") or team.get("shortName") or ""
+        ).strip()
+
+    @staticmethod
+    def _normalize_team_name(value: str) -> str:
+        # Ignore punctuation/spacing differences (e.g. "Olimpia Milano" vs "Olimpia-Milano").
+        import re
+        return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
+    @classmethod
+    def _same_match(cls, fixture: dict, record: dict) -> bool:
+        home = cls._normalize_team_name(fixture.get("home") or "")
+        away = cls._normalize_team_name(fixture.get("away") or "")
+        record_home, record_away = cls._match_key(record)
+        record_home = cls._normalize_team_name(record_home)
+        record_away = cls._normalize_team_name(record_away)
+        if not all((home, away, record_home, record_away)):
+            return False
+        same_pair = (home == record_home and away == record_away) or (home == record_away and away == record_home)
+        if not same_pair:
+            return False
+        # Team pairing is authoritative: provider competition labels often differ
+        # from SportsAPI's labels (sponsor names, abbreviations, translations).
+        return True
 
     @classmethod
     def _missing_rows(cls, record: dict) -> list[dict]:
@@ -233,14 +263,18 @@ class FlashscoreBasketballProvider:
                 continue
             player = item.get("player") if isinstance(item.get("player"), dict) else item
             team = item.get("team") if isinstance(item.get("team"), dict) else inferred_team
-            player_name = player.get("name") or player.get("title") or item.get("playerName")
+            player_name = (
+                player.get("name") or player.get("title") or player.get("playerName")
+                or item.get("playerName") or item.get("name")
+            )
             if not player_name:
                 continue
+            item_team = item.get("teamName") or item.get("team_name")
             rows.append({
-                "player": {"id": player.get("id"), "name": str(player_name)},
-                "team": {"id": team.get("id"), "name": cls._team_name(team) or str(item.get("teamName") or "Unknown team")},
-                "status": str(item.get("status") or item.get("availability") or item.get("type") or "Reported"),
-                "reason": str(item.get("reason") or item.get("description") or item.get("detail") or ""),
+                "player": {"id": player.get("id") or item.get("playerId"), "name": str(player_name)},
+                "team": {"id": team.get("id") or item.get("teamId"), "name": cls._team_name(team) or str(item_team or "Unknown team")},
+                "status": str(item.get("status") or item.get("availability") or item.get("type") or player.get("status") or "Reported"),
+                "reason": str(item.get("reason") or item.get("description") or item.get("detail") or player.get("reason") or ""),
                 "since": item.get("since") or item.get("date"),
                 "_league_name": str(record.get("competition") or record.get("league") or "Unknown league"),
                 "_league_id": record.get("competitionId") or record.get("leagueId"),
@@ -256,14 +290,8 @@ class FlashscoreBasketballProvider:
 
     async def match_record_for_fixture(self, fixture: dict) -> dict | None:
         records, _meta = await self.get_snapshot()
-        home = str(fixture.get("home") or "").strip().casefold()
-        away = str(fixture.get("away") or "").strip().casefold()
         for record in records:
-            record_home, record_away = self._match_key(record)
-            if record_home and record_away and (
-                (home == record_home and away == record_away)
-                or (home == record_away and away == record_home)
-            ):
+            if self._same_match(fixture, record):
                 return record
         return None
 

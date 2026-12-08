@@ -91,6 +91,21 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+
+    def test_matches_team_names_across_punctuation_and_provider_fields(self):
+        fixture = {"home": "Olimpia Milano", "away": "Real Madrid", "league": "EuroLeague"}
+        record = {
+            "sport": "basketball",
+            "competition": "EuroLeague Men",
+            "homeTeamName": "Olimpia-Milano",
+            "awayTeam": {"name": "Real Madrid"},
+            "missingPlayers": {"home": [{"playerName": "Test Player", "status": "Out", "teamId": "home-1"}]},
+        }
+        self.assertTrue(FlashscoreBasketballProvider._same_match(fixture, record))
+        rows = FlashscoreBasketballProvider._missing_rows(record)
+        self.assertEqual(rows[0]["player"]["name"], "Test Player")
+        self.assertEqual(rows[0]["team"]["name"], "Olimpia-Milano")
+
     def test_disabled_without_apify_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
         self.assertFalse(provider.enabled)
