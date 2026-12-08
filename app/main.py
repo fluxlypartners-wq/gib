@@ -33,7 +33,6 @@ import uvicorn
 
 from app.auth_store import AuthStore
 from app.config import load_settings
-from app.providers.sportsapi import SportsAPI, SportsAPIError
 from app.providers.flashscore import FlashscoreBasketballProvider
 
 
@@ -89,7 +88,6 @@ for _handler in logging.getLogger().handlers:
 TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
-sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60, database_path=str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 flashscore = FlashscoreBasketballProvider(settings.apify_api_token, str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -576,68 +574,41 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
         cached_data = fixture_cache["data"]
         if not force_refresh and cached_data is not None and fixture_cache["expires"] > now:
             return cached_data
-
-        local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
-        try:
-            if flashscore.enabled:
-                # Flashscore is the primary fixture source. IDs from this feed are
-                # retained end-to-end so match reports never depend on SportsAPI IDs.
-                fixtures = await flashscore.get_fixtures(local_date=local_date)
-                _records, snapshot_meta = await flashscore.get_snapshot()
-                pagination = {
-                    "pages": 1 if fixtures else 0,
-                    "total": len(fixtures),
-                    "complete": bool(fixtures) and not snapshot_meta.get("stale", True),
-                    "stale": bool(snapshot_meta.get("stale", True)),
-                    "source": "Flashscore",
-                    "fetched_at": snapshot_meta.get("fetched_at"),
-                }
-            else:
-                result = await sports.get_basketball_fixtures(
-                    local_date=local_date,
-                    timezone_name=settings.timezone,
-                    max_pages=settings.max_fixture_pages,
-                )
-                if not isinstance(result, tuple) or len(result) != 2:
-                    raise SportsAPIError("Unexpected fixtures response contract.")
-                raw_fixtures, pagination = result
-                pagination = pagination if isinstance(pagination, dict) else {}
-                fixtures = []
-                for item in raw_fixtures if isinstance(raw_fixtures, list) else []:
-                    if not isinstance(item, dict):
-                        continue
-                    league = item.get("league")
-                    if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
-                        continue
-                    fixtures.append(normalize_fixture(item))
-        except Exception as exc:
+        if not flashscore.enabled:
             if cached_data is not None:
-                logger.warning("Primary fixture refresh failed; serving last cached snapshot: %s", exc)
                 fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
                 fixture_cache["expires"] = now + 30
                 return cached_data
-            logger.exception("Fixture provider failed.")
-            raise SportsAPIError("Flashscore fixture feed is unavailable.") from exc
-
-        normalized = [item for item in fixtures if isinstance(item, dict) and item.get("id")]
-        normalized.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
+            raise RuntimeError("APIFY_API_TOKEN is required for the Flashscore basketball feed.")
+        local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
-            pages_loaded = max(0, int(pagination.get("pages") or 0))
-        except (TypeError, ValueError):
-            pages_loaded = 0
+            fixtures = await flashscore.get_fixtures(local_date=local_date)
+            _records, snapshot_meta = await flashscore.get_snapshot()
+            pagination = {
+                "pages": 1 if fixtures else 0,
+                "total": len(fixtures),
+                "complete": bool(fixtures) and not snapshot_meta.get("stale", True),
+                "stale": bool(snapshot_meta.get("stale", True)),
+                "source": "Flashscore",
+                "fetched_at": snapshot_meta.get("fetched_at"),
+            }
+        except Exception as exc:
+            if cached_data is not None:
+                logger.warning("Flashscore fixture refresh failed; serving last cached snapshot: %s", exc)
+                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
+                fixture_cache["expires"] = now + 30
+                return cached_data
+            logger.exception("Flashscore fixture feed failed.")
+            raise RuntimeError("Flashscore fixture feed is unavailable.") from exc
+
+        fixtures = [item for item in fixtures if isinstance(item, dict) and item.get("id")]
+        fixtures.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
         fixture_cache.update({
-            "data": normalized,
+            "data": fixtures,
             "expires": now + CACHE_SECONDS,
-            "pagination": {
-                "pages": pages_loaded,
-                "total": pagination.get("total", len(normalized)),
-                "complete": pagination.get("complete") is True,
-                "stale": bool(pagination.get("stale", False)),
-                "source": pagination.get("source") or ("SportsAPI" if not flashscore.enabled else "Flashscore"),
-                "fetched_at": pagination.get("fetched_at"),
-            },
+            "pagination": pagination,
         })
-        return normalized
+        return fixtures
 
 
 # --------------------------------------------------
@@ -721,18 +692,6 @@ def format_injury_report(
 # BUILD REPORT FOR SELECTED MATCH
 # --------------------------------------------------
 
-async def _refresh_match_injury_cache(league_id: int, league_name: str):
-    try:
-        await sports.refresh_league_injuries(league_id, league_name)
-        match_injury_refresh_failures.pop(league_id, None)
-    except Exception as exc:
-        # Avoid hammering the provider when a league endpoint is unavailable.
-        match_injury_refresh_failures[league_id] = time.time() + 60
-        logger.warning("Background injury refresh failed for league %s: %s", league_id, exc)
-    finally:
-        match_injury_refresh_tasks.pop(league_id, None)
-
-
 async def build_report(
     fixture_id: str,
     language: str = "en",
@@ -741,7 +700,7 @@ async def build_report(
     language = normalize_language(language)
     try:
         fixtures = await get_today_fixtures()
-    except SportsAPIError as exc:
+    except Exception as exc:
         logger.warning("Report fixtures unavailable: %s", exc)
         raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
@@ -986,9 +945,6 @@ async def games(
     try:
         fixtures = await get_today_fixtures(force_refresh=refresh)
 
-    except SportsAPIError as exc:
-        logger.warning("Fixture API error: %s", exc)
-        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
     except Exception:
         logger.exception("Unexpected error while preparing fixtures.")
         raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
@@ -1587,7 +1543,6 @@ async def post_shutdown(application: Application):
         except Exception:
             logger.exception("HTTP server task exited with an error during shutdown.")
 
-    await sports.close()
     await flashscore.close()
 
 
