@@ -120,10 +120,15 @@ class FlashscoreBasketballProvider:
     async def get_snapshot(self) -> tuple[list[dict], dict]:
         if not self.database_path or not os.path.exists(self.database_path):
             return [], {"fetched_at": None, "count": 0, "stale": True}
-        async with aiosqlite.connect(self.database_path, timeout=30) as db:
-            row = await (await db.execute(
-                "SELECT payload, fetched_at, item_count FROM flashscore_basketball_snapshot WHERE snapshot_key='latest'"
-            )).fetchone()
+        try:
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                row = await (await db.execute(
+                    "SELECT payload, fetched_at, item_count FROM flashscore_basketball_snapshot WHERE snapshot_key='latest'"
+                )).fetchone()
+        except aiosqlite.OperationalError as exc:
+            if "no such table" in str(exc).casefold():
+                return [], {"fetched_at": None, "count": 0, "stale": True}
+            raise
         if not row:
             return [], {"fetched_at": None, "count": 0, "stale": True}
         try:
