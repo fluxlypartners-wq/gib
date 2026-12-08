@@ -51,6 +51,22 @@ class GeneratedAccountTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ?", (account["account_id"],)).fetchone()[0], 0)
         self.assertIsNone(self.store.authenticate(token))
 
+    def test_periodic_purge_deletes_expired_accounts_and_sessions(self):
+        expired = self.store.create_generated_account("expired_user", 3)
+        active = self.store.create_generated_account("active_user", 3)
+        self.store.login(expired["username"], expired["password"], access_key=expired["user_id_key"])
+        self.store.login(active["username"], active["password"], access_key=active["user_id_key"])
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("UPDATE users SET expires_at = 1 WHERE id = ?", (expired["account_id"],))
+            db.execute("UPDATE sessions SET expires_at = 1 WHERE user_id = ?", (active["account_id"],))
+        result = self.store.purge_expired()
+        self.assertEqual(result["users_deleted"], 1)
+        self.assertEqual(result["sessions_deleted"], 1)
+        with sqlite3.connect(self.db_path) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE id = ?", (expired["account_id"],)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE id = ?", (active["account_id"],)).fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
+
     def test_password_change_revokes_sessions_and_keeps_user_key(self):
         account = self.store.create_generated_account("password_change", 3)
         token = self.store.login(account["username"], account["password"], access_key=account["user_id_key"])
