@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def _int_setting(name: str, default: int, minimum: int, maximum: int) -> int:
@@ -52,6 +53,10 @@ def load_settings() -> Settings:
 
     # Railway currently uses DISPLAY_TIMEZONE; TIMEZONE remains supported locally.
     timezone_name = os.getenv("DISPLAY_TIMEZONE") or os.getenv("TIMEZONE") or "Europe/Warsaw"
+    try:
+        ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise RuntimeError("DISPLAY_TIMEZONE/TIMEZONE must be a valid IANA timezone.") from exc
     return Settings(
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
         telegram_admin_id=admin_id,
