@@ -475,7 +475,7 @@ class AuthStore:
 
                 user = db.execute(
                     """
-                    SELECT id, username, activated_at, protected
+                    SELECT id, username, activated_at, protected, access_key_hash
                     FROM users
                     WHERE username = ? COLLATE NOCASE
                     """,
@@ -493,6 +493,9 @@ class AuthStore:
 
                 new_activation_code = None
                 new_activation_hash = None
+                new_user_id_key = None
+                if user["access_key_hash"]:
+                    new_user_id_key = "SI-" + secrets.token_urlsafe(18).replace("-", "").replace("_", "").upper()
 
                 if user["activated_at"] is None:
                     new_activation_code = (
@@ -508,36 +511,24 @@ class AuthStore:
                         )
                     )
 
-                if new_activation_code is not None:
-                    db.execute(
-                        """
-                        UPDATE users
-                        SET password_salt = ?,
-                            password_hash = ?,
-                            activation_hash = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            salt.hex(),
-                            password_hash,
-                            new_activation_hash,
-                            user["id"],
-                        ),
-                    )
-                else:
-                    db.execute(
-                        """
-                        UPDATE users
-                        SET password_salt = ?,
-                            password_hash = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            salt.hex(),
-                            password_hash,
-                            user["id"],
-                        ),
-                    )
+                db.execute(
+                    """
+                    UPDATE users
+                    SET password_salt = ?,
+                        password_hash = ?,
+                        activation_hash = CASE WHEN activated_at IS NULL THEN ? ELSE activation_hash END,
+                        access_key_hash = CASE WHEN ? IS NOT NULL THEN ? ELSE access_key_hash END
+                    WHERE id = ?
+                    """,
+                    (
+                        salt.hex(),
+                        password_hash,
+                        new_activation_hash,
+                        new_user_id_key,
+                        self._hash_value(new_user_id_key) if new_user_id_key else None,
+                        user["id"],
+                    ),
+                )
 
                 db.execute(
                     "DELETE FROM sessions WHERE user_id = ?",
@@ -551,9 +542,11 @@ class AuthStore:
                 raise
 
         return {
+            "account_id": user["id"],
             "username": user["username"],
             "password": new_password,
             "activation_code": new_activation_code,
+            "user_id_key": new_user_id_key,
         }
 
     def login(
