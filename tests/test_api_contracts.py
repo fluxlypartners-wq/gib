@@ -264,16 +264,20 @@ class ApiContractTests(unittest.TestCase):
             {"player": {"name": "Away Player"}, "team": {"id": 1, "name": "Away"}, "status": "questionable"},
         ]
         original_fixtures = app_main.get_today_fixtures
-        original_sports = app_main.sports
+        original_flashscore = app_main.flashscore
         async def fake_fixtures():
             return [fixture]
         app_main.get_today_fixtures = fake_fixtures
-        app_main.sports = SimpleNamespace(get_cached_league_injuries=lambda _league_id: (rows, True))
+        app_main.flashscore = SimpleNamespace(
+            injuries_for_fixtures=AsyncMock(return_value=rows),
+            details_for_fixture=AsyncMock(return_value={"lineups": None, "predicted_lineups": None, "details_status": "ok"}),
+            _normalize_team_name=original_flashscore._normalize_team_name,
+        )
         try:
             result = asyncio.run(app_main.build_report("771", "en"))
         finally:
             app_main.get_today_fixtures = original_fixtures
-            app_main.sports = original_sports
+            app_main.flashscore = original_flashscore
         self.assertEqual(
             [item["player"]["name"] for item in result["injuries"]],
             ["Correct Team Player", "Away Player"],
