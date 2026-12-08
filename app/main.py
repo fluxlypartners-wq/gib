@@ -87,7 +87,7 @@ for _handler in logging.getLogger().handlers:
 TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
-sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60)
+sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60, database_path=str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
