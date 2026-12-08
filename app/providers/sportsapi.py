@@ -1,7 +1,10 @@
 
 import asyncio
 import email.utils
+import json
+import sqlite3
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
@@ -19,7 +22,7 @@ class SportsAPIError(RuntimeError):
 
 
 class SportsAPI:
-    def __init__(self, api_key: str, concurrency: int = 1, cache_seconds: int = 300):
+    def __init__(self, api_key: str, concurrency: int = 1, cache_seconds: int = 300, database_path: str | None = None):
         self.client = httpx.AsyncClient(
             base_url=BASE_URL,
             timeout=httpx.Timeout(30.0, connect=10.0),
@@ -35,6 +38,77 @@ class SportsAPI:
         self.cache_seconds = max(30, int(cache_seconds))
         self.injury_cache: dict[int, tuple[float, list[dict]]] = {}
         self.injury_cache_lock = asyncio.Lock()
+        self.injury_database_path = database_path
+        if self.injury_database_path:
+            self._init_injury_database()
+
+    def _init_injury_database(self):
+        path = Path(self.injury_database_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(path) as connection:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS league_injuries (
+                    league_id INTEGER PRIMARY KEY,
+                    league_name TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    fetched_at REAL NOT NULL
+                )
+            """)
+            connection.commit()
+
+        # Restore the last known payloads after a Railway restart. Freshness
+        # is evaluated separately so stale data can still be shown immediately.
+        with sqlite3.connect(path) as connection:
+            records = connection.execute(
+                "SELECT league_id, league_name, payload, fetched_at FROM league_injuries"
+            ).fetchall()
+        now = time.time()
+        for league_id, league_name, payload, fetched_at in records:
+            try:
+                items = json.loads(payload)
+                if not isinstance(items, list):
+                    continue
+                self.injury_cache[int(league_id)] = (
+                    time.monotonic() + max(0, self.cache_seconds - (now - float(fetched_at))),
+                    [{**item, "_league_id": int(league_id), "_league_name": league_name} for item in items if isinstance(item, dict)]
+                )
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+
+    def _persist_league_injuries(self, league_id: int, league_name: str, items: list[dict]):
+        if not self.injury_database_path:
+            return
+        with sqlite3.connect(self.injury_database_path) as connection:
+            connection.execute(
+                """INSERT INTO league_injuries(league_id, league_name, payload, fetched_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(league_id) DO UPDATE SET
+                     league_name=excluded.league_name,
+                     payload=excluded.payload,
+                     fetched_at=excluded.fetched_at""",
+                (int(league_id), str(league_name), json.dumps(items, ensure_ascii=False), time.time())
+            )
+            connection.commit()
+
+    def get_cached_league_injuries(self, league_id: int):
+        cached = self.injury_cache.get(int(league_id))
+        if cached:
+            return [dict(item) for item in cached[1]], cached[0] > time.monotonic()
+        return None, False
+
+    async def refresh_league_injuries(self, league_id: int, league_name: str = ""):
+        async with self.injury_cache_lock:
+            cached = self.injury_cache.get(int(league_id))
+            if cached and cached[0] > time.monotonic():
+                return [dict(item) for item in cached[1]]
+            items = await self.get_league_injuries(int(league_id))
+            safe_items = [
+                {**item, "_league_id": int(league_id), "_league_name": league_name or f"League {league_id}"}
+                for item in items if isinstance(item, dict)
+            ]
+            self.injury_cache[int(league_id)] = (time.monotonic() + self.cache_seconds, safe_items)
+            await asyncio.to_thread(self._persist_league_injuries, int(league_id), league_name or f"League {league_id}", safe_items)
+            return [dict(item) for item in safe_items]
 
     async def close(self):
         await self.client.aclose()
@@ -248,7 +322,6 @@ class SportsAPI:
         fixtures: list[dict]
     ):
         leagues = {}
-
         for fixture in fixtures:
             if not isinstance(fixture, dict):
                 continue
@@ -263,36 +336,43 @@ class SportsAPI:
 
         rows = []
         errors = []
-
-        # One shared league cache prevents reports and the injury index from
-        # refetching the same league during the configured refresh window.
-        async with self.injury_cache_lock:
-            for league_id, league in leagues.items():
-                try:
-                    cached = self.injury_cache.get(league_id)
-                    if cached and cached[0] > time.monotonic():
-                        items = [dict(item) for item in cached[1]]
-                    else:
-                        items = await self.get_league_injuries(league_id)
-                        safe_items = []
-                        for item in items:
-                            if isinstance(item, dict):
-                                safe_items.append({
-                                    **item,
-                                    "_league_id": league_id,
-                                    "_league_name": league.get("name") or f"League {league_id}",
-                                })
-                        self.injury_cache[league_id] = (time.monotonic() + self.cache_seconds, safe_items)
-                        items = [dict(item) for item in safe_items]
-
-                    for item in items:
-                        if isinstance(item, dict):
-                            item["_league_id"] = league_id
-                            item["_league_name"] = league.get("name") or item.get("_league_name") or f"League {league_id}"
-                            rows.append(item)
-                except Exception as exc:
-                    errors.append((league_id, str(exc)))
-                    if "429" in str(exc):
-                        break
+        # Refresh one league at a time, releasing the lock between leagues.
+        # This lets a selected-match request use the same queue and reuse
+        # its league cache without waiting for the entire index batch.
+        league_items = list(leagues.items())
+        for index, (league_id, league) in enumerate(league_items):
+            try:
+                items = await self.refresh_league_injuries(
+                    league_id,
+                    league.get("name") or f"League {league_id}",
+                )
+                rows.extend(dict(item) for item in items if isinstance(item, dict))
+            except Exception as exc:
+                message = str(exc)
+                errors.append((league_id, message))
+                # Keep the last known report visible if a refresh fails.
+                # The coverage status remains an error, so stale data is
+                # never presented as a fresh provider confirmation.
+                cached_items, _cache_fresh = self.get_cached_league_injuries(league_id)
+                if cached_items:
+                    rows.extend(dict(item) for item in cached_items if isinstance(item, dict))
+                # A monthly quota exhaustion is account-wide: do not spend
+                # more requests. Mark every remaining league as unqueried,
+                # never as an empty injury report.
+                if "Monthly API quota exhausted" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: monthly API quota exhausted before this league was checked."))
+                    break
+                if "API key rejected" in message or "Endpoint/plan access denied" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: account-level API authentication or plan access failure."))
+                    break
+                # A persistent transient rate limit should pause this batch,
+                # but it must not make later leagues look like successful
+                # empty reports.
+                if "Rate limit (429)" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: provider rate limit prevented this league from being checked."))
+                    break
 
         return rows, len(leagues), errors
