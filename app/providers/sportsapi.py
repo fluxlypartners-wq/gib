@@ -22,7 +22,7 @@ class SportsAPIError(RuntimeError):
 
 
 class SportsAPI:
-    def __init__(self, api_key: str, concurrency: int = 1, cache_seconds: int = 300, database_path: str = "/data/injuries.sqlite3"):
+    def __init__(self, api_key: str, concurrency: int = 1, cache_seconds: int = 300, database_path: str | None = None):
         self.client = httpx.AsyncClient(
             base_url=BASE_URL,
             timeout=httpx.Timeout(30.0, connect=10.0),
@@ -39,7 +39,8 @@ class SportsAPI:
         self.injury_cache: dict[int, tuple[float, list[dict]]] = {}
         self.injury_cache_lock = asyncio.Lock()
         self.injury_database_path = database_path
-        self._init_injury_database()
+        if self.injury_database_path:
+            self._init_injury_database()
 
     def _init_injury_database(self):
         path = Path(self.injury_database_path)
@@ -75,6 +76,8 @@ class SportsAPI:
                 continue
 
     def _persist_league_injuries(self, league_id: int, league_name: str, items: list[dict]):
+        if not self.injury_database_path:
+            return
         with sqlite3.connect(self.injury_database_path) as connection:
             connection.execute(
                 """INSERT INTO league_injuries(league_id, league_name, payload, fetched_at)
