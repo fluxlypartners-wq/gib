@@ -308,6 +308,7 @@ api = FastAPI(title="Sports Injury Report API")
 telegram_app = None
 web_server = None
 web_task = None
+startup_ready = False
 
 
 # --------------------------------------------------
@@ -806,6 +807,13 @@ async def admin_page():
 @api.get("/healthz")
 async def health():
     return {"status": "ok"}
+
+
+@api.get("/readyz")
+async def readiness():
+    if not startup_ready or web_server is None or not web_server.started:
+        raise HTTPException(status_code=503, detail="Service is starting.")
+    return {"status": "ready"}
 
 
 # --------------------------------------------------
@@ -1376,7 +1384,7 @@ async def myid_command(
 
 async def post_init(application: Application):
 
-    global web_server, web_task
+    global web_server, web_task, startup_ready
 
     await auth.init()
 
@@ -1388,14 +1396,25 @@ async def post_init(application: Application):
     )
 
     web_server = uvicorn.Server(config)
-
     web_task = asyncio.create_task(web_server.serve())
+
+    # Do not let Telegram polling start while the HTTP application is still booting.
+    for _ in range(100):
+        if web_server.started:
+            break
+        if web_task.done():
+            await web_task
+            raise RuntimeError("HTTP server exited during startup.")
+        await asyncio.sleep(0.1)
+    if not web_server.started:
+        raise RuntimeError("HTTP server did not become ready within 10 seconds.")
 
     await application.bot.set_my_commands([
         BotCommand("start", "Open the injury dashboard"),
         BotCommand("myid", "Show your Telegram ID"),
     ])
 
+    startup_ready = True
     logger.info("Bot and web server initialized.")
     logger.info(
         "Configured admin Telegram ID: %s",
@@ -1409,13 +1428,25 @@ async def post_init(application: Application):
 
 async def post_shutdown(application: Application):
 
-    global web_server, web_task
+    global web_server, web_task, startup_ready, injury_index_task
+    startup_ready = False
+
+    if injury_index_task is not None and not injury_index_task.done():
+        injury_index_task.cancel()
+        try:
+            await injury_index_task
+        except asyncio.CancelledError:
+            pass
+        injury_index_task = None
 
     if web_server:
         web_server.should_exit = True
 
     if web_task:
-        await web_task
+        try:
+            await web_task
+        except asyncio.CancelledError:
+            pass
 
     await sports.close()
 
