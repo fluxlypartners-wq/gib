@@ -319,7 +319,6 @@ class SportsAPI:
         fixtures: list[dict]
     ):
         leagues = {}
-
         for fixture in fixtures:
             if not isinstance(fixture, dict):
                 continue
@@ -334,33 +333,19 @@ class SportsAPI:
 
         rows = []
         errors = []
-
-        # One shared league cache prevents reports and the injury index from
-        # refetching the same league during the configured refresh window.
-        async with self.injury_cache_lock:
-            for league_id, league in leagues.items():
-                try:
-                    cached = self.injury_cache.get(league_id)
-                    if cached and cached[0] > time.monotonic():
-                        items = [dict(item) for item in cached[1]]
-                    else:
-                        items = await self.get_league_injuries(league_id)
-                        safe_items = [
-                            {**item, "_league_id": league_id, "_league_name": league.get("name") or f"League {league_id}"}
-                            for item in items if isinstance(item, dict)
-                        ]
-                        self.injury_cache[league_id] = (time.monotonic() + self.cache_seconds, safe_items)
-                        await asyncio.to_thread(self._persist_league_injuries, league_id, league.get("name") or f"League {league_id}", safe_items)
-                        items = [dict(item) for item in safe_items]
-
-                    for item in items:
-                        if isinstance(item, dict):
-                            item["_league_id"] = league_id
-                            item["_league_name"] = league.get("name") or item.get("_league_name") or f"League {league_id}"
-                            rows.append(item)
-                except Exception as exc:
-                    errors.append((league_id, str(exc)))
-                    if "429" in str(exc):
-                        break
+        # Refresh one league at a time, releasing the lock between leagues.
+        # This lets a selected-match request use the same queue and reuse
+        # its league cache without waiting for the entire index batch.
+        for league_id, league in leagues.items():
+            try:
+                items = await self.refresh_league_injuries(
+                    league_id,
+                    league.get("name") or f"League {league_id}",
+                )
+                rows.extend(dict(item) for item in items if isinstance(item, dict))
+            except Exception as exc:
+                errors.append((league_id, str(exc)))
+                if "429" in str(exc):
+                    break
 
         return rows, len(leagues), errors
