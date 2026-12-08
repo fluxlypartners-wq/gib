@@ -339,7 +339,8 @@ class SportsAPI:
         # Refresh one league at a time, releasing the lock between leagues.
         # This lets a selected-match request use the same queue and reuse
         # its league cache without waiting for the entire index batch.
-        for league_id, league in leagues.items():
+        league_items = list(leagues.items())
+        for index, (league_id, league) in enumerate(league_items):
             try:
                 items = await self.refresh_league_injuries(
                     league_id,
@@ -347,8 +348,21 @@ class SportsAPI:
                 )
                 rows.extend(dict(item) for item in items if isinstance(item, dict))
             except Exception as exc:
-                errors.append((league_id, str(exc)))
-                if "429" in str(exc):
+                message = str(exc)
+                errors.append((league_id, message))
+                # A monthly quota exhaustion is account-wide: do not spend
+                # more requests. Mark every remaining league as unqueried,
+                # never as an empty injury report.
+                if "Monthly API quota exhausted" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: monthly API quota exhausted before this league was checked."))
+                    break
+                # A persistent transient rate limit should pause this batch,
+                # but it must not make later leagues look like successful
+                # empty reports.
+                if "Rate limit (429)" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: provider rate limit prevented this league from being checked."))
                     break
 
         return rows, len(leagues), errors
