@@ -478,6 +478,7 @@ let allInjuries=[];
 let activeDataTab="matches";
 let injuryPollTimer=null;
 let matchReportPollTimer=null;
+let matchReportLoadedFor=null;
 let adminChecked=false;
 
 // ==================================================
@@ -789,9 +790,9 @@ function renderGames(){
   }
   gamesList.append(card);
  });
- if(selectedFixture){
+ if(selectedFixture&&matchReportLoadedFor!==String(selectedFixture.id)){
   const selectedCard=[...gamesList.querySelectorAll(".game")].find(card=>card.dataset.id===String(selectedFixture.id));
-  if(selectedCard)loadSelectedMatchReport(selectedFixture.id);
+  if(selectedCard){matchReportLoadedFor=String(selectedFixture.id);loadSelectedMatchReport(selectedFixture.id);}
  }
 }
 async function loadGames(forceRefresh=false){
@@ -868,12 +869,14 @@ document.getElementById("injuryLeagueFilter").addEventListener("change",renderIn
 async function selectGame(game,card){
  if(selectedFixture&&String(selectedFixture.id)===String(game.id)){
   selectedFixture=null;
+  matchReportLoadedFor=null;
   if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
   renderGames();
   reportPanel.classList.add("hidden");
   return;
  }
  selectedFixture=game;
+ matchReportLoadedFor=null;
  if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
  reportPanel.classList.remove("hidden");
  document.getElementById("matchInjuryTitle").textContent=game.away+" @ "+game.home+" · INJURY CENTER";
@@ -901,7 +904,7 @@ function renderExpandedMatch(report,fixtureId){
   const node=document.createElement("div");node.className="match-no-injuries";node.textContent="The provider did not return injury data. Player availability is unconfirmed.";details.append(node);return;
  }
  const injuries=Array.isArray(report.injuries)?report.injuries:[];
- for(const [teamKey,teamName] of [["away",selectedFixture.away],["home",selectedFixture.home]]){
+ for(const teamName of [selectedFixture.away,selectedFixture.home]){
   const heading=document.createElement("div");heading.className="match-team-title";heading.textContent=teamName.toUpperCase();details.append(heading);
   const rows=injuries.filter(item=>String(item.team?.name||"").trim().toLowerCase()===String(teamName).trim().toLowerCase());
   if(!rows.length){const empty=document.createElement("div");empty.className="match-no-injuries";empty.textContent="No injury records returned for this team.";details.append(empty);continue;}
