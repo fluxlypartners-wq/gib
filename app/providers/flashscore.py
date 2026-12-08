@@ -47,6 +47,26 @@ class FlashscoreBasketballProvider:
     async def close(self):
         return None
 
+    def _build_actor_input(self) -> dict:
+        return {
+            "sports": ["basketball"],
+            # Apify actor schema declares days as string[], not integer[].
+            "days": ["0", "1"],
+            "timezone": os.getenv("DISPLAY_TIMEZONE", "Europe/Warsaw"),
+            "includeLineups": True,
+            "includeMissingPlayers": True,
+            "includeIncidents": False,
+            "includeStatistics": False,
+            "includeOdds": False,
+            "includeH2H": False,
+            "includeStandings": False,
+            "includeMarkdown": False,
+            "onlyChanged": False,
+            "maxItems": 1000,
+            "maxConcurrency": 3,
+            "maxRetries": 2,
+        }
+
     async def refresh(self) -> dict:
         if not self.enabled:
             return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is not configured"}
@@ -57,29 +77,16 @@ class FlashscoreBasketballProvider:
                 + "/run-sync-get-dataset-items?token="
                 + self.token
             )
-            actor_input = {
-                "sports": ["basketball"],
-                "days": [0, 1],
-                "timezone": os.getenv("DISPLAY_TIMEZONE", "Europe/Warsaw"),
-                "includeLineups": True,
-                "includeMissingPlayers": True,
-                "includeIncidents": False,
-                "includeStatistics": False,
-                "includeOdds": False,
-                "includeH2H": False,
-                "includeStandings": False,
-                "includeMarkdown": False,
-                "onlyChanged": False,
-                "maxItems": 1000,
-                "maxConcurrency": 3,
-                "maxRetries": 2,
-            }
+            actor_input = self._build_actor_input()
             try:
                 timeout = httpx.Timeout(240.0, connect=20.0)
                 async with httpx.AsyncClient(timeout=timeout) as client:
                     response = await client.post(actor_url, json=actor_input)
                 if response.status_code >= 400:
-                    raise RuntimeError(f"Apify actor returned HTTP {response.status_code}")
+                    # Preserve the provider's validation detail without ever echoing the API token.
+                    detail = (response.text or "").replace(self.token, "[REDACTED]")[:500]
+                    suffix = f": {detail}" if detail else ""
+                    raise RuntimeError(f"Apify actor returned HTTP {response.status_code}{suffix}")
                 payload = response.json()
                 if not isinstance(payload, list):
                     raise RuntimeError("Apify actor returned an unexpected dataset response")
