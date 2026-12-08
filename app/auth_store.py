@@ -426,6 +426,7 @@ class AuthStore:
         try:
             with self._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
+                db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
                 db.execute("""INSERT INTO users (username,password_salt,password_hash,activation_hash,duration_days,created_at,activated_at,expires_at,access_key_hash) VALUES (?,?,?,?,?,?,?,?,?)""", (username,salt.hex(),self._hash_password(password,salt),None,duration_days,now,now,now+duration_days*86400,self._hash_value(access_key)))
                 account_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
                 db.commit()
