@@ -482,10 +482,11 @@ def require_member(authorization: str | None) -> dict:
 # --------------------------------------------------
 
 def normalize_fixture(fixture: dict) -> dict:
-
-    league = fixture.get("league") or {}
-    home = fixture.get("home") or {}
-    away = fixture.get("away") or {}
+    if not isinstance(fixture, dict):
+        raise ValueError("Fixture must be an object.")
+    league = fixture.get("league") if isinstance(fixture.get("league"), dict) else {}
+    home = fixture.get("home") if isinstance(fixture.get("home"), dict) else {}
+    away = fixture.get("away") if isinstance(fixture.get("away"), dict) else {}
     status = fixture.get("status") or {}
 
     if isinstance(status, dict):
@@ -524,20 +525,24 @@ async def get_today_fixtures() -> list[dict]:
         ZoneInfo(settings.timezone)
     ).date().isoformat()
 
-    fixtures = await sports.get_basketball_fixtures(
+    fixtures, pagination = await sports.get_basketball_fixtures(
         local_date=local_date,
         timezone_name=settings.timezone,
         max_pages=3,
     )
+    normalized = []
+    for item in fixtures if isinstance(fixtures, list) else []:
+        if not isinstance(item, dict):
+            continue
+        league = item.get("league")
+        if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
+            continue
+        try:
+            normalized.append(normalize_fixture(item))
+        except (TypeError, ValueError, AttributeError):
+            logger.warning("Skipping malformed basketball fixture.")
 
-    normalized = [
-        normalize_fixture(item)
-        for item in fixtures
-        if (
-            item.get("id")
-            and (item.get("league") or {}).get("id")
-        )
-    ]
+    normalized.sort(key=lambda item: (item.get("league", "").casefold(), item.get("start_time") or ""))
 
     fixture_cache["data"] = normalized
     fixture_cache["expires"] = now + CACHE_SECONDS
@@ -690,15 +695,12 @@ async def build_report(
                 detail=tr(language, "injuries_unavailable"),
             )
 
-        errors = result.get("errors") or []
-
-        if errors:
-            raise HTTPException(
-                status_code=502,
-                detail=tr(language, "provider_error"),
-            )
-
-        injuries = result.get("injuries") or []
+        if not isinstance(result, tuple) or len(result) != 3:
+            raise HTTPException(status_code=502, detail=tr(language, "provider_error"))
+        injuries, _league_count, errors = result
+        if errors and not injuries:
+            raise HTTPException(status_code=502, detail=tr(language, "provider_error"))
+        injuries = injuries if isinstance(injuries, list) else []
 
         report_cache[cache_key] = {
             "expires": time.time() + CACHE_SECONDS,
@@ -858,6 +860,75 @@ async def games(
 # --------------------------------------------------
 # SELECTED MATCH REPORT
 # --------------------------------------------------
+
+@api.get("/api/injuries")
+async def injuries(
+    authorization: str | None = Header(default=None),
+    x_ui_language: str = Header(default="en"),
+):
+    await asyncio.to_thread(require_member, authorization)
+    fixtures = await get_today_fixtures()
+    if not fixtures:
+        return {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
+    try:
+        rows, league_count, errors = await sports.get_injuries_for_fixtures([
+            {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
+            for item in fixtures
+        ])
+    except SportsAPIError as exc:
+        logger.warning("Injury index request failed: %s", exc)
+        raise HTTPException(status_code=502, detail=tr(x_ui_language, "injuries_unavailable"))
+
+    games_by_team = {}
+    for game in fixtures:
+        for team in (game.get("home"), game.get("away")):
+            if team:
+                games_by_team.setdefault(str(team).casefold(), []).append(game)
+
+    ranked = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        player = row.get("player") if isinstance(row.get("player"), dict) else {}
+        team = row.get("team") if isinstance(row.get("team"), dict) else {}
+        status = str(row.get("status") or "Unknown")
+        reason = str(row.get("reason") or "")
+        status_key = status.casefold()
+        if any(term in status_key for term in ("out", "inactive", "injured reserve", "suspended")):
+            score, tier = 90, "high"
+        elif any(term in status_key for term in ("doubtful", "unavailable")):
+            score, tier = 75, "high"
+        elif any(term in status_key for term in ("questionable", "game time", "day-to-day")):
+            score, tier = 55, "medium"
+        elif any(term in status_key for term in ("probable", "available")):
+            score, tier = 20, "low"
+        else:
+            score, tier = 35, "unverified"
+        role = str(player.get("position") or player.get("role") or "").casefold()
+        if any(term in role for term in ("guard", "center", "forward")):
+            score = min(100, score + 5)
+        name = str(team.get("name") or "")
+        ranked.append({
+            "player": player.get("name") or "Unknown player",
+            "team": name or "Unknown team",
+            "status": status,
+            "reason": reason,
+            "league": row.get("_league_name") or "Unknown league",
+            "league_id": row.get("_league_id"),
+            "impact_score": score,
+            "impact_tier": tier,
+            "games": games_by_team.get(name.casefold(), []),
+            "source": "SportsAPI",
+        })
+    ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
+    return {
+        "injuries": ranked,
+        "partial": bool(errors),
+        "leagues_checked": league_count,
+        "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
+        "disclaimer": "Impact score is a heuristic based on reported availability/status, not a measured on-court player value. Missing reports do not mean a team is fully healthy."
+    }
+
 
 @api.get("/api/report/{fixture_id}")
 async def report(
