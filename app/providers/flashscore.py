@@ -47,7 +47,18 @@ class FlashscoreBasketballProvider:
     async def close(self):
         return None
 
-    def _build_actor_input(self) -> dict:
+    def _build_actor_input(self, match_ids: list[str] | None = None) -> dict:
+        # A dedicated match-ID pass retrieves detail packs after the fixture feed.
+        if match_ids is not None:
+            return {
+                "matchIds": [str(match_id) for match_id in match_ids if str(match_id).strip()],
+                "includeLineups": True,
+                "includeMissingPlayers": True,
+                "includeStatistics": True,
+                "maxItems": 1000,
+                "maxConcurrency": 3,
+                "maxRetries": 2,
+            }
         return {
             "sports": ["basketball"],
             # Apify actor schema declares days as string[], not integer[].
@@ -126,6 +137,53 @@ class FlashscoreBasketballProvider:
             raise RuntimeError("Apify returned an unexpected dataset response")
         return payload
 
+    @staticmethod
+    def _has_lineup_data(record: dict) -> bool:
+        details = record.get("details") if isinstance(record.get("details"), dict) else {}
+        for value in (record.get("lineups"), record.get("lineup"), record.get("confirmedLineups"), details.get("lineups")):
+            if isinstance(value, dict):
+                if any(value.get(side) for side in ("home", "away")):
+                    return True
+            elif isinstance(value, list) and value:
+                return True
+        return False
+
+    @staticmethod
+    def _has_missing_player_data(record: dict) -> bool:
+        missing = record.get("missingPlayers")
+        if missing is None:
+            missing = record.get("injuries")
+        if isinstance(missing, dict):
+            return any(isinstance(rows, list) and len(rows) > 0 for rows in missing.values())
+        return isinstance(missing, list) and len(missing) > 0
+
+    @classmethod
+    def _needs_detail_backfill(cls, record: dict) -> bool:
+        status = record.get("detailsStatus") or record.get("details_status") or {}
+        if isinstance(status, dict):
+            lineup_status = str(status.get("lineups") or "").casefold()
+            missing_status = str(status.get("missingPlayers") or status.get("missing_players") or "").casefold()
+            if lineup_status == "ok" and missing_status == "ok":
+                return False
+        return not (cls._has_lineup_data(record) and cls._has_missing_player_data(record))
+
+    @staticmethod
+    def _merge_match_details(base: dict, detail: dict) -> dict:
+        merged = dict(base)
+        for key, value in detail.items():
+            if value is None or value == "" or value == [] or value == {}:
+                continue
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                nested = dict(merged[key])
+                nested.update({
+                    nested_key: nested_value for nested_key, nested_value in value.items()
+                    if nested_value is not None and nested_value != "" and nested_value != [] and nested_value != {}
+                })
+                merged[key] = nested
+            else:
+                merged[key] = value
+        return merged
+
     async def refresh(self) -> dict:
         if not self.enabled:
             return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is not configured"}
@@ -145,6 +203,40 @@ class FlashscoreBasketballProvider:
                 ]
                 if not records:
                     raise RuntimeError("Flashscore response contained no basketball events")
+
+                # Re-query every match missing lineup or absence data by its
+                # Flashscore ID. Source-unavailable sections remain explicitly
+                # unavailable; no synthetic lineup or healthy status is created.
+                match_ids = [
+                    str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
+                    for row in records
+                    if self._needs_detail_backfill(row)
+                    and str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
+                ]
+                backfill_count = 0
+                if match_ids:
+                    try:
+                        detail_input = self._build_actor_input(match_ids)
+                        async with httpx.AsyncClient(timeout=timeout) as client:
+                            detail_records = await self._run_actor_and_fetch_items(client, detail_input)
+                        by_id = {
+                            str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip(): row
+                            for row in detail_records if isinstance(row, dict)
+                        }
+                        for index, row in enumerate(records):
+                            match_id = str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
+                            detail_row = by_id.get(match_id)
+                            if detail_row:
+                                records[index] = self._merge_match_details(row, detail_row)
+                                backfill_count += 1
+                    except Exception as detail_exc:
+                        logger.warning(
+                            "Flashscore detail backfill failed for %s matches; initial snapshot retained: %s",
+                            len(match_ids), str(detail_exc)[:180],
+                        )
+
+                lineup_count = sum(1 for row in records if self._has_lineup_data(row))
+                absence_count = sum(1 for row in records if self._has_missing_player_data(row))
                 fetched_at = datetime.now(timezone.utc).isoformat()
                 encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":"))
                 async with aiosqlite.connect(self.database_path, timeout=30) as db:
@@ -162,8 +254,16 @@ class FlashscoreBasketballProvider:
                 self._last_run = fetched_at
                 self._last_error = None
                 self._last_count = len(records)
-                logger.info("Flashscore basketball snapshot saved: %s events.", len(records))
-                return {"enabled": True, "updated": True, "count": len(records), "fetched_at": fetched_at}
+                logger.info(
+                    "Flashscore basketball snapshot saved: %s events; detail backfill matched %s; lineups %s; missing-player reports %s.",
+                    len(records), backfill_count, lineup_count, absence_count,
+                )
+                return {
+                    "enabled": True, "updated": True, "count": len(records),
+                    "detail_backfill_matched": backfill_count,
+                    "lineups": lineup_count, "missing_player_reports": absence_count,
+                    "fetched_at": fetched_at,
+                }
             except Exception as exc:
                 self._last_error = str(exc)[:240]
                 logger.warning("Flashscore basketball refresh failed; retaining last snapshot: %s", self._last_error)
