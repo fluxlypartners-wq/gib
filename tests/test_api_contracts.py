@@ -27,6 +27,7 @@ class ApiContractTests(unittest.TestCase):
     def setUp(self):
         app_main.fixture_cache.update({"data": None, "expires": 0, "pagination": {"pages": 0, "complete": True}})
         app_main.injury_index_cache.update({"expires": 0, "data": None})
+        app_main.injury_index_task = None
 
     def test_telegram_admin_init_data_signature_and_expiry(self):
         def signed_init_data(auth_date):
@@ -100,12 +101,20 @@ class ApiContractTests(unittest.TestCase):
         app_main.require_member = lambda _authorization: {"id": 1}
         app_main.get_today_fixtures = fake_fixtures
         app_main.sports = SimpleNamespace(get_injuries_for_fixtures=AsyncMock(return_value=(rows, 1, [])))
+        async def run_index():
+            initial = await app_main.injuries("Bearer test-token")
+            self.assertTrue(initial["loading"])
+            task = app_main.injury_index_task
+            if task is not None:
+                await task
+            return await app_main.injuries("Bearer test-token")
         try:
-            result = asyncio.run(app_main.injuries("Bearer test-token"))
+            result = asyncio.run(run_index())
         finally:
             app_main.require_member = original_require
             app_main.get_today_fixtures = original_fixtures
             app_main.sports = original_sports
+            app_main.injury_index_task = None
         self.assertEqual([item["player"] for item in result["injuries"]], ["Out Player", "Questionable Player"])
         self.assertEqual(result["injuries"][0]["impact_score"], 90)
         self.assertEqual(result["injuries"][1]["games"][0]["id"], "99")
