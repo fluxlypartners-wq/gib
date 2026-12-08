@@ -327,6 +327,7 @@ injury_index_cache = {"expires": 0, "data": None}
 injury_index_lock = asyncio.Lock()
 injury_index_task_lock = asyncio.Lock()
 injury_index_task: asyncio.Task | None = None
+match_injury_refresh_tasks: dict[int, asyncio.Task] = {}
 
 CACHE_SECONDS = settings.poll_minutes * 60
 
@@ -705,75 +706,79 @@ def format_injury_report(
 # BUILD REPORT FOR SELECTED MATCH
 # --------------------------------------------------
 
+async def _refresh_match_injury_cache(league_id: int, league_name: str):
+    try:
+        await sports.refresh_league_injuries(league_id, league_name)
+    except Exception as exc:
+        logger.warning("Background injury refresh failed for league %s: %s", league_id, exc)
+    finally:
+        match_injury_refresh_tasks.pop(league_id, None)
+
+
 async def build_report(
     fixture_id: str,
     language: str = "en",
+    wait_for_fresh: bool = False,
 ) -> dict:
-
     language = normalize_language(language)
-
     try:
         fixtures = await get_today_fixtures()
     except SportsAPIError as exc:
         logger.warning("Report fixtures unavailable: %s", exc)
         raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
-    fixture = next(
-        (
-            item
-            for item in fixtures
-            if item["id"] == fixture_id
-        ),
-        None,
-    )
-
+    fixture = next((item for item in fixtures if item["id"] == fixture_id), None)
     if not fixture:
-        raise HTTPException(
-            status_code=404,
-            detail=tr(language, "match_not_found"),
-        )
+        raise HTTPException(status_code=404, detail=tr(language, "match_not_found"))
 
-    # Injury data is league-scoped, not fixture-scoped.
-    cache_key = f"league:{fixture['league_id']}"
+    league_id = int(fixture["league_id"])
+    league_name = str(fixture.get("league") or f"League {league_id}")
+    cached_injuries, cache_fresh = sports.get_cached_league_injuries(league_id)
+    loading = False
 
-    cached = report_cache.get(cache_key)
-    stale = False
-    if cached and cached["expires"] > time.time():
-        injuries = cached["injuries"]
-    else:
-        try:
-            result = await sports.get_injuries_for_fixtures([
-                {"id": fixture["id"], "league": {"id": fixture["league_id"]}}
-            ])
-            if not isinstance(result, tuple) or len(result) != 3:
-                raise SportsAPIError("Unexpected injury response contract.")
-            injuries, _league_count, errors = result
-            injuries = injuries if isinstance(injuries, list) else []
-            if errors and not injuries:
-                raise SportsAPIError("Injury provider returned no usable report.")
-            report_cache[cache_key] = {
-                "expires": time.time() + CACHE_SECONDS,
-                "injuries": injuries,
-            }
-        except Exception as exc:
-            if cached and isinstance(cached.get("injuries"), list):
-                logger.warning("Injury report refresh failed; serving cached league report.")
-                injuries = cached["injuries"]
-                stale = True
+    if cached_injuries is None or not cache_fresh:
+        task = match_injury_refresh_tasks.get(league_id)
+        if task is None or task.done():
+            if wait_for_fresh:
+                cached_injuries = await sports.refresh_league_injuries(league_id, league_name)
+                cache_fresh = True
             else:
-                logger.warning("Injury report unavailable: %s", exc)
-                raise HTTPException(status_code=502, detail=tr(language, "injuries_unavailable"))
+                match_injury_refresh_tasks[league_id] = asyncio.create_task(
+                    _refresh_match_injury_cache(league_id, league_name)
+                )
+                loading = cached_injuries is None
+        elif cached_injuries is None:
+            loading = True
 
+    if cached_injuries is None:
+        cached_injuries = []
+
+    participating_teams = {
+        str(fixture.get("home") or "").casefold(),
+        str(fixture.get("away") or "").casefold(),
+    }
+    match_injuries = [
+        row for row in cached_injuries
+        if isinstance(row, dict)
+        and str((row.get("team") or {}).get("name") if isinstance(row.get("team"), dict) else "").casefold() in participating_teams
+    ]
+
+    report_text = format_injury_report(fixture, match_injuries, language)
+    if loading:
+        report_text = (
+            f"🏀 {fixture['away']} @ {fixture['home']}\n"
+            f"🏆 {league_name}\n\n"
+            "Injury data is being collected in the background. This page will update automatically."
+        )
+    elif not cache_fresh:
+        report_text += "\n\n⚠️ Showing the last saved injury data while the provider refreshes it."
 
     return {
         "fixture": fixture,
-        "injuries": injuries,
-        "stale": stale,
-        "text": format_injury_report(
-            fixture,
-            injuries,
-            language,
-        ) + ("\n\n⚠️ Showing the last cached injury report; live refresh failed." if stale else ""),
+        "injuries": match_injuries,
+        "stale": not cache_fresh and not loading,
+        "loading": loading,
+        "text": report_text,
         "language": language,
     }
 
