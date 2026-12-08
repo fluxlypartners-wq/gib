@@ -1,0 +1,80 @@
+import asyncio
+import os
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test:token")
+os.environ.setdefault("TELEGRAM_ADMIN_ID", "1")
+os.environ.setdefault("TELEGRAM_CHAT_ID", "-1001234567890")
+os.environ.setdefault("WEBAPP_URL", "https://example.test")
+os.environ.setdefault("SPORTSAPI_API_KEY", "test-key")
+os.environ.setdefault("AUTH_DATABASE_PATH", os.path.join(tempfile.gettempdir(), "sports-intelligence-api-tests.sqlite3"))
+
+from app import main as app_main
+
+
+class ApiContractTests(unittest.TestCase):
+    def setUp(self):
+        app_main.fixture_cache.update({"data": None, "expires": 0, "pagination": {"pages": 0, "complete": False}})
+        app_main.injury_index_cache.update({"expires": 0, "data": None})
+
+    def test_normalize_fixture_handles_missing_nested_objects(self):
+        fixture = app_main.normalize_fixture({"id": 12, "league": None, "home": "bad", "away": {}, "status": "Postponed"})
+        self.assertEqual(fixture["id"], "12")
+        self.assertEqual(fixture["league"], "Unknown league")
+        self.assertEqual(fixture["home"], "Home")
+        self.assertEqual(fixture["status"], "Postponed")
+
+    def test_fixture_fetch_unpacks_provider_tuple_and_caches_metadata(self):
+        payload = [
+            {"id": 2, "league": {"id": 20, "name": "Z League"}, "home": {"name": "Home Z"}, "away": {"name": "Away Z"}, "startTime": "2026-12-08T20:00:00Z"},
+            {"id": 1, "league": {"id": 10, "name": "A League"}, "home": {"name": "Home A"}, "away": {"name": "Away A"}, "startTime": "2026-12-08T19:00:00Z"},
+            {"id": 3, "league": None},
+            None,
+        ]
+        provider = SimpleNamespace(get_basketball_fixtures=AsyncMock(return_value=(payload, {"pages": 2, "complete": False})))
+        original = app_main.sports
+        app_main.sports = provider
+        try:
+            fixtures = asyncio.run(app_main.get_today_fixtures())
+        finally:
+            app_main.sports = original
+        self.assertEqual([item["id"] for item in fixtures], ["1", "2"])
+        self.assertEqual(app_main.fixture_cache["pagination"], {"pages": 2, "complete": False})
+        self.assertEqual(provider.get_basketball_fixtures.await_count, 1)
+
+    def test_injury_index_sorts_status_and_links_team_to_fixture(self):
+        fixtures = [{"id": "99", "league_id": "42", "league": "NBA", "home": "Home Team", "away": "Away Team"}]
+        rows = [
+            {"player": {"id": 1, "name": "Questionable Player"}, "team": {"id": 5, "name": "Away Team"}, "status": "questionable", "reason": "ankle", "_league_id": 42, "_league_name": "NBA", "since": "2026-12-07T00:00:00Z"},
+            {"player": {"id": 2, "name": "Out Player"}, "team": {"id": 6, "name": "Home Team"}, "status": "out", "reason": "knee", "_league_id": 42, "_league_name": "NBA"},
+        ]
+        original_require = app_main.require_member
+        original_fixtures = app_main.get_today_fixtures
+        original_sports = app_main.sports
+        async def fake_fixtures():
+            return fixtures
+        app_main.require_member = lambda _authorization: {"id": 1}
+        app_main.get_today_fixtures = fake_fixtures
+        app_main.sports = SimpleNamespace(get_injuries_for_fixtures=AsyncMock(return_value=(rows, 1, [])))
+        try:
+            result = asyncio.run(app_main.injuries("Bearer test-token"))
+        finally:
+            app_main.require_member = original_require
+            app_main.get_today_fixtures = original_fixtures
+            app_main.sports = original_sports
+        self.assertEqual([item["player"] for item in result["injuries"]], ["Out Player", "Questionable Player"])
+        self.assertEqual(result["injuries"][0]["impact_score"], 90)
+        self.assertEqual(result["injuries"][1]["games"][0]["id"], "99")
+        self.assertIn("availability severity only", result["disclaimer"])
+
+    def test_report_formatter_tolerates_unexpected_nested_provider_values(self):
+        text = app_main.format_injury_report({"league": "NBA", "away": "A", "home": "B"}, [{"team": "not-an-object", "player": "not-an-object", "status": "out"}], "en")
+        self.assertIn("Unknown player", text)
+        self.assertIn("Unknown team", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
