@@ -139,6 +139,25 @@ class ApiContractTests(unittest.TestCase):
         self.assertFalse(result["partial"])
         self.assertTrue(result["fixture_feed_complete"])
 
+    def test_report_uses_last_cached_league_snapshot_when_provider_fails(self):
+        from app.providers.sportsapi import SportsAPIError
+        fixture = {"id": "991", "league_id": "987", "league": "Test League", "home": "Home", "away": "Away", "start_time": None, "status": "Scheduled"}
+        original_fixtures = app_main.get_today_fixtures
+        original_sports = app_main.sports
+        async def fake_fixtures():
+            return [fixture]
+        app_main.get_today_fixtures = fake_fixtures
+        app_main.sports = SimpleNamespace(get_injuries_for_fixtures=AsyncMock(side_effect=SportsAPIError("provider unavailable")))
+        app_main.report_cache["league:987"] = {"expires": 0, "injuries": [{"player": {"name": "Cached Player"}, "team": {"name": "Home"}, "status": "out"}]}
+        try:
+            result = asyncio.run(app_main.build_report("991", "en"))
+        finally:
+            app_main.get_today_fixtures = original_fixtures
+            app_main.sports = original_sports
+        self.assertTrue(result["stale"])
+        self.assertEqual(result["injuries"][0]["player"]["name"], "Cached Player")
+        self.assertIn("last cached injury report", result["text"])
+
     def test_report_formatter_tolerates_unexpected_nested_provider_values(self):
         text = app_main.format_injury_report({"league": "NBA", "away": "A", "home": "B"}, [{"team": "not-an-object", "player": "not-an-object", "status": "out"}], "en")
         self.assertIn("Unknown player", text)
