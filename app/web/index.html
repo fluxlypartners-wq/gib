@@ -76,6 +76,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .game{padding:15px;background:var(--panel2);border:1px solid var(--border);border-radius:9px;margin-top:9px;cursor:pointer}
 .game:hover{background:var(--hover)}
 .game.selected{border-color:var(--text)}
+.match-details{margin-top:13px;padding-top:13px;border-top:1px solid var(--border);cursor:default}
+.match-team-title{font-size:11px;font-weight:900;letter-spacing:.8px;margin:12px 0 6px}
+.match-injury-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.match-injury-player{font-size:12px;font-weight:800}
+.match-injury-reason{font-size:11px;color:var(--muted);line-height:1.6;margin-top:3px}
+.match-alert{font-size:9px;font-weight:900;letter-spacing:.5px;padding:4px 7px;border-radius:20px;white-space:nowrap;border:1px solid var(--border)}
+.match-alert.out{color:var(--red);border-color:var(--red)}
+.match-alert.watch{color:#e5b85c;border-color:#e5b85c}
+.match-no-injuries,.match-loading{font-size:11px;color:var(--muted);padding:8px 0}
 .game-teams{font-size:14px;font-weight:800;margin-bottom:7px}
 .game-meta{color:var(--muted);font-size:11px;line-height:1.7}
 .report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.8}
@@ -182,7 +191,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <div class="intel-tabs"><button id="matchesTab" class="intel-tab active" type="button">MATCHES</button><button id="injuriesTab" class="intel-tab" type="button">TOP INJURIES TODAY</button></div>
    <div id="matchesView">
     <div class="filters"><input id="gameSearch" type="search" placeholder="Search team or match…"><select id="leagueFilter"><option value="">All leagues</option></select></div>
-    <div class="filters"><select id="gameSort"><option value="time">Sort: start time</option><option value="league">Sort: league</option><option value="teams">Sort: teams A–Z</option></select><button class="secondary" id="refreshButton" data-i18n="refresh">REFRESH FIXTURES</button></div>
+    <div class="filters"><select id="gameSort"><option value="league" selected>Sort: league (grouped)</option><option value="time">Sort: start time</option><option value="teams">Sort: teams A–Z</option></select><button class="secondary" id="refreshButton" data-i18n="refresh">REFRESH FIXTURES</button></div>
     <div id="gamesList" style="margin-top:15px"><div class="loading" data-i18n="loadingFixtures">Loading fixtures...</div></div>
    </div>
    <div id="injuriesView" class="hidden"><div class="status">TOP INJURIES TODAY · Ranked by reported availability severity. Scores are heuristic, not a measured player-value model.</div><div class="filters"><input id="injurySearch" type="search" placeholder="Search player, team or league…"><select id="injuryLeagueFilter"><option value="">All leagues</option></select></div><div id="injuriesList"><div class="loading">Injury intelligence loads on demand.</div></div></div>
@@ -762,20 +771,29 @@ function renderGames(){
  const league=document.getElementById("leagueFilter").value;
  const sort=document.getElementById("gameSort").value;
  let games=allGames.filter(game=>(!league||String(game.league_id)===league)&&(!query||[game.home,game.away,game.league].some(value=>String(value||"").toLowerCase().includes(query))));
- games.sort((a,b)=>sort==="league"?String(a.league).localeCompare(String(b.league)):sort==="teams"?String(a.away+" "+a.home).localeCompare(String(b.away+" "+b.home)):String(a.start_time||"").localeCompare(String(b.start_time||"")));
+ games.sort((a,b)=>sort==="league"?String(a.league).localeCompare(String(b.league))||String(a.start_time||"").localeCompare(String(b.start_time||"")):sort==="teams"?String(a.away+" "+a.home).localeCompare(String(b.away+" "+b.home)):String(a.start_time||"").localeCompare(String(b.start_time||"")));
  gamesList.replaceChildren();
  if(!games.length){gamesList.textContent="No matches match these filters.";return;}
  let currentLeague=null;
  games.forEach(game=>{
-  if(sort==="league"&&game.league!==currentLeague){currentLeague=game.league;const heading=document.createElement("div");heading.className="league-heading";heading.textContent=currentLeague;gamesList.append(heading);}
+  if(sort==="league"&&game.league!==currentLeague){currentLeague=game.league;const heading=document.createElement("div");heading.className="league-heading";heading.textContent=game.league;gamesList.append(heading);}
   const card=document.createElement("div");card.className="game";card.dataset.id=game.id;
   const teams=document.createElement("div");teams.className="game-teams";teams.textContent=game.away+" @ "+game.home;
   const meta=document.createElement("div");meta.className="game-meta";meta.textContent=game.league+" • "+(game.start_time||t("timeUnavailable"))+" • "+game.status;
-  card.append(teams,meta);card.addEventListener("click",()=>selectGame(game,card));gamesList.append(card);
-  if(selectedFixture&&String(selectedFixture.id)===String(game.id))card.classList.add("selected");
+  card.append(teams,meta);
+  card.addEventListener("click",event=>{if(event.target.closest(".match-details"))return;selectGame(game,card);});
+  if(selectedFixture&&String(selectedFixture.id)===String(game.id)){
+   card.classList.add("selected");
+   const details=document.createElement("div");details.className="match-details";details.id="expandedMatchDetails";
+   const loading=document.createElement("div");loading.className="match-loading";loading.textContent="Loading injury report…";details.append(loading);card.append(details);
+  }
+  gamesList.append(card);
  });
+ if(selectedFixture){
+  const selectedCard=gamesList.querySelector('[data-id="'+CSS.escape(String(selectedFixture.id))+'"]');
+  if(selectedCard)loadSelectedMatchReport(selectedFixture.id);
+ }
 }
-
 async function loadGames(forceRefresh=false){
  gamesList.textContent=t("loadingFixtures");
  try{
@@ -848,23 +866,62 @@ document.getElementById("injuryLeagueFilter").addEventListener("change",renderIn
 // ==================================================
 
 async function selectGame(game,card){
+ if(selectedFixture&&String(selectedFixture.id)===String(game.id)){
+  selectedFixture=null;
+  if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
+  renderGames();
+  reportPanel.classList.add("hidden");
+  return;
+ }
  selectedFixture=game;
  if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
- document.querySelectorAll(".game").forEach(item=>item.classList.remove("selected"));
- card.classList.add("selected");
  reportPanel.classList.remove("hidden");
  document.getElementById("matchInjuryTitle").textContent=game.away+" @ "+game.home+" · INJURY CENTER";
- document.getElementById("matchInjuryMeta").textContent=game.league+" · Injuries reported for both participating teams";
- reportContent.textContent=t("loadingReport");
+ document.getElementById("matchInjuryMeta").textContent=game.league+" · Match-specific injury report";
+ reportContent.classList.add("hidden");
  publishMessage.textContent="";
  publishMessage.classList.remove("success");
  publishButton.classList.toggle("hidden",!isAdmin);
+ renderGames();
  await loadSelectedMatchReport(game.id);
+}
+function classifyMatchInjury(status){
+ const value=String(status||"").toLowerCase();
+ if(/out|ruled out|injured reserve|\bir\b|suspend|unavailable/.test(value))return {label:"KEY OUT",kind:"out"};
+ if(/doubtful|questionable|game.time decision|gtd/.test(value))return {label:"WATCH",kind:"watch"};
+ return {label:"REPORTED",kind:""};
+}
+function renderExpandedMatch(report,fixtureId){
+ const details=document.getElementById("expandedMatchDetails");
+ if(!details||!selectedFixture||String(selectedFixture.id)!==String(fixtureId))return;
+ details.replaceChildren();
+ if(report.loading){
+  const node=document.createElement("div");node.className="match-loading";node.textContent="Collecting this league’s injury report in the background. The match stays open.";details.append(node);return;
+ }
+ if(report.error){
+  const node=document.createElement("div");node.className="match-no-injuries";node.textContent="The provider did not return injury data. Player availability is unconfirmed.";details.append(node);return;
+ }
+ const injuries=Array.isArray(report.injuries)?report.injuries:[];
+ for(const [teamKey,teamName] of [["away",selectedFixture.away],["home",selectedFixture.home]]){
+  const heading=document.createElement("div");heading.className="match-team-title";heading.textContent=teamName.toUpperCase();details.append(heading);
+  const rows=injuries.filter(item=>String(item.team?.name||"").trim().toLowerCase()===String(teamName).trim().toLowerCase());
+  if(!rows.length){const empty=document.createElement("div");empty.className="match-no-injuries";empty.textContent="No injury records returned for this team.";details.append(empty);continue;}
+  rows.forEach(item=>{
+   const player=document.createElement("div");player.className="match-injury-row";
+   const copy=document.createElement("div");const name=document.createElement("div");name.className="match-injury-player";name.textContent=item.player?.name||"Unknown player";
+   const reason=document.createElement("div");reason.className="match-injury-reason";reason.textContent=String(item.status||"Unknown status")+(item.reason?" · "+item.reason:"");
+   copy.append(name,reason);
+   const alert=classifyMatchInjury(item.status);const badge=document.createElement("span");badge.className="match-alert "+alert.kind;badge.textContent=alert.label;
+   player.append(copy,badge);details.append(player);
+  });
+ }
+ if(report.stale){const note=document.createElement("div");note.className="match-injury-reason";note.textContent="Showing saved injury data while the background refresh continues.";details.append(note);}
 }
 async function loadSelectedMatchReport(fixtureId){
  try{
   const report=await apiRequest("/api/report/"+encodeURIComponent(fixtureId));
   if(!selectedFixture||String(selectedFixture.id)!==String(fixtureId))return;
+  renderExpandedMatch(report,fixtureId);
   reportContent.textContent=report.text||t("noReport");
   document.getElementById("matchInjuryMeta").textContent=
    report.loading?"Collecting the first injury snapshot in the background…":
@@ -874,7 +931,7 @@ async function loadSelectedMatchReport(fixtureId){
   if((report.loading||report.stale)&&selectedFixture&&String(selectedFixture.id)===String(fixtureId)){
    matchReportPollTimer=setTimeout(()=>loadSelectedMatchReport(fixtureId),report.loading?4000:30000);
   }
- }catch(error){reportContent.textContent=error.message;}
+ }catch(error){const details=document.getElementById("expandedMatchDetails");if(details)details.textContent=error.message;}
 }
 
 // ==================================================
