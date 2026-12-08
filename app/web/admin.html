@@ -321,7 +321,7 @@ button:disabled {opacity:.5;cursor:not-allowed}
 </div>
 
 <script>
-const tg = window.Telegram?.WebApp;
+const tg = window.Telegram?.WebApp || window.parent?.Telegram?.WebApp;
 
 if (tg) {
     tg.ready();
