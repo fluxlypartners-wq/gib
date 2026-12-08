@@ -583,7 +583,7 @@ class AuthStore:
             if stored_key_hash:
                 supplied_key_hash = self._hash_value(str(access_key or "").strip())
                 if not access_key or not hmac.compare_digest(supplied_key_hash, stored_key_hash):
-                    raise ValueError("Invalid user ID key.")
+                    raise ValueError("Invalid username or password.")
 
             protected = self._is_protected_user(user)
 
