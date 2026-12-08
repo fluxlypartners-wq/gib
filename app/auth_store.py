@@ -433,6 +433,24 @@ class AuthStore:
             raise ValueError("Username already exists.")
         return {"account_id": account_id, "username": username, "password": password, "user_id_key": access_key, "expires_at": now+duration_days*86400, "duration_days": duration_days}
 
+    def change_password(self, user_id: int, current_password: str, new_password: str) -> None:
+        if len(str(new_password or "")) < 6:
+            raise ValueError("Password must contain at least 6 characters.")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            user = db.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+            if not user:
+                raise ValueError("User not found.")
+            if self._is_protected_user(user):
+                raise ValueError("The protected account password cannot be changed here.")
+            supplied = self._hash_password(current_password, bytes.fromhex(user["password_salt"]))
+            if not hmac.compare_digest(supplied, user["password_hash"]):
+                raise ValueError("Current password is incorrect.")
+            salt = secrets.token_bytes(16)
+            db.execute("UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?", (salt.hex(), self._hash_password(new_password, salt), int(user_id)))
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (int(user_id),))
+            db.commit()
+
     def reset_user_password(self, username: str) -> dict:
         username = username.strip()
 
