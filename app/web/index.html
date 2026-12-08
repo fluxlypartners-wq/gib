@@ -797,15 +797,15 @@ async function loadInjuries(){
  if(injuryPollTimer){clearTimeout(injuryPollTimer);injuryPollTimer=null;}
  const list=document.getElementById("injuriesList");list.textContent="Loading injury impact…";
  try{
-  const data=await apiRequest("/api/injuries");allInjuries=Array.isArray(data.injuries)?data.injuries:[];
+  const data=await apiRequest("/api/injuries");allInjuries=Array.isArray(data.injuries)?data.injuries:[];window.__injuryLoading=Boolean(data.loading);window.__injuryMeta=data;
   document.getElementById("metricInjuries").textContent=allInjuries.length;
   const select=document.getElementById("injuryLeagueFilter");const previous=select.value;
   const leagues=[...new Set(allInjuries.map(item=>item.league).filter(Boolean))].sort();
   select.replaceChildren(new Option("All leagues",""));leagues.forEach(name=>select.add(new Option(name,name)));if(leagues.includes(previous))select.value=previous;
   renderInjuries();
-  if(data.loading){const note=document.createElement("div");note.className="status";note.textContent="Updating league injury reports in the background. This can take a little while because provider requests are rate-limited.";list.prepend(note);if(activeDataTab==="injuries")injuryPollTimer=setTimeout(()=>loadInjuries(),5000);return;}
+  if(data.loading){if(activeDataTab==="injuries")injuryPollTimer=setTimeout(()=>loadInjuries(),5000);return;}
   if(data.refresh_error){const note=document.createElement("div");note.className="status";note.textContent="Refresh failed. Showing the last available injury snapshot.";list.prepend(note);}
-  if(data.partial){const note=document.createElement("div");note.className="status";note.textContent="Partial coverage: the fixture feed or one or more league injury reports were incomplete.";list.prepend(note);}
+  if(data.partial){const note=document.createElement("div");note.className="status";note.textContent="Partial coverage: "+(data.leagues_checked||0)+" leagues checked; "+(data.errors?.length||0)+" provider errors. Missing reports are not proof of player availability.";list.prepend(note);}
  }catch(error){list.textContent=error.message;}
 }
 
@@ -813,17 +813,22 @@ function renderInjuries(){
  const list=document.getElementById("injuriesList");list.replaceChildren();
  const q=document.getElementById("injurySearch").value.trim().toLowerCase();const league=document.getElementById("injuryLeagueFilter").value;
  const rows=allInjuries.filter(item=>(!league||item.league===league)&&(!q||[item.player,item.team,item.league,item.status,item.reason].some(v=>String(v||"").toLowerCase().includes(q))));
- if(!rows.length){list.textContent="No reported injuries match these filters.";return;}
+ if(!rows.length){
+  const meta=window.__injuryMeta||{};const note=document.createElement("div");note.className="status";
+  if(allInjuries.length){note.textContent="No injury records match the selected search or league filters.";}else if(window.__injuryLoading){note.textContent="Collecting injury reports from today's active leagues. Results are not final yet.";}
+  else if(meta.errors?.length){note.textContent="The provider failed to return complete injury data for "+meta.errors.length+" league(s). No-injury status cannot be confirmed.";}
+  else if(!meta.leagues_checked){note.textContent="No active leagues were available to query. Check the fixtures feed; injury coverage is not available yet.";}
+  else{note.textContent="The provider returned 0 injury records across "+meta.leagues_checked+" checked leagues. This does NOT confirm that all players are healthy.";}
+  list.append(note);return;
+ }
  let currentLeague="";
  rows.forEach(item=>{
   if(item.league!==currentLeague){currentLeague=item.league;const heading=document.createElement("div");heading.className="league-heading";heading.textContent=currentLeague;list.append(heading);}
-  const card=document.createElement("article");card.className="injury-card";
-  const top=document.createElement("div");top.className="injury-top";const name=document.createElement("strong");name.textContent=item.player+" — "+item.team;
+  const card=document.createElement("article");card.className="injury-card";const top=document.createElement("div");top.className="injury-top";const name=document.createElement("strong");name.textContent=item.player+" — "+item.team;
   const score=document.createElement("span");score.className="impact "+(item.impact_tier||"");score.textContent=(item.impact_score??"—")+"/100 · "+String(item.impact_tier||"unverified").toUpperCase();top.append(name,score);
-  const meta=document.createElement("div");meta.className="injury-meta";meta.textContent="Status: "+item.status+(item.reason?" • "+item.reason:"")+(item.games?.length?" • "+item.games.map(g=>g.away+" @ "+g.home).join("; "):"");card.append(top,meta);list.append(card);
+  const metaLine=document.createElement("div");metaLine.className="injury-meta";metaLine.textContent="Status: "+item.status+(item.reason?" • "+item.reason:"")+(item.games?.length?" • "+item.games.map(g=>g.away+" @ "+g.home).join("; "):"");card.append(top,metaLine);list.append(card);
  });
 }
-
 function switchDataTab(tab){
  activeDataTab=tab;document.getElementById("matchesView").classList.toggle("hidden",tab!=="matches");document.getElementById("injuriesView").classList.toggle("hidden",tab!=="injuries");document.getElementById("matchesTab").classList.toggle("active",tab==="matches");document.getElementById("injuriesTab").classList.toggle("active",tab==="injuries");
  if(tab==="injuries")loadInjuries();
