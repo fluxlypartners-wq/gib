@@ -211,7 +211,7 @@ button:disabled {opacity:.5;cursor:not-allowed}
         <div class="credential-row"><div class="credential-label">USER ID KEY</div><div class="credential-value" id="createdKey"></div></div>
         <div class="credential-row"><div class="credential-label">ACCESS EXPIRES</div><div class="credential-value" id="createdExpiry"></div></div>
         <button class="secondary" onclick="copyCredentials()" data-i18n="copyAll">COPY ALL CREDENTIALS</button>
-        <p class="warning" data-i18n="saveCredentials">Save these credentials now. The activation code is displayed only once.</p>
+        <p class="warning" data-i18n="saveCredentials">Save these credentials now. The password and User ID key are shown only once.</p>
     </div>
 
     <div class="section-divider"></div>
@@ -737,7 +737,8 @@ function applyLanguage() {
 
     document.getElementById("ownerLabel").textContent = t("owner");
     document.getElementById("newUsername").placeholder = t("usernamePlaceholder");
-    document.getElementById("newPassword").placeholder = t("passwordPlaceholder");
+    const legacyPasswordInput = document.getElementById("newPassword");
+    if (legacyPasswordInput) legacyPasswordInput.placeholder = t("passwordPlaceholder");
 
     const createButton = document.getElementById("createButton");
     if (!createButton.disabled) createButton.textContent = t("createButton");
