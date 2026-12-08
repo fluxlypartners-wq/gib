@@ -1,7 +1,15 @@
 import asyncio
+import hashlib
+import hmac
+import json
 import os
 import tempfile
+import time
 import unittest
+from urllib.parse import urlencode
+from unittest.mock import patch
+
+from fastapi import HTTPException
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -19,6 +27,24 @@ class ApiContractTests(unittest.TestCase):
     def setUp(self):
         app_main.fixture_cache.update({"data": None, "expires": 0, "pagination": {"pages": 0, "complete": True}})
         app_main.injury_index_cache.update({"expires": 0, "data": None})
+
+    def test_telegram_admin_init_data_signature_and_expiry(self):
+        def signed_init_data(auth_date):
+            values = {"auth_date": str(auth_date), "user": json.dumps({"id": 123}, separators=(",", ":"))}
+            check = "\\n".join(f"{key}={value}" for key, value in sorted(values.items()))
+            secret = hmac.new(b"WebAppData", app_main.settings.telegram_bot_token.encode(), hashlib.sha256).digest()
+            signature = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+            return urlencode({**values, "hash": signature})
+
+        with patch.object(app_main.settings, "telegram_admin_id", 123):
+            result = app_main.verify_telegram_init_data(signed_init_data(int(time.time())))
+            self.assertEqual(result["id"], 123)
+            with self.assertRaises(HTTPException) as expired:
+                app_main.verify_telegram_init_data(signed_init_data(int(time.time()) - app_main.TELEGRAM_INIT_DATA_MAX_AGE_SECONDS - 1))
+            self.assertEqual(expired.exception.status_code, 401)
+            with self.assertRaises(HTTPException) as oversized:
+                app_main.verify_telegram_init_data("x" * 8193)
+            self.assertEqual(oversized.exception.status_code, 401)
 
     def test_normalize_fixture_handles_missing_nested_objects(self):
         fixture = app_main.normalize_fixture({"id": 12, "league": None, "home": "bad", "away": {}, "status": "Postponed"})
