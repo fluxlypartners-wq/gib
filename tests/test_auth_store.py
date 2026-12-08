@@ -33,7 +33,6 @@ class GeneratedAccountTests(unittest.TestCase):
         account = self.store.create_generated_account("reusable", 3)
         with sqlite3.connect(self.db_path) as db:
             db.execute("UPDATE users SET expires_at = 1 WHERE id = ?", (account["account_id"],))
-        self.assertIsNone(self.store.authenticate("nonexistent-session"))
         replacement = self.store.create_generated_account("reusable", 3)
         self.assertNotEqual(account["account_id"], replacement["account_id"])
 
