@@ -308,6 +308,11 @@ class CreateGeneratedAccountRequest(BaseModel):
     duration_days: int = Field(ge=1, le=3650)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class PublishRequest(BaseModel):
     fixture_id: str
 
@@ -816,6 +821,19 @@ async def me(
     )
 
     return user
+
+
+@api.post("/api/account/password")
+async def change_member_password(
+    data: ChangePasswordRequest,
+    authorization: str | None = Header(default=None),
+):
+    user = await asyncio.to_thread(require_member, authorization)
+    try:
+        await asyncio.to_thread(auth.change_password, user["id"], data.current_password, data.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "reauth_required": True}
 
 
 @api.post("/api/logout")
