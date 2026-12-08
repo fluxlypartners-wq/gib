@@ -737,18 +737,16 @@ async def build_report(
     loading = False
 
     if cached_injuries is None or not cache_fresh:
-        task = match_injury_refresh_tasks.get(league_id)
-        if task is None or task.done():
-            if wait_for_fresh:
-                cached_injuries = await sports.refresh_league_injuries(league_id, league_name)
-                cache_fresh = True
-            else:
+        if wait_for_fresh:
+            cached_injuries = await sports.refresh_league_injuries(league_id, league_name)
+            cache_fresh = True
+        else:
+            task = match_injury_refresh_tasks.get(league_id)
+            if task is None or task.done():
                 match_injury_refresh_tasks[league_id] = asyncio.create_task(
                     _refresh_match_injury_cache(league_id, league_name)
                 )
-                loading = cached_injuries is None
-        elif cached_injuries is None:
-            loading = True
+            loading = cached_injuries is None
 
     if cached_injuries is None:
         cached_injuries = []
