@@ -1082,7 +1082,7 @@ async function loadUsers() {
             meta.className = "meta";
 
             const duration = document.createElement("div");
-            duration.textContent = t("durationLabelText") + " " +
+            duration.textContent = "Account ID: " + user.id + " • " + t("durationLabelText") + " " +
                 (isProtected ? t("lifetime") : user.duration_days + " " + t("daysSuffix"));
 
             const expiry = document.createElement("div");
