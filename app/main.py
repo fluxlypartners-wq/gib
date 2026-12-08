@@ -939,6 +939,16 @@ async def games(
         logger.exception("Unexpected error while preparing fixtures.")
         raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
+    # Warm the persistent injury cache without delaying the fixtures response.
+    global injury_index_task
+    async with injury_index_task_lock:
+        if injury_index_task is None or injury_index_task.done():
+            injury_index_cache.update({
+                "expires": time.time() + 30,
+                "data": {**(injury_index_cache.get("data") or {"injuries": [], "partial": True, "errors": []}), "loading": True},
+            })
+            injury_index_task = asyncio.create_task(_refresh_injury_index_data())
+
     return {"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})}
 
 
