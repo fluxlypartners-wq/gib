@@ -59,7 +59,7 @@ for _noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
 settings = load_settings()
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
-sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency)
+sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60)
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
