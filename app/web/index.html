@@ -774,10 +774,10 @@ function renderGames(){
  });
 }
 
-async function loadGames(){
+async function loadGames(forceRefresh=false){
  gamesList.textContent=t("loadingFixtures");
  try{
-  const data=await apiRequest("/api/games");
+  const data=await apiRequest("/api/games"+(forceRefresh?"?refresh=true":""));
   allGames=Array.isArray(data.games)?data.games:[];
   const leagues=[...new Map(allGames.map(game=>[String(game.league_id),game.league])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
   const select=document.getElementById("leagueFilter");
@@ -787,7 +787,7 @@ async function loadGames(){
   document.getElementById("metricGames").textContent=allGames.length;
   document.getElementById("metricLeagues").textContent=leagues.length;
   const coverage=data.pagination||{};
-  document.getElementById("coverageStatus").textContent=coverage.complete===false?"Partial fixture feed — "+(coverage.pages||0)+" page(s) loaded. Some matches may be missing.":"Fixture feed complete.";
+  document.getElementById("coverageStatus").textContent=coverage.stale?"Live refresh failed — showing the last cached fixture snapshot.":coverage.complete===false?"Partial fixture feed — "+(coverage.pages||0)+" page(s) loaded. Some matches may be missing.":"Fixture feed complete.";
   renderGames();
  }catch(error){gamesList.textContent=error.message;}
 }
@@ -898,7 +898,7 @@ document.getElementById("passwordChangeForm").addEventListener("submit",async ev
 // REFRESH FIXTURES
 // ==================================================
 
-document.getElementById("refreshButton").addEventListener("click",loadGames);
+document.getElementById("refreshButton").addEventListener("click",()=>loadGames(true));
 
 // ==================================================
 // LOGOUT
