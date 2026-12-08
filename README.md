@@ -34,3 +34,27 @@ This initial migration records injury snapshots and detects changes. It does not
 
 ## Sports Intelligence dashboard
 The member dashboard supports league-grouped fixtures, client-side match search and sorting, and a separate injury-impact view. Injury impact scores are explicitly heuristic and do not imply measured player value. Generated member accounts use an Account ID, password, and User ID key; expired licensed accounts and sessions are purged during normal authentication/admin activity. Injury results are cached for five minutes to avoid repeated provider calls.
+
+
+## Runtime configuration
+
+The Railway service reads the following non-secret settings:
+
+- `DISPLAY_TIMEZONE` (IANA timezone, e.g. `Europe/Warsaw`; `TIMEZONE` remains a local fallback)
+- `MAX_FIXTURE_PAGES` (1–10)
+- `REQUEST_CONCURRENCY` (1–4; outbound provider requests remain serialized by the rate limiter)
+- `POLL_MINUTES` (1–60; shared cache lifetime for fixture and injury data)
+- `SESSION_DAYS` (1–30; member session lifetime)
+- `AUTH_DATABASE_PATH` (defaults to the persistent Railway volume at `/data/auth.sqlite3`)
+
+Invalid limits or an invalid IANA timezone fail at startup rather than causing later request failures.
+
+## Injury data semantics
+
+The SportsAPI league injury endpoint supplies player/team references, injury reason, availability status and report dates. It does not provide player usage, minutes or performance value in that response. The dashboard therefore ranks **availability severity**, not a fabricated player-impact model. It marks incomplete fixture or league coverage, and an empty injury report is not evidence that a team is fully healthy.
+
+League injury reports are cached across both the match report and the injury index, preventing duplicate requests within the configured refresh window. Fixture refreshes are single-flight so simultaneous page loads share one provider fetch.
+
+## Validation
+
+GitHub Actions runs Python compilation, auth/API/config regression tests, frontend JavaScript syntax and duplicate-ID checks, and a Docker image build. Production Railway remains on the existing branch until the complete test suite passes and the release is explicitly approved.
