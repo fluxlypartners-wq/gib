@@ -773,8 +773,10 @@ async def build_report(
     if cached_injuries is None:
         cached_injuries = []
 
+    flashscore_details = {"lineups": None, "predicted_lineups": None, "details_status": "not_available"}
     try:
         flashscore_rows = await flashscore.injuries_for_fixtures([fixture])
+        flashscore_details = await flashscore.details_for_fixture(fixture)
         if flashscore_rows:
             cached_injuries = list(cached_injuries) + flashscore_rows
     except Exception:
@@ -796,9 +798,7 @@ async def build_report(
         team = row.get("team") if isinstance(row.get("team"), dict) else {}
         team_id = str(team.get("id") or "").strip()
         team_name = str(team.get("name") or "").strip().casefold()
-        if (team_id and team_id in participating_team_ids) or (
-            not team_id and team_name in participating_team_names
-        ):
+        if (team_id and team_id in participating_team_ids) or team_name in participating_team_names:
             match_injuries.append(row)
 
     report_text = format_injury_report(fixture, match_injuries, language)
@@ -827,6 +827,10 @@ async def build_report(
     return {
         "fixture": fixture,
         "injuries": match_injuries,
+        "lineups": flashscore_details.get("lineups"),
+        "predicted_lineups": flashscore_details.get("predicted_lineups"),
+        "details_status": flashscore_details.get("details_status"),
+        "flashscore_match_id": flashscore_details.get("flashscore_match_id"),
         "stale": not cache_fresh and not loading,
         "loading": loading,
         "error": refresh_failed,
