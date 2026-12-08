@@ -1,6 +1,6 @@
-# Basketball Injury Intelligence — SportsAPI
+# Basketball Injury Intelligence — Flashscore
 
-This version removes SofaScore scraping and BALLDONTLIE. It uses SportsAPI v2.
+The basketball data layer uses the Flashscore Scraper Actor on Apify. SportsAPI is no longer required or queried by the production dashboard.
 
 ## Commands
 - `/games` — basketball fixtures for the current local day.
@@ -8,22 +8,18 @@ This version removes SofaScore scraping and BALLDONTLIE. It uses SportsAPI v2.
 - `/health` — bot and database snapshot status.
 
 ## Automatic alerts
-Set `TELEGRAM_CHAT_ID` to a numeric Telegram chat/channel ID. Add the bot as an administrator if posting to a channel. The bot checks every `POLL_MINUTES` and sends new or changed injury records.
+Set `TELEGRAM_CHAT_ID` to a numeric Telegram chat/channel ID. Add the bot as an administrator if posting to a channel.
 
-## Important coverage limitation
-SportsAPI documents `GET /v2/leagues/{id}/injuries` as returning a league injury report only where its source maintains one. An empty list means no report is available; it does not mean all players are healthy.
+## Data source and coverage
+The app reads basketball fixtures directly from Flashscore and preserves the Flashscore match ID throughout the dashboard and match report flow. The same snapshot supplies Flashscore missing-player reports and lineups where Flashscore has them. A missing report is not evidence that a team is injury-free; details availability varies by competition and match.
 
-This implementation discovers leagues from the current day's basketball fixtures, then queries the injury endpoint for each distinct league. It does not claim injury coverage for every one of the 1,100+ basketball competitions. A league with no game today is not checked by this initial version.
-
-The `/v2/fixtures` endpoint is paginated by leagues. Each page costs an API request; each distinct league then requires one injury endpoint request. Review your API quota before lowering the polling interval or raising page limits.
+Apify runs the `panix~flashscore-scraper` actor for basketball only, requesting lineups and missing-player details. The first run starts shortly after application startup; subsequent refreshes run every four hours. Snapshots are persisted in the Railway volume at `/data/injuries.sqlite3`. Customer requests use the latest cached snapshot and do not start a paid scrape.
 
 ## Railway deployment
-1. Add `TELEGRAM_BOT_TOKEN` and `SPORTSAPI_API_KEY` in Railway → Service → Variables.
-2. Add `TELEGRAM_CHAT_ID` if you want automatic channel alerts.
-3. Set `DISPLAY_TIMEZONE=Europe/Warsaw`, `POLL_MINUTES=30`, `MAX_FIXTURE_PAGES=100`, `REQUEST_CONCURRENCY=5`.
-4. Attach a Railway Volume mounted at `/data` to preserve `/data/injuries.db`.
-5. Deploy with the included Dockerfile.
-6. Test `/start`, `/health`, `/games`, `/injuries`.
+1. Configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_ID`, `TELEGRAM_CHAT_ID`, `WEBAPP_URL`, and `APIFY_API_TOKEN`.
+2. Set `DISPLAY_TIMEZONE=Europe/Warsaw`.
+3. Attach a Railway Volume mounted at `/data`.
+4. Deploy and verify `/healthz`, `/readyz`, `/api/games`, and a match report.
 
 ## Security
 Keep tokens only in Railway Variables. Never paste them into GitHub source code, screenshots, or chat. Rotate any exposed Telegram token or API key.
@@ -71,6 +67,6 @@ Before the next production deploy, rotate the Telegram bot token in BotFather an
 
 Set `APIFY_API_TOKEN` in Railway Variables to enable the optional Flashscore basketball provider. The service runs the `panix~flashscore-scraper` actor for basketball only, requesting lineups and missing-player reports. A scheduled job starts shortly after boot and then repeats every four hours (six scheduled refreshes per 24 hours).
 
-Each successful run replaces the latest JSON snapshot in the existing persistent Railway volume at `/data/injuries.sqlite3`. The dashboard and match pages read this stored snapshot; customer requests do not start an Apify run. Empty or failed actor responses never replace the last good snapshot. When the token is absent, the integration remains disabled and SportsAPI continues to work.
+Each successful run replaces the latest JSON snapshot in the existing persistent Railway volume at `/data/injuries.sqlite3`. The dashboard and match pages read this stored snapshot; customer requests do not start an Apify run. Empty or failed actor responses never replace the last good snapshot. The Flashscore provider is the only production fixture and injury source. When the token is absent, the app serves the last cached snapshot if one exists and otherwise reports that the Flashscore feed is unavailable.
 
-The actor request currently allows up to 1,000 basketball events across today and tomorrow. Actor pricing is event-based; with the actor's published Free pricing, the maximum theoretical cost at 1,000 events with details is about $3.90 per run plus the $0.001 run-start fee (actual billing depends on returned events and whether detail sections are delivered). At six runs daily, that theoretical ceiling could approach $23.41/day. Review the actor's current pricing and reduce `maxItems` in `app/providers/flashscore.py` before enabling if that spend is not acceptable. The first live run is not executed during code deployment.
+The actor request currently allows up to 1,000 basketball events across today and tomorrow. Actor pricing is event-based; check the current Apify pricing and set a run cost limit in Apify before increasing this cap or refresh frequency.
