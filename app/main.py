@@ -772,7 +772,7 @@ async def build_report(
             fixture,
             injuries,
             language,
-        ) + ("\\n\\n⚠️ Showing the last cached injury report; live refresh failed." if stale else ""),
+        ) + ("\n\n⚠️ Showing the last cached injury report; live refresh failed." if stale else ""),
         "language": language,
     }
 
