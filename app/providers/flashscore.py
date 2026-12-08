@@ -235,11 +235,9 @@ class FlashscoreBasketballProvider:
         same_pair = (home == record_home and away == record_away) or (home == record_away and away == record_home)
         if not same_pair:
             return False
-        fixture_league = cls._normalize_team_name(fixture.get("league") or "")
-        record_league = cls._normalize_team_name(record.get("competition") or record.get("league") or "")
-        # Team names are the primary key. League disambiguates rare repeated fixtures,
-        # but don't reject a valid match when provider league labels differ.
-        return not (fixture_league and record_league and fixture_league != record_league)
+        # Team pairing is authoritative: provider competition labels often differ
+        # from SportsAPI's labels (sponsor names, abbreviations, translations).
+        return True
 
     @classmethod
     def _missing_rows(cls, record: dict) -> list[dict]:
@@ -292,8 +290,6 @@ class FlashscoreBasketballProvider:
 
     async def match_record_for_fixture(self, fixture: dict) -> dict | None:
         records, _meta = await self.get_snapshot()
-        home = str(fixture.get("home") or "").strip().casefold()
-        away = str(fixture.get("away") or "").strip().casefold()
         for record in records:
             if self._same_match(fixture, record):
                 return record
