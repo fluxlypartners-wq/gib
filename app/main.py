@@ -79,7 +79,6 @@ class SecretRedactionFilter(logging.Filter):
 
 _secret_filter = SecretRedactionFilter([
     settings.telegram_bot_token,
-    settings.sportsapi_api_key,
     settings.apify_api_token,
 ])
 for _handler in logging.getLogger().handlers:
