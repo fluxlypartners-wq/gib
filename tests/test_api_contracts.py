@@ -75,6 +75,20 @@ class ApiContractTests(unittest.TestCase):
         self.assertIn("Unknown player", text)
         self.assertIn("UNKNOWN TEAM", text)
 
+    def test_provider_reuses_cached_league_injury_report(self):
+        from app.providers.sportsapi import SportsAPI
+        provider = SportsAPI("test-key", cache_seconds=300)
+        provider.get_league_injuries = AsyncMock(return_value=[{"player": {"name": "Player"}, "team": {"name": "Team"}, "status": "out"}])
+        fixtures = [{"league": {"id": 88, "name": "Test League"}}]
+        try:
+            first = asyncio.run(provider.get_injuries_for_fixtures(fixtures))
+            second = asyncio.run(provider.get_injuries_for_fixtures(fixtures))
+        finally:
+            asyncio.run(provider.close())
+        self.assertEqual(provider.get_league_injuries.await_count, 1)
+        self.assertEqual(first[0][0]["_league_name"], "Test League")
+        self.assertEqual(second[0][0]["_league_id"], 88)
+
 
 if __name__ == "__main__":
     unittest.main()
