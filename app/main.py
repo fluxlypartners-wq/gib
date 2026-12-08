@@ -300,6 +300,12 @@ class LoginRequest(BaseModel):
     username: str
     password: str
     activation_code: str = ""
+    access_key: str = ""
+
+
+class CreateGeneratedAccountRequest(BaseModel):
+    username: str
+    duration_days: int = Field(ge=1, le=3650)
 
 
 class PublishRequest(BaseModel):
@@ -788,6 +794,7 @@ async def login(
             data.username,
             data.password,
             data.activation_code,
+            data.access_key,
         )
 
     except ValueError as exc:
@@ -1078,6 +1085,23 @@ async def admin_create_user(
         )
 
     return user
+
+
+@api.post("/api/admin/accounts")
+async def admin_create_generated_account(
+    data: CreateGeneratedAccountRequest,
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    try:
+        account = await asyncio.to_thread(auth.create_generated_account, data.username, data.duration_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        logger.exception("Generated account creation failed.")
+        raise HTTPException(status_code=500, detail="Could not create account.")
+    logger.info("Administrator created generated account ID %s.", account["account_id"])
+    return {"success": True, "account": account}
 
 
 # --------------------------------------------------
