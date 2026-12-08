@@ -546,6 +546,7 @@ class AuthStore:
         username = username.strip()
         activation_code = self._normalize_activation_code(activation_code)
         with self._connect() as db:
+            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
             if username.isdigit():
                 user = db.execute("SELECT * FROM users WHERE id = ?", (int(username),)).fetchone()
             else:
@@ -655,6 +656,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
+            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             row = db.execute(
                 """
                 SELECT
@@ -722,6 +724,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
+            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             rows = db.execute(
                 """
                 SELECT
