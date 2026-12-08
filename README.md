@@ -30,3 +30,7 @@ Keep tokens only in Railway Variables. Never paste them into GitHub source code,
 
 ## Scope
 This initial migration records injury snapshots and detects changes. It does not yet calculate games missed: that requires a reliable historic fixture timeline and a verified injury period. It also never infers an OUT status from a missing player.
+
+
+## Sports Intelligence dashboard
+The member dashboard supports league-grouped fixtures, client-side match search and sorting, and a separate injury-impact view. Injury impact scores are explicitly heuristic and do not imply measured player value. Generated member accounts use an Account ID, password, and User ID key; expired licensed accounts and sessions are purged during normal authentication/admin activity.
