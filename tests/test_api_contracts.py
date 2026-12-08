@@ -31,7 +31,7 @@ class ApiContractTests(unittest.TestCase):
     def test_telegram_admin_init_data_signature_and_expiry(self):
         def signed_init_data(auth_date):
             values = {"auth_date": str(auth_date), "user": json.dumps({"id": 123}, separators=(",", ":"))}
-            check = "\\n".join(f"{key}={value}" for key, value in sorted(values.items()))
+            check = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
             secret = hmac.new(b"WebAppData", app_main.settings.telegram_bot_token.encode(), hashlib.sha256).digest()
             signature = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
             return urlencode({**values, "hash": signature})
