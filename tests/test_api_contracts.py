@@ -226,7 +226,6 @@ class ApiContractTests(unittest.TestCase):
         finally:
             app_main.require_member = original_require
             app_main.get_today_fixtures = original_fixtures
-            app_main.sports = original_sports
             app_main.flashscore = original_flashscore
             app_main.injury_index_task = None
         coverage = {item["league_id"]: item for item in result["league_coverage"]}
