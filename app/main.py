@@ -58,6 +58,34 @@ for _noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
 
 settings = load_settings()
 
+
+class SecretRedactionFilter(logging.Filter):
+    def __init__(self, secrets_to_redact: list[str]):
+        super().__init__()
+        self.secrets_to_redact = [value for value in secrets_to_redact if value]
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+            for secret in self.secrets_to_redact:
+                message = message.replace(secret, "[REDACTED]")
+            record.msg = message
+            record.args = ()
+        except Exception:
+            record.msg = "[log message redacted due to formatting error]"
+            record.args = ()
+        return True
+
+
+_secret_filter = SecretRedactionFilter([
+    settings.telegram_bot_token,
+    settings.sportsapi_api_key,
+])
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_secret_filter)
+
+TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
+
 auth = AuthStore(settings.auth_database_path, settings.session_days)
 sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60)
 
@@ -351,6 +379,8 @@ def verify_telegram_init_data(init_data: str) -> dict:
             status_code=401,
             detail="Telegram authorization required.",
         )
+    if len(init_data) > 8192:
+        raise HTTPException(status_code=401, detail="Invalid Telegram authorization data.")
 
     try:
         pairs = parse_qsl(
@@ -414,7 +444,7 @@ def verify_telegram_init_data(init_data: str) -> dict:
 
     if (
         auth_date <= 0
-        or current_time - auth_date > 86400
+        or current_time - auth_date > TELEGRAM_INIT_DATA_MAX_AGE_SECONDS
         or auth_date > current_time + 60
     ):
         raise HTTPException(
