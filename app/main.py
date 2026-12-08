@@ -810,7 +810,7 @@ async def build_report(
         "loading" if loading else
         "error" if refresh_failed else
         "stale" if not cache_fresh else
-        "reported" if match_injuries else
+        "reported" if cached_injuries else
         "no_report"
     )
     return {
