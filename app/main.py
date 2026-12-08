@@ -748,7 +748,7 @@ async def build_report(
         if wait_for_fresh:
             cached_injuries = await sports.refresh_league_injuries(league_id, league_name)
             cache_fresh = True
-        else:
+        elif callable(getattr(sports, "refresh_league_injuries", None)):
             task = match_injury_refresh_tasks.get(league_id)
             if task is None or task.done():
                 match_injury_refresh_tasks[league_id] = asyncio.create_task(
