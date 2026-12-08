@@ -45,6 +45,20 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(app_main.fixture_cache["pagination"], {"pages": 2, "complete": False})
         self.assertEqual(provider.get_basketball_fixtures.await_count, 1)
 
+    def test_forced_fixture_refresh_falls_back_to_last_good_snapshot(self):
+        from app.providers.sportsapi import SportsAPIError
+        cached = [{"id": "cached", "league_id": "1", "league": "NBA", "home": "H", "away": "A", "start_time": None, "status": "Scheduled"}]
+        app_main.fixture_cache.update({"data": cached, "expires": 0, "pagination": {"pages": 1, "complete": True, "stale": False}})
+        provider = SimpleNamespace(get_basketball_fixtures=AsyncMock(side_effect=SportsAPIError("provider unavailable")))
+        original = app_main.sports
+        app_main.sports = provider
+        try:
+            result = asyncio.run(app_main.get_today_fixtures(force_refresh=True))
+        finally:
+            app_main.sports = original
+        self.assertEqual(result, cached)
+        self.assertTrue(app_main.fixture_cache["pagination"]["stale"])
+
     def test_injury_index_sorts_status_and_links_team_to_fixture(self):
         fixtures = [{"id": "99", "league_id": "42", "league": "NBA", "home": "Home Team", "away": "Away Team"}]
         rows = [
