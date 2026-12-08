@@ -467,6 +467,7 @@ let isAdmin=false;
 let allGames=[];
 let allInjuries=[];
 let activeDataTab="matches";
+let injuryPollTimer=null;
 let adminChecked=false;
 
 // ==================================================
@@ -793,6 +794,7 @@ async function loadGames(forceRefresh=false){
 }
 
 async function loadInjuries(){
+ if(injuryPollTimer){clearTimeout(injuryPollTimer);injuryPollTimer=null;}
  const list=document.getElementById("injuriesList");list.textContent="Loading injury impact…";
  try{
   const data=await apiRequest("/api/injuries");allInjuries=Array.isArray(data.injuries)?data.injuries:[];
@@ -801,6 +803,8 @@ async function loadInjuries(){
   const leagues=[...new Set(allInjuries.map(item=>item.league).filter(Boolean))].sort();
   select.replaceChildren(new Option("All leagues",""));leagues.forEach(name=>select.add(new Option(name,name)));if(leagues.includes(previous))select.value=previous;
   renderInjuries();
+  if(data.loading){const note=document.createElement("div");note.className="status";note.textContent="Updating league injury reports in the background. This can take a little while because provider requests are rate-limited.";list.prepend(note);if(activeDataTab==="injuries")injuryPollTimer=setTimeout(()=>loadInjuries(),5000);return;}
+  if(data.refresh_error){const note=document.createElement("div");note.className="status";note.textContent="Refresh failed. Showing the last available injury snapshot.";list.prepend(note);}
   if(data.partial){const note=document.createElement("div");note.className="status";note.textContent="Partial coverage: the fixture feed or one or more league injury reports were incomplete.";list.prepend(note);}
  }catch(error){list.textContent=error.message;}
 }
@@ -822,7 +826,8 @@ function renderInjuries(){
 
 function switchDataTab(tab){
  activeDataTab=tab;document.getElementById("matchesView").classList.toggle("hidden",tab!=="matches");document.getElementById("injuriesView").classList.toggle("hidden",tab!=="injuries");document.getElementById("matchesTab").classList.toggle("active",tab==="matches");document.getElementById("injuriesTab").classList.toggle("active",tab==="injuries");
- if(tab==="injuries"&&!allInjuries.length)loadInjuries();
+ if(tab==="injuries")loadInjuries();
+ else if(injuryPollTimer){clearTimeout(injuryPollTimer);injuryPollTimer=null;}
 }
 document.getElementById("matchesTab").addEventListener("click",()=>switchDataTab("matches"));
 document.getElementById("injuriesTab").addEventListener("click",()=>switchDataTab("injuries"));
