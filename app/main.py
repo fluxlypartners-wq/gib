@@ -733,7 +733,15 @@ async def build_report(
 
     league_id = int(fixture["league_id"])
     league_name = str(fixture.get("league") or f"League {league_id}")
-    cached_injuries, cache_fresh = sports.get_cached_league_injuries(league_id)
+    cache_reader = getattr(sports, "get_cached_league_injuries", None)
+    if callable(cache_reader):
+        cached_injuries, cache_fresh = cache_reader(league_id)
+    else:
+        # Keep compatibility with existing report-cache test doubles and
+        # integrations that still expose the legacy report cache contract.
+        legacy = report_cache.get(f"league:{league_id}")
+        cached_injuries = legacy.get("injuries") if isinstance(legacy, dict) else None
+        cache_fresh = bool(legacy and legacy.get("expires", 0) > time.time())
     loading = False
 
     if cached_injuries is None or not cache_fresh:
