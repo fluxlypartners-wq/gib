@@ -36,6 +36,43 @@ class GeneratedAccountTests(unittest.TestCase):
         replacement = self.store.create_generated_account("reusable", 3)
         self.assertNotEqual(account["account_id"], replacement["account_id"])
 
+    def test_expired_account_purge_cascades_sessions(self):
+        account = self.store.create_generated_account("expire_me", 3)
+        token = self.store.login(account["username"], account["password"], access_key=account["user_id_key"])
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("UPDATE users SET expires_at = 1 WHERE id = ?", (account["account_id"],))
+        self.store.login("missing_user", "invalid")
+        with sqlite3.connect(self.db_path) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE id = ?", (account["account_id"],)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ?", (account["account_id"],)).fetchone()[0], 0)
+        self.assertIsNone(self.store.authenticate(token))
+
+    def test_password_change_revokes_sessions_and_keeps_user_key(self):
+        account = self.store.create_generated_account("password_change", 3)
+        token = self.store.login(account["username"], account["password"], access_key=account["user_id_key"])
+        self.store.change_password(account["account_id"], account["password"], "newpass123")
+        self.assertIsNone(self.store.authenticate(token))
+        next_token = self.store.login(str(account["account_id"]), "newpass123", access_key=account["user_id_key"])
+        self.assertIsNotNone(self.store.authenticate(next_token))
+
+    def test_admin_reset_rotates_generated_user_key(self):
+        account = self.store.create_generated_account("reset_me", 3)
+        credentials = self.store.reset_user_password(account["username"])
+        self.assertEqual(credentials["account_id"], account["account_id"])
+        self.assertTrue(credentials["user_id_key"])
+        self.assertNotEqual(credentials["user_id_key"], account["user_id_key"])
+        with self.assertRaises(ValueError):
+            self.store.login(account["username"], credentials["password"], access_key=account["user_id_key"])
+        token = self.store.login(str(account["account_id"]), credentials["password"], access_key=credentials["user_id_key"])
+        self.assertIsNotNone(self.store.authenticate(token))
+
+    def test_legacy_activation_account_still_logs_in(self):
+        legacy = self.store.create_user("legacy_user", "legacy-password", 7)
+        token = self.store.login(legacy["username"], "legacy-password", legacy["activation_code"])
+        self.assertIsNotNone(self.store.authenticate(token))
+        token2 = self.store.login(legacy["username"], "legacy-password")
+        self.assertIsNotNone(self.store.authenticate(token2))
+
 
 if __name__ == "__main__":
     unittest.main()
