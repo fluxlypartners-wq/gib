@@ -27,6 +27,18 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.poll_minutes, 7)
         self.assertEqual(settings.session_days, 9)
 
+    def test_telegram_webapp_url_must_use_https(self):
+        env = {
+            "TELEGRAM_BOT_TOKEN": "test:token",
+            "TELEGRAM_ADMIN_ID": "123",
+            "TELEGRAM_CHAT_ID": "-100123",
+            "WEBAPP_URL": "http://example.test",
+            "SPORTSAPI_API_KEY": "test-key",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "HTTPS URL"):
+                load_settings()
+
     def test_invalid_timezone_fails_fast(self):
         env = {
             "TELEGRAM_BOT_TOKEN": "test:token",
