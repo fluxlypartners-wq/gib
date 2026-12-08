@@ -67,29 +67,74 @@ class FlashscoreBasketballProvider:
             "maxRetries": 2,
         }
 
+    @staticmethod
+    def _response_error(response: httpx.Response, token: str) -> RuntimeError:
+        detail = (response.text or "").replace(token, "[REDACTED]")[:500]
+        suffix = f": {detail}" if detail else ""
+        return RuntimeError(f"Apify API returned HTTP {response.status_code}{suffix}")
+
+    async def _run_actor_and_fetch_items(self, client: httpx.AsyncClient, actor_input: dict) -> list:
+        # Use the asynchronous Runs API: the synchronous endpoint can time out
+        # while collecting lineups and missing-player details for a full slate.
+        headers = {"Authorization": f"Bearer {self.token}"}
+        actor_url = f"https://api.apify.com/v2/acts/{self.actor_id}/runs"
+        response = await client.post(actor_url, headers=headers, json=actor_input)
+        if response.status_code >= 400:
+            raise self._response_error(response, self.token)
+        body = response.json()
+        run = body.get("data") if isinstance(body, dict) else None
+        run_id = run.get("id") if isinstance(run, dict) else None
+        dataset_id = run.get("defaultDatasetId") if isinstance(run, dict) else None
+        if not run_id:
+            raise RuntimeError("Apify did not return a run ID")
+
+        deadline = time.monotonic() + 900
+        terminal_failures = {"FAILED", "ABORTED", "TIMED-OUT"}
+        while time.monotonic() < deadline:
+            status_response = await client.get(
+                f"https://api.apify.com/v2/actor-runs/{run_id}",
+                headers=headers,
+            )
+            if status_response.status_code >= 400:
+                raise self._response_error(status_response, self.token)
+            status_body = status_response.json()
+            run_data = status_body.get("data") if isinstance(status_body, dict) else None
+            if not isinstance(run_data, dict):
+                raise RuntimeError("Apify returned an invalid actor-run status")
+            status = str(run_data.get("status") or "").upper()
+            dataset_id = run_data.get("defaultDatasetId") or dataset_id
+            if status == "SUCCEEDED":
+                break
+            if status in terminal_failures:
+                message = str(run_data.get("statusMessage") or status)[:300]
+                raise RuntimeError(f"Apify actor run {status}: {message}")
+            await asyncio.sleep(5)
+        else:
+            raise RuntimeError("Apify basketball scrape exceeded the 15-minute run limit")
+
+        if not dataset_id:
+            raise RuntimeError("Apify completed the run without a dataset ID")
+        items_response = await client.get(
+            f"https://api.apify.com/v2/datasets/{dataset_id}/items",
+            headers=headers,
+            params={"clean": "true", "format": "json", "limit": 1000},
+        )
+        if items_response.status_code >= 400:
+            raise self._response_error(items_response, self.token)
+        payload = items_response.json()
+        if not isinstance(payload, list):
+            raise RuntimeError("Apify returned an unexpected dataset response")
+        return payload
+
     async def refresh(self) -> dict:
         if not self.enabled:
             return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is not configured"}
         async with self._lock:
-            actor_url = (
-                "https://api.apify.com/v2/acts/"
-                + self.actor_id
-                + "/run-sync-get-dataset-items?token="
-                + self.token
-            )
             actor_input = self._build_actor_input()
             try:
-                timeout = httpx.Timeout(240.0, connect=20.0)
+                timeout = httpx.Timeout(30.0, connect=15.0)
                 async with httpx.AsyncClient(timeout=timeout) as client:
-                    response = await client.post(actor_url, json=actor_input)
-                if response.status_code >= 400:
-                    # Preserve the provider's validation detail without ever echoing the API token.
-                    detail = (response.text or "").replace(self.token, "[REDACTED]")[:500]
-                    suffix = f": {detail}" if detail else ""
-                    raise RuntimeError(f"Apify actor returned HTTP {response.status_code}{suffix}")
-                payload = response.json()
-                if not isinstance(payload, list):
-                    raise RuntimeError("Apify actor returned an unexpected dataset response")
+                    payload = await self._run_actor_and_fetch_items(client, actor_input)
                 records = [row for row in payload if isinstance(row, dict)]
                 if not records:
                     raise RuntimeError("Flashscore returned zero basketball records; previous snapshot preserved")
