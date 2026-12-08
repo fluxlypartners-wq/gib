@@ -684,7 +684,8 @@ async def build_report(
             detail=tr(language, "match_not_found"),
         )
 
-    cache_key = fixture["id"]
+    # Injury data is league-scoped, not fixture-scoped.
+    cache_key = f"league:{fixture['league_id']}"
 
     cached = report_cache.get(cache_key)
 
