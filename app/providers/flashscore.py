@@ -144,6 +144,8 @@ class FlashscoreBasketballProvider:
         for candidate in candidates:
             if isinstance(candidate, dict):
                 return candidate
+            if isinstance(candidate, str) and candidate.strip():
+                return {"name": candidate.strip(), "id": record.get(f"{side}Id")}
         return {}
 
     @staticmethod
@@ -195,19 +197,37 @@ class FlashscoreBasketballProvider:
         away = cls._team_name(cls._team(record, "away")).casefold()
         return home, away
 
-    async def injuries_for_fixtures(self, fixtures: list[dict]) -> list[dict]:
+    async def match_record_for_fixture(self, fixture: dict) -> dict | None:
         records, _meta = await self.get_snapshot()
+        home = str(fixture.get("home") or "").strip().casefold()
+        away = str(fixture.get("away") or "").strip().casefold()
+        for record in records:
+            record_home, record_away = self._match_key(record)
+            if record_home and record_away and (
+                (home == record_home and away == record_away)
+                or (home == record_away and away == record_home)
+            ):
+                return record
+        return None
+
+    async def injuries_for_fixtures(self, fixtures: list[dict]) -> list[dict]:
         rows = []
         for fixture in fixtures:
-            home = str(fixture.get("home") or "").strip().casefold()
-            away = str(fixture.get("away") or "").strip().casefold()
-            for record in records:
-                record_home, record_away = self._match_key(record)
-                if not record_home or not record_away:
-                    continue
-                if (home == record_home and away == record_away) or (home == record_away and away == record_home):
-                    rows.extend(self._missing_rows(record))
+            record = await self.match_record_for_fixture(fixture)
+            if record:
+                rows.extend(self._missing_rows(record))
         return rows
+
+    async def details_for_fixture(self, fixture: dict) -> dict:
+        record = await self.match_record_for_fixture(fixture)
+        if not record:
+            return {"lineups": None, "predicted_lineups": None, "details_status": "not_available"}
+        return {
+            "lineups": record.get("lineups"),
+            "predicted_lineups": record.get("predictedLineups"),
+            "details_status": str(record.get("detailsStatus") or "unknown"),
+            "flashscore_match_id": record.get("matchId"),
+        }
 
     async def status(self) -> dict:
         _records, meta = await self.get_snapshot()
