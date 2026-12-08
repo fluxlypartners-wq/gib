@@ -961,7 +961,8 @@ async def _refresh_injury_index_data() -> None:
                     "loading": False,
                     "last_updated": int(time.time()),
                 }
-                injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
+                empty_ttl = min(CACHE_SECONDS, 60) if result["partial"] else CACHE_SECONDS
+                injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
                 return
 
             provider_result = await sports.get_injuries_for_fixtures([
