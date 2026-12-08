@@ -65,6 +65,46 @@ class ApiContractTests(unittest.TestCase):
             app_main.startup_ready = original_ready
             app_main.web_server = original_server
 
+    def test_bot_and_http_server_start_and_shutdown_cleanly(self):
+        class FakeServer:
+            def __init__(self, _config):
+                self.started = False
+                self.should_exit = False
+            async def serve(self):
+                self.started = True
+                while not self.should_exit:
+                    await asyncio.sleep(0.005)
+
+        original_server = app_main.web_server
+        original_task = app_main.web_task
+        original_ready = app_main.startup_ready
+        original_cleanup = app_main.expiry_cleanup_task
+        original_injury_task = app_main.injury_index_task
+        application = SimpleNamespace(bot=SimpleNamespace(set_my_commands=AsyncMock()))
+        async def run_lifecycle():
+            with patch.object(app_main.auth, "init", new=AsyncMock()), \
+                 patch.object(app_main.sports, "close", new=AsyncMock()), \
+                 patch.object(app_main.uvicorn, "Config", return_value=None), \
+                 patch.object(app_main.uvicorn, "Server", FakeServer):
+                await app_main.post_init(application)
+                self.assertTrue(app_main.startup_ready)
+                self.assertTrue(app_main.web_server.started)
+                await app_main.post_shutdown(application)
+                self.assertFalse(app_main.startup_ready)
+        try:
+            app_main.web_server = None
+            app_main.web_task = None
+            app_main.startup_ready = False
+            app_main.expiry_cleanup_task = None
+            app_main.injury_index_task = None
+            asyncio.run(run_lifecycle())
+        finally:
+            app_main.web_server = original_server
+            app_main.web_task = original_task
+            app_main.startup_ready = original_ready
+            app_main.expiry_cleanup_task = original_cleanup
+            app_main.injury_index_task = original_injury_task
+
     def test_normalize_fixture_handles_missing_nested_objects(self):
         fixture = app_main.normalize_fixture({"id": 12, "league": None, "home": "bad", "away": {}, "status": "Postponed"})
         self.assertEqual(fixture["id"], "12")
