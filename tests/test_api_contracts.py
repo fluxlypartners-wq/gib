@@ -17,7 +17,7 @@ from app import main as app_main
 
 class ApiContractTests(unittest.TestCase):
     def setUp(self):
-        app_main.fixture_cache.update({"data": None, "expires": 0, "pagination": {"pages": 0, "complete": False}})
+        app_main.fixture_cache.update({"data": None, "expires": 0, "pagination": {"pages": 0, "complete": True}})
         app_main.injury_index_cache.update({"expires": 0, "data": None})
 
     def test_normalize_fixture_handles_missing_nested_objects(self):
@@ -69,6 +69,8 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(result["injuries"][0]["impact_score"], 90)
         self.assertEqual(result["injuries"][1]["games"][0]["id"], "99")
         self.assertIn("availability severity only", result["disclaimer"])
+        self.assertFalse(result["partial"])
+        self.assertTrue(result["fixture_feed_complete"])
 
     def test_report_formatter_tolerates_unexpected_nested_provider_values(self):
         text = app_main.format_injury_report({"league": "NBA", "away": "A", "home": "B"}, [{"team": "not-an-object", "player": "not-an-object", "status": "out"}], "en")
