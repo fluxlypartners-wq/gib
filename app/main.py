@@ -328,6 +328,7 @@ injury_index_lock = asyncio.Lock()
 injury_index_task_lock = asyncio.Lock()
 injury_index_task: asyncio.Task | None = None
 match_injury_refresh_tasks: dict[int, asyncio.Task] = {}
+match_injury_refresh_failures: dict[int, float] = {}
 
 CACHE_SECONDS = settings.poll_minutes * 60
 
@@ -709,7 +710,10 @@ def format_injury_report(
 async def _refresh_match_injury_cache(league_id: int, league_name: str):
     try:
         await sports.refresh_league_injuries(league_id, league_name)
+        match_injury_refresh_failures.pop(league_id, None)
     except Exception as exc:
+        # Avoid hammering the provider when a league endpoint is unavailable.
+        match_injury_refresh_failures[league_id] = time.time() + 60
         logger.warning("Background injury refresh failed for league %s: %s", league_id, exc)
     finally:
         match_injury_refresh_tasks.pop(league_id, None)
@@ -743,6 +747,7 @@ async def build_report(
         cached_injuries = legacy.get("injuries") if isinstance(legacy, dict) else None
         cache_fresh = bool(legacy and legacy.get("expires", 0) > time.time())
     loading = False
+    refresh_failed = False
 
     if cached_injuries is None or not cache_fresh:
         if wait_for_fresh:
@@ -750,11 +755,14 @@ async def build_report(
             cache_fresh = True
         elif callable(getattr(sports, "refresh_league_injuries", None)):
             task = match_injury_refresh_tasks.get(league_id)
-            if task is None or task.done():
+            cooling_down = match_injury_refresh_failures.get(league_id, 0) > time.time()
+            if (task is None or task.done()) and not cooling_down:
                 match_injury_refresh_tasks[league_id] = asyncio.create_task(
                     _refresh_match_injury_cache(league_id, league_name)
                 )
-            loading = cached_injuries is None
+                task = match_injury_refresh_tasks[league_id]
+            loading = cached_injuries is None and task is not None and not task.done()
+            refresh_failed = cached_injuries is None and cooling_down
 
     if cached_injuries is None:
         cached_injuries = []
@@ -776,6 +784,12 @@ async def build_report(
             f"🏆 {league_name}\n\n"
             "Injury data is being collected in the background. This page will update automatically."
         )
+    elif refresh_failed:
+        report_text = (
+            f"🏀 {fixture['away']} @ {fixture['home']}\n"
+            f"🏆 {league_name}\n\n"
+            "The injury provider did not return data. No injuries can be confirmed for this match yet."
+        )
     elif not cache_fresh:
         report_text += "\n\n⚠️ Showing the last cached injury report while the provider refreshes it."
 
@@ -784,6 +798,7 @@ async def build_report(
         "injuries": match_injuries,
         "stale": not cache_fresh and not loading,
         "loading": loading,
+        "error": refresh_failed,
         "text": report_text,
         "language": language,
     }
