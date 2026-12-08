@@ -1447,6 +1447,8 @@ async def post_shutdown(application: Application):
             await web_task
         except asyncio.CancelledError:
             pass
+        except Exception:
+            logger.exception("HTTP server task exited with an error during shutdown.")
 
     await sports.close()
 
