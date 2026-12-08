@@ -798,7 +798,9 @@ async def build_report(
         team = row.get("team") if isinstance(row.get("team"), dict) else {}
         team_id = str(team.get("id") or "").strip()
         team_name = str(team.get("name") or "").strip().casefold()
-        if (team_id and team_id in participating_team_ids) or team_name in participating_team_names:
+        if (team_id and team_id in participating_team_ids) or (
+            team_name in participating_team_names and (not team_id or row.get("_source") == "Flashscore")
+        ):
             match_injuries.append(row)
 
     report_text = format_injury_report(fixture, match_injuries, language)
