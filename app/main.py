@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -46,6 +46,10 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("injury-bot")
+# HTTP clients can include Telegram bot tokens in request URLs at INFO level.
+# Keep transport logs quiet and never log Telegram request exception URLs.
+for _noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
+    logging.getLogger(_noisy_logger).setLevel(logging.WARNING)
 
 
 # --------------------------------------------------
@@ -54,8 +58,36 @@ logger = logging.getLogger("injury-bot")
 
 settings = load_settings()
 
-auth = AuthStore(settings.auth_database_path)
-sports = SportsAPI(settings.sportsapi_api_key)
+
+class SecretRedactionFilter(logging.Filter):
+    def __init__(self, secrets_to_redact: list[str]):
+        super().__init__()
+        self.secrets_to_redact = [value for value in secrets_to_redact if value]
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+            for secret in self.secrets_to_redact:
+                message = message.replace(secret, "[REDACTED]")
+            record.msg = message
+            record.args = ()
+        except Exception:
+            record.msg = "[log message redacted due to formatting error]"
+            record.args = ()
+        return True
+
+
+_secret_filter = SecretRedactionFilter([
+    settings.telegram_bot_token,
+    settings.sportsapi_api_key,
+])
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_secret_filter)
+
+TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
+
+auth = AuthStore(settings.auth_database_path, settings.session_days)
+sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60)
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -276,6 +308,8 @@ api = FastAPI(title="Sports Injury Report API")
 telegram_app = None
 web_server = None
 web_task = None
+startup_ready = False
+expiry_cleanup_task: asyncio.Task | None = None
 
 
 # --------------------------------------------------
@@ -285,11 +319,16 @@ web_task = None
 fixture_cache = {
     "expires": 0,
     "data": None,
+    "pagination": {"pages": 0, "complete": False},
 }
-
+fixture_lock = asyncio.Lock()
 report_cache = {}
+injury_index_cache = {"expires": 0, "data": None}
+injury_index_lock = asyncio.Lock()
+injury_index_task_lock = asyncio.Lock()
+injury_index_task: asyncio.Task | None = None
 
-CACHE_SECONDS = 300
+CACHE_SECONDS = settings.poll_minutes * 60
 
 
 # --------------------------------------------------
@@ -300,6 +339,17 @@ class LoginRequest(BaseModel):
     username: str
     password: str
     activation_code: str = ""
+    access_key: str = ""
+
+
+class CreateGeneratedAccountRequest(BaseModel):
+    username: str
+    duration_days: int = Field(ge=1, le=3650)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=128)
 
 
 class PublishRequest(BaseModel):
@@ -333,6 +383,8 @@ def verify_telegram_init_data(init_data: str) -> dict:
             status_code=401,
             detail="Telegram authorization required.",
         )
+    if len(init_data) > 8192:
+        raise HTTPException(status_code=401, detail="Invalid Telegram authorization data.")
 
     try:
         pairs = parse_qsl(
@@ -396,7 +448,7 @@ def verify_telegram_init_data(init_data: str) -> dict:
 
     if (
         auth_date <= 0
-        or current_time - auth_date > 86400
+        or current_time - auth_date > TELEGRAM_INIT_DATA_MAX_AGE_SECONDS
         or auth_date > current_time + 60
     ):
         raise HTTPException(
@@ -482,10 +534,11 @@ def require_member(authorization: str | None) -> dict:
 # --------------------------------------------------
 
 def normalize_fixture(fixture: dict) -> dict:
-
-    league = fixture.get("league") or {}
-    home = fixture.get("home") or {}
-    away = fixture.get("away") or {}
+    if not isinstance(fixture, dict):
+        raise ValueError("Fixture must be an object.")
+    league = fixture.get("league") if isinstance(fixture.get("league"), dict) else {}
+    home = fixture.get("home") if isinstance(fixture.get("home"), dict) else {}
+    away = fixture.get("away") if isinstance(fixture.get("away"), dict) else {}
     status = fixture.get("status") or {}
 
     if isinstance(status, dict):
@@ -496,12 +549,12 @@ def normalize_fixture(fixture: dict) -> dict:
         )
 
     return {
-        "id": str(fixture.get("id", "")),
-        "league_id": str(league.get("id", "")),
-        "league": league.get("name", "Unknown league"),
-        "home": home.get("name", "Home"),
-        "away": away.get("name", "Away"),
-        "start_time": fixture.get("startTime"),
+        "id": str(fixture.get("id") or ""),
+        "league_id": str(league.get("id") or ""),
+        "league": str(league.get("name") or "Unknown league"),
+        "home": str(home.get("name") or "Home"),
+        "away": str(away.get("name") or "Away"),
+        "start_time": str(fixture.get("startTime")) if fixture.get("startTime") is not None else None,
         "status": str(status),
     }
 
@@ -510,39 +563,66 @@ def normalize_fixture(fixture: dict) -> dict:
 # FIXTURES
 # --------------------------------------------------
 
-async def get_today_fixtures() -> list[dict]:
+async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
+    async with fixture_lock:
+        now = time.time()
+        cached_data = fixture_cache["data"]
+        if not force_refresh and cached_data is not None and fixture_cache["expires"] > now:
+            return cached_data
 
-    now = time.time()
+        local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
+        try:
+            result = await sports.get_basketball_fixtures(
+                local_date=local_date,
+                timezone_name=settings.timezone,
+                max_pages=settings.max_fixture_pages,
+            )
+            if not isinstance(result, tuple) or len(result) != 2:
+                raise SportsAPIError("Unexpected fixtures response contract.")
+            fixtures, pagination = result
+            pagination = pagination if isinstance(pagination, dict) else {}
+        except SportsAPIError:
+            if cached_data is not None:
+                logger.warning("Fixture refresh failed; serving the last cached fixture snapshot.")
+                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
+                fixture_cache["expires"] = now + 30
+                return cached_data
+            raise
+        except Exception as exc:
+            logger.exception("Unexpected fixture provider failure.")
+            if cached_data is not None:
+                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
+                fixture_cache["expires"] = now + 30
+                return cached_data
+            raise SportsAPIError("Unexpected fixture provider failure.") from exc
 
-    if (
-        fixture_cache["data"] is not None
-        and fixture_cache["expires"] > now
-    ):
-        return fixture_cache["data"]
+        normalized = []
+        for item in fixtures if isinstance(fixtures, list) else []:
+            if not isinstance(item, dict):
+                continue
+            league = item.get("league")
+            if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
+                continue
+            try:
+                normalized.append(normalize_fixture(item))
+            except (TypeError, ValueError, AttributeError):
+                logger.warning("Skipping malformed basketball fixture.")
 
-    local_date = datetime.now(
-        ZoneInfo(settings.timezone)
-    ).date().isoformat()
-
-    fixtures = await sports.get_basketball_fixtures(
-        local_date=local_date,
-        timezone_name=settings.timezone,
-        max_pages=3,
-    )
-
-    normalized = [
-        normalize_fixture(item)
-        for item in fixtures
-        if (
-            item.get("id")
-            and (item.get("league") or {}).get("id")
-        )
-    ]
-
-    fixture_cache["data"] = normalized
-    fixture_cache["expires"] = now + CACHE_SECONDS
-
-    return normalized
+        normalized.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
+        try:
+            pages_loaded = max(0, int(pagination.get("pages") or 0))
+        except (TypeError, ValueError):
+            pages_loaded = 0
+        fixture_cache.update({
+            "data": normalized,
+            "expires": now + CACHE_SECONDS,
+            "pagination": {
+                "pages": pages_loaded,
+                "complete": pagination.get("complete") is True,
+                "stale": False,
+            },
+        })
+        return normalized
 
 
 # --------------------------------------------------
@@ -576,12 +656,8 @@ def format_injury_report(
 
     for injury in injuries:
 
-        team = injury.get("team") or {}
-
-        team_name = team.get(
-            "name",
-            tr(language, "unknown_team"),
-        )
+        team = injury.get("team") if isinstance(injury.get("team"), dict) else {}
+        team_name = team.get("name") or tr(language, "unknown_team")
 
         grouped.setdefault(
             team_name,
@@ -594,12 +670,8 @@ def format_injury_report(
 
         for injury in rows:
 
-            player = injury.get("player") or {}
-
-            name = player.get(
-                "name",
-                tr(language, "unknown_player"),
-            )
+            player = injury.get("player") if isinstance(injury.get("player"), dict) else {}
+            name = player.get("name") or tr(language, "unknown_player")
 
             status = injury.get(
                 "status",
@@ -640,7 +712,11 @@ async def build_report(
 
     language = normalize_language(language)
 
-    fixtures = await get_today_fixtures()
+    try:
+        fixtures = await get_today_fixtures()
+    except SportsAPIError as exc:
+        logger.warning("Report fixtures unavailable: %s", exc)
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
     fixture = next(
         (
@@ -657,62 +733,47 @@ async def build_report(
             detail=tr(language, "match_not_found"),
         )
 
-    cache_key = fixture["id"]
+    # Injury data is league-scoped, not fixture-scoped.
+    cache_key = f"league:{fixture['league_id']}"
 
     cached = report_cache.get(cache_key)
-
-    if (
-        cached
-        and cached["expires"] > time.time()
-    ):
+    stale = False
+    if cached and cached["expires"] > time.time():
         injuries = cached["injuries"]
-
     else:
         try:
             result = await sports.get_injuries_for_fixtures([
-                {
-                    "id": fixture["id"],
-                    "league": {
-                        "id": fixture["league_id"]
-                    },
-                }
+                {"id": fixture["id"], "league": {"id": fixture["league_id"]}}
             ])
+            if not isinstance(result, tuple) or len(result) != 3:
+                raise SportsAPIError("Unexpected injury response contract.")
+            injuries, _league_count, errors = result
+            injuries = injuries if isinstance(injuries, list) else []
+            if errors and not injuries:
+                raise SportsAPIError("Injury provider returned no usable report.")
+            report_cache[cache_key] = {
+                "expires": time.time() + CACHE_SECONDS,
+                "injuries": injuries,
+            }
+        except Exception as exc:
+            if cached and isinstance(cached.get("injuries"), list):
+                logger.warning("Injury report refresh failed; serving cached league report.")
+                injuries = cached["injuries"]
+                stale = True
+            else:
+                logger.warning("Injury report unavailable: %s", exc)
+                raise HTTPException(status_code=502, detail=tr(language, "injuries_unavailable"))
 
-        except SportsAPIError as exc:
-
-            logger.warning(
-                "Injury API error: %s",
-                exc,
-            )
-
-            raise HTTPException(
-                status_code=502,
-                detail=tr(language, "injuries_unavailable"),
-            )
-
-        errors = result.get("errors") or []
-
-        if errors:
-            raise HTTPException(
-                status_code=502,
-                detail=tr(language, "provider_error"),
-            )
-
-        injuries = result.get("injuries") or []
-
-        report_cache[cache_key] = {
-            "expires": time.time() + CACHE_SECONDS,
-            "injuries": injuries,
-        }
 
     return {
         "fixture": fixture,
         "injuries": injuries,
+        "stale": stale,
         "text": format_injury_report(
             fixture,
             injuries,
             language,
-        ),
+        ) + ("\n\n⚠️ Showing the last cached injury report; live refresh failed." if stale else ""),
         "language": language,
     }
 
@@ -734,6 +795,13 @@ async def admin_page():
 @api.get("/healthz")
 async def health():
     return {"status": "ok"}
+
+
+@api.get("/readyz")
+async def readiness():
+    if not startup_ready or web_server is None or not web_server.started:
+        raise HTTPException(status_code=503, detail="Service is starting.")
+    return {"status": "ready"}
 
 
 # --------------------------------------------------
@@ -786,6 +854,7 @@ async def login(
             data.username,
             data.password,
             data.activation_code,
+            data.access_key,
         )
 
     except ValueError as exc:
@@ -807,6 +876,19 @@ async def me(
     )
 
     return user
+
+
+@api.post("/api/account/password")
+async def change_member_password(
+    data: ChangePasswordRequest,
+    authorization: str | None = Header(default=None),
+):
+    user = await asyncio.to_thread(require_member, authorization)
+    try:
+        await asyncio.to_thread(auth.change_password, user["id"], data.current_password, data.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "reauth_required": True}
 
 
 @api.post("/api/logout")
@@ -833,6 +915,7 @@ async def logout(
 async def games(
     authorization: str | None = Header(default=None),
     x_ui_language: str = Header(default="en"),
+    refresh: bool = Query(default=False),
 ):
     language = normalize_language(x_ui_language)
 
@@ -842,22 +925,148 @@ async def games(
     )
 
     try:
-        fixtures = await get_today_fixtures()
+        fixtures = await get_today_fixtures(force_refresh=refresh)
 
     except SportsAPIError as exc:
         logger.warning("Fixture API error: %s", exc)
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
+    except Exception:
+        logger.exception("Unexpected error while preparing fixtures.")
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
-        raise HTTPException(
-            status_code=502,
-            detail=tr(language, "fixtures_unavailable"),
-        )
-
-    return {"games": fixtures}
+    return {"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})}
 
 
 # --------------------------------------------------
 # SELECTED MATCH REPORT
 # --------------------------------------------------
+
+async def _refresh_injury_index_data() -> None:
+    global injury_index_task
+    try:
+        async with injury_index_lock:
+            fixtures = await get_today_fixtures()
+            feed_complete = fixture_cache.get("pagination", {}).get("complete", False)
+            if not fixtures:
+                result = {
+                    "injuries": [],
+                    "partial": not feed_complete,
+                    "fixture_feed_complete": feed_complete,
+                    "leagues_checked": 0,
+                    "errors": [],
+                    "loading": False,
+                    "last_updated": int(time.time()),
+                }
+                empty_ttl = min(CACHE_SECONDS, 60) if result["partial"] else CACHE_SECONDS
+                injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
+                return
+
+            provider_result = await sports.get_injuries_for_fixtures([
+                {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
+                for item in fixtures
+            ])
+            if not isinstance(provider_result, tuple) or len(provider_result) != 3:
+                raise SportsAPIError("Unexpected injury response contract.")
+            rows, league_count, errors = provider_result
+            rows = rows if isinstance(rows, list) else []
+            errors = errors if isinstance(errors, list) else []
+            league_count = max(0, int(league_count or 0))
+
+            games_by_team = {}
+            for game in fixtures:
+                for team_name in (game.get("home"), game.get("away")):
+                    if team_name:
+                        games_by_team.setdefault(str(team_name).casefold(), []).append(game)
+
+            ranked = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                player = row.get("player") if isinstance(row.get("player"), dict) else {}
+                team = row.get("team") if isinstance(row.get("team"), dict) else {}
+                status = str(row.get("status") or "Unknown")
+                reason = str(row.get("reason") or "")
+                status_key = "".join(char for char in status.casefold() if char.isalnum())
+                # The provider's injury row does not include player usage or minutes.
+                # Rank availability severity only; do not fabricate player value.
+                if status_key in {"out", "inactive", "injuredreserve", "suspended"}:
+                    score, tier = 90, "high"
+                elif status_key in {"doubtful", "unavailable"}:
+                    score, tier = 75, "high"
+                elif status_key in {"questionable", "daytoday", "gametime"}:
+                    score, tier = 55, "medium"
+                elif status_key in {"probable", "available"}:
+                    score, tier = 20, "low"
+                else:
+                    score, tier = 35, "unverified"
+                team_name = str(team.get("name") or "")
+                ranked.append({
+                    "player": str(player.get("name") or "Unknown player"),
+                    "team": team_name or "Unknown team",
+                    "status": status,
+                    "reason": reason,
+                    "league": str(row.get("_league_name") or "Unknown league"),
+                    "league_id": row.get("_league_id"),
+                    "impact_score": score,
+                    "impact_tier": tier,
+                    "since": row.get("since"),
+                    "updated_at": row.get("updatedAt"),
+                    "reported_at": row.get("reportedAt"),
+                    "expected_return": row.get("until"),
+                    "games": games_by_team.get(team_name.casefold(), []),
+                    "source": "SportsAPI",
+                })
+            ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
+            partial = bool(errors) or not feed_complete
+            result = {
+                "injuries": ranked,
+                "partial": partial,
+                "fixture_feed_complete": feed_complete,
+                "leagues_checked": league_count,
+                "errors": [
+                    {"league_id": int(item[0]), "message": str(item[1])[:180]}
+                    for item in errors
+                    if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
+                ],
+                "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy.",
+                "loading": False,
+                "last_updated": int(time.time()),
+            }
+            cache_ttl = min(CACHE_SECONDS, 60) if partial else CACHE_SECONDS
+            injury_index_cache.update({"expires": time.time() + cache_ttl, "data": result})
+    except Exception:
+        logger.exception("Injury-index refresh failed.")
+        previous = injury_index_cache.get("data") or {"injuries": [], "partial": True, "errors": []}
+        failure_result = {**previous, "loading": False, "refresh_error": True}
+        injury_index_cache.update({"expires": time.time() + 30, "data": failure_result})
+    finally:
+        injury_index_task = None
+
+
+@api.get("/api/injuries")
+async def injuries(
+    authorization: str | None = Header(default=None),
+    x_ui_language: str = Header(default="en"),
+):
+    await asyncio.to_thread(require_member, authorization)
+    cached = injury_index_cache.get("data")
+    if cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
+        return cached
+
+    global injury_index_task
+    async with injury_index_task_lock:
+        cached = injury_index_cache.get("data")
+        task_running = injury_index_task is not None and not injury_index_task.done()
+        if not task_running and (cached is None or injury_index_cache.get("expires", 0) <= time.time() or not cached.get("loading")):
+            loading_result = {
+                **(cached or {"injuries": [], "partial": False, "errors": []}),
+                "loading": True,
+            }
+            injury_index_cache.update({"expires": time.time() + 30, "data": loading_result})
+            injury_index_task = asyncio.create_task(_refresh_injury_index_data())
+        cached = injury_index_cache.get("data") or {"injuries": [], "partial": False, "errors": []}
+        return {**cached, "loading": bool(injury_index_task is not None and not injury_index_task.done())}
+
 
 @api.get("/api/report/{fixture_id}")
 async def report(
@@ -908,7 +1117,7 @@ async def publish(
         )
 
     except Exception:
-        logger.exception("Telegram publish failed")
+        logger.error("Telegram publish failed; transport details suppressed.")
 
         raise HTTPException(
             status_code=502,
@@ -1007,6 +1216,23 @@ async def admin_create_user(
         )
 
     return user
+
+
+@api.post("/api/admin/accounts")
+async def admin_create_generated_account(
+    data: CreateGeneratedAccountRequest,
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    try:
+        account = await asyncio.to_thread(auth.create_generated_account, data.username, data.duration_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        logger.exception("Generated account creation failed.")
+        raise HTTPException(status_code=500, detail="Could not create account.")
+    logger.info("Administrator created generated account ID %s.", account["account_id"])
+    return {"success": True, "account": account}
 
 
 # --------------------------------------------------
@@ -1144,11 +1370,27 @@ async def myid_command(
 # START WEB SERVER
 # --------------------------------------------------
 
+async def expiry_cleanup_loop():
+    while True:
+        try:
+            result = await asyncio.to_thread(auth.purge_expired)
+            if result["users_deleted"] or result["sessions_deleted"]:
+                logger.info(
+                    "Expired credentials purged: %s accounts, %s sessions.",
+                    result["users_deleted"],
+                    result["sessions_deleted"],
+                )
+        except Exception:
+            logger.exception("Periodic account-expiry cleanup failed.")
+        await asyncio.sleep(60)
+
+
 async def post_init(application: Application):
 
-    global web_server, web_task
+    global web_server, web_task, startup_ready, expiry_cleanup_task
 
     await auth.init()
+    expiry_cleanup_task = asyncio.create_task(expiry_cleanup_loop())
 
     config = uvicorn.Config(
         api,
@@ -1158,14 +1400,25 @@ async def post_init(application: Application):
     )
 
     web_server = uvicorn.Server(config)
-
     web_task = asyncio.create_task(web_server.serve())
+
+    # Do not let Telegram polling start while the HTTP application is still booting.
+    for _ in range(100):
+        if web_server.started:
+            break
+        if web_task.done():
+            await web_task
+            raise RuntimeError("HTTP server exited during startup.")
+        await asyncio.sleep(0.1)
+    if not web_server.started:
+        raise RuntimeError("HTTP server did not become ready within 10 seconds.")
 
     await application.bot.set_my_commands([
         BotCommand("start", "Open the injury dashboard"),
         BotCommand("myid", "Show your Telegram ID"),
     ])
 
+    startup_ready = True
     logger.info("Bot and web server initialized.")
     logger.info(
         "Configured admin Telegram ID: %s",
@@ -1179,13 +1432,35 @@ async def post_init(application: Application):
 
 async def post_shutdown(application: Application):
 
-    global web_server, web_task
+    global web_server, web_task, startup_ready, injury_index_task, expiry_cleanup_task
+    startup_ready = False
+
+    if expiry_cleanup_task is not None and not expiry_cleanup_task.done():
+        expiry_cleanup_task.cancel()
+        try:
+            await expiry_cleanup_task
+        except asyncio.CancelledError:
+            pass
+        expiry_cleanup_task = None
+
+    if injury_index_task is not None and not injury_index_task.done():
+        injury_index_task.cancel()
+        try:
+            await injury_index_task
+        except asyncio.CancelledError:
+            pass
+        injury_index_task = None
 
     if web_server:
         web_server.should_exit = True
 
     if web_task:
-        await web_task
+        try:
+            await web_task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            logger.exception("HTTP server task exited with an error during shutdown.")
 
     await sports.close()
 

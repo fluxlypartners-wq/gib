@@ -19,7 +19,7 @@ class SportsAPIError(RuntimeError):
 
 
 class SportsAPI:
-    def __init__(self, api_key: str, concurrency: int = 1):
+    def __init__(self, api_key: str, concurrency: int = 1, cache_seconds: int = 300):
         self.client = httpx.AsyncClient(
             base_url=BASE_URL,
             timeout=httpx.Timeout(30.0, connect=10.0),
@@ -32,6 +32,9 @@ class SportsAPI:
         self.semaphore = asyncio.Semaphore(max(1, concurrency))
         self.request_lock = asyncio.Lock()
         self.next_request_at = 0.0
+        self.cache_seconds = max(30, int(cache_seconds))
+        self.injury_cache: dict[int, tuple[float, list[dict]]] = {}
+        self.injury_cache_lock = asyncio.Lock()
 
     async def close(self):
         await self.client.aclose()
@@ -200,13 +203,13 @@ class SportsAPI:
             payload = await self._get("/fixtures", params)
 
             data = payload.get("data") or []
-
-            fixtures.extend(
-                item for item in data
-                if isinstance(item, dict)
-            )
+            if not isinstance(data, list):
+                raise SportsAPIError("Unexpected fixtures response: data must be a list.")
+            fixtures.extend(item for item in data if isinstance(item, dict))
 
             meta = payload.get("meta") or {}
+            if not isinstance(meta, dict):
+                meta = {}
 
             pages += 1
 
@@ -247,33 +250,49 @@ class SportsAPI:
         leagues = {}
 
         for fixture in fixtures:
-            league = fixture.get("league") or {}
-
-            if league.get("id") is not None:
-                leagues[int(league["id"])] = league
+            if not isinstance(fixture, dict):
+                continue
+            league = fixture.get("league")
+            if not isinstance(league, dict) or league.get("id") is None:
+                continue
+            try:
+                league_id = int(league["id"])
+            except (TypeError, ValueError):
+                continue
+            leagues[league_id] = league
 
         rows = []
         errors = []
 
-        # Requests are deliberately sequential to protect API limits.
-        for league_id, league in leagues.items():
-            try:
-                items = await self.get_league_injuries(league_id)
+        # One shared league cache prevents reports and the injury index from
+        # refetching the same league during the configured refresh window.
+        async with self.injury_cache_lock:
+            for league_id, league in leagues.items():
+                try:
+                    cached = self.injury_cache.get(league_id)
+                    if cached and cached[0] > time.monotonic():
+                        items = [dict(item) for item in cached[1]]
+                    else:
+                        items = await self.get_league_injuries(league_id)
+                        safe_items = []
+                        for item in items:
+                            if isinstance(item, dict):
+                                safe_items.append({
+                                    **item,
+                                    "_league_id": league_id,
+                                    "_league_name": league.get("name") or f"League {league_id}",
+                                })
+                        self.injury_cache[league_id] = (time.monotonic() + self.cache_seconds, safe_items)
+                        items = [dict(item) for item in safe_items]
 
-                for item in items:
-                    if isinstance(item, dict):
-                        item["_league_id"] = league_id
-                        item["_league_name"] = league.get(
-                            "name",
-                            f"League {league_id}"
-                        )
-                        rows.append(item)
-
-            except Exception as exc:
-                errors.append((league_id, str(exc)))
-
-                # Stop the queue if the API is rate-limiting us.
-                if "429" in str(exc):
-                    break
+                    for item in items:
+                        if isinstance(item, dict):
+                            item["_league_id"] = league_id
+                            item["_league_name"] = league.get("name") or item.get("_league_name") or f"League {league_id}"
+                            rows.append(item)
+                except Exception as exc:
+                    errors.append((league_id, str(exc)))
+                    if "429" in str(exc):
+                        break
 
         return rows, len(leagues), errors

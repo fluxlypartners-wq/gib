@@ -23,8 +23,9 @@ GIVEAWAY_USERNAME_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 
 class AuthStore:
-    def __init__(self, path: str):
+    def __init__(self, path: str, session_days: int = SESSION_DAYS):
         self.path = path
+        self.session_days = max(1, min(30, int(session_days)))
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
     def _connect(self):
@@ -96,8 +97,14 @@ class AuthStore:
                 CREATE INDEX IF NOT EXISTS idx_sessions_user
                 ON sessions(user_id);
 
+                CREATE INDEX IF NOT EXISTS idx_sessions_expires
+                ON sessions(expires_at);
+
                 CREATE INDEX IF NOT EXISTS idx_users_username
                 ON users(username);
+
+                CREATE INDEX IF NOT EXISTS idx_users_expires
+                ON users(expires_at);
             """)
 
             columns = {
@@ -119,6 +126,12 @@ class AuthStore:
                     ALTER TABLE users
                     ADD COLUMN protected INTEGER NOT NULL DEFAULT 0
                 """)
+            if "access_key_hash" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN access_key_hash TEXT")
+
+            # Purge expired licenses and their sessions atomically; protected account is never purged.
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
+            db.execute("DELETE FROM sessions WHERE expires_at <= ?", (self._now(),))
 
             # Enforce permanent protection on the reserved account.
             # This does not recreate the account or change its password.
@@ -130,6 +143,22 @@ class AuthStore:
                     revoked = 0
                 WHERE username = ? COLLATE NOCASE
             """, (PROTECTED_USERNAME,))
+
+    def purge_expired(self) -> dict:
+        now = self._now()
+        with self._connect() as db:
+            expired_users = db.execute(
+                "DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?",
+                (now,),
+            ).rowcount
+            expired_sessions = db.execute(
+                "DELETE FROM sessions WHERE expires_at <= ?",
+                (now,),
+            ).rowcount
+        return {
+            "users_deleted": max(0, int(expired_users or 0)),
+            "sessions_deleted": max(0, int(expired_sessions or 0)),
+        }
 
     def _generate_credentials(self):
         password = secrets.token_urlsafe(18)
@@ -405,6 +434,50 @@ class AuthStore:
 
         return generated_accounts
 
+    def create_generated_account(self, username: str, duration_days: int) -> dict:
+        username = str(username or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            raise ValueError("Username must be 3–32 characters and contain only letters, numbers, dots, underscores or hyphens.")
+        if username.isdigit():
+            raise ValueError("Username cannot be numeric; use the generated Account ID to log in.")
+        if self._is_protected(username):
+            raise ValueError("The protected account name is reserved.")
+        duration_days = int(duration_days)
+        if not 1 <= duration_days <= 3650:
+            raise ValueError("License duration must be between 1 and 3650 days.")
+        password = secrets.token_urlsafe(9)
+        access_key = "SI-" + secrets.token_urlsafe(18).replace("-", "").replace("_", "").upper()
+        salt = secrets.token_bytes(16)
+        now = self._now()
+        try:
+            with self._connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
+                db.execute("""INSERT INTO users (username,password_salt,password_hash,activation_hash,duration_days,created_at,activated_at,expires_at,access_key_hash) VALUES (?,?,?,?,?,?,?,?,?)""", (username,salt.hex(),self._hash_password(password,salt),None,duration_days,now,now,now+duration_days*86400,self._hash_value(access_key)))
+                account_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+                db.commit()
+        except sqlite3.IntegrityError:
+            raise ValueError("Username already exists.")
+        return {"account_id": account_id, "username": username, "password": password, "user_id_key": access_key, "expires_at": now+duration_days*86400, "duration_days": duration_days}
+
+    def change_password(self, user_id: int, current_password: str, new_password: str) -> None:
+        if len(str(new_password or "")) < 6:
+            raise ValueError("Password must contain at least 6 characters.")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            user = db.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+            if not user:
+                raise ValueError("User not found.")
+            if self._is_protected_user(user):
+                raise ValueError("The protected account password cannot be changed here.")
+            supplied = self._hash_password(current_password, bytes.fromhex(user["password_salt"]))
+            if not hmac.compare_digest(supplied, user["password_hash"]):
+                raise ValueError("Current password is incorrect.")
+            salt = secrets.token_bytes(16)
+            db.execute("UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?", (salt.hex(), self._hash_password(new_password, salt), int(user_id)))
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (int(user_id),))
+            db.commit()
+
     def reset_user_password(self, username: str) -> dict:
         username = username.strip()
 
@@ -427,7 +500,7 @@ class AuthStore:
 
                 user = db.execute(
                     """
-                    SELECT id, username, activated_at, protected
+                    SELECT id, username, activated_at, protected, access_key_hash
                     FROM users
                     WHERE username = ? COLLATE NOCASE
                     """,
@@ -445,6 +518,9 @@ class AuthStore:
 
                 new_activation_code = None
                 new_activation_hash = None
+                new_user_id_key = None
+                if user["access_key_hash"]:
+                    new_user_id_key = "SI-" + secrets.token_urlsafe(18).replace("-", "").replace("_", "").upper()
 
                 if user["activated_at"] is None:
                     new_activation_code = (
@@ -460,36 +536,24 @@ class AuthStore:
                         )
                     )
 
-                if new_activation_code is not None:
-                    db.execute(
-                        """
-                        UPDATE users
-                        SET password_salt = ?,
-                            password_hash = ?,
-                            activation_hash = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            salt.hex(),
-                            password_hash,
-                            new_activation_hash,
-                            user["id"],
-                        ),
-                    )
-                else:
-                    db.execute(
-                        """
-                        UPDATE users
-                        SET password_salt = ?,
-                            password_hash = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            salt.hex(),
-                            password_hash,
-                            user["id"],
-                        ),
-                    )
+                db.execute(
+                    """
+                    UPDATE users
+                    SET password_salt = ?,
+                        password_hash = ?,
+                        activation_hash = CASE WHEN activated_at IS NULL THEN ? ELSE activation_hash END,
+                        access_key_hash = CASE WHEN ? IS NOT NULL THEN ? ELSE access_key_hash END
+                    WHERE id = ?
+                    """,
+                    (
+                        salt.hex(),
+                        password_hash,
+                        new_activation_hash,
+                        new_user_id_key,
+                        self._hash_value(new_user_id_key) if new_user_id_key else None,
+                        user["id"],
+                    ),
+                )
 
                 db.execute(
                     "DELETE FROM sessions WHERE user_id = ?",
@@ -503,9 +567,11 @@ class AuthStore:
                 raise
 
         return {
+            "account_id": user["id"],
             "username": user["username"],
             "password": new_password,
             "activation_code": new_activation_code,
+            "user_id_key": new_user_id_key,
         }
 
     def login(
@@ -513,21 +579,16 @@ class AuthStore:
         username: str,
         password: str,
         activation_code: str = "",
+        access_key: str = "",
     ) -> str:
         username = username.strip()
-        activation_code = self._normalize_activation_code(
-            activation_code
-        )
-
+        activation_code = self._normalize_activation_code(activation_code)
         with self._connect() as db:
-            user = db.execute(
-                """
-                SELECT *
-                FROM users
-                WHERE username = ? COLLATE NOCASE
-                """,
-                (username,),
-            ).fetchone()
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
+            if username.isdigit():
+                user = db.execute("SELECT * FROM users WHERE id = ?", (int(username),)).fetchone()
+            else:
+                user = db.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
 
             if not user:
                 raise ValueError("Invalid username or password.")
@@ -542,6 +603,12 @@ class AuthStore:
                 user["password_hash"],
             ):
                 raise ValueError("Invalid username or password.")
+
+            stored_key_hash = user["access_key_hash"] if "access_key_hash" in user.keys() else None
+            if stored_key_hash:
+                supplied_key_hash = self._hash_value(str(access_key or "").strip())
+                if not access_key or not hmac.compare_digest(supplied_key_hash, stored_key_hash):
+                    raise ValueError("Invalid username or password.")
 
             protected = self._is_protected_user(user)
 
@@ -614,7 +681,7 @@ class AuthStore:
                     self._hash_value(token),
                     user["id"],
                     now,
-                    now + SESSION_DAYS * 86400,
+                    now + self.session_days * 86400,
                 ),
             )
 
@@ -627,6 +694,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             row = db.execute(
                 """
                 SELECT
@@ -694,6 +762,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             rows = db.execute(
                 """
                 SELECT
