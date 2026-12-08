@@ -415,6 +415,8 @@ class AuthStore:
         username = str(username or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
             raise ValueError("Username must be 3–32 characters and contain only letters, numbers, dots, underscores or hyphens.")
+        if username.isdigit():
+            raise ValueError("Username cannot be numeric; use the generated Account ID to log in.")
         if self._is_protected(username):
             raise ValueError("The protected account name is reserved.")
         duration_days = int(duration_days)
