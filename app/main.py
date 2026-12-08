@@ -330,7 +330,7 @@ injury_index_task: asyncio.Task | None = None
 match_injury_refresh_tasks: dict[int, asyncio.Task] = {}
 match_injury_refresh_failures: dict[int, float] = {}
 
-CACHE_SECONDS = settings.poll_minutes * 60
+CACHE_SECONDS = 300
 
 
 # --------------------------------------------------
