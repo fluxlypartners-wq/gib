@@ -515,12 +515,12 @@ def normalize_fixture(fixture: dict) -> dict:
         )
 
     return {
-        "id": str(fixture.get("id", "")),
-        "league_id": str(league.get("id", "")),
-        "league": league.get("name", "Unknown league"),
-        "home": home.get("name", "Home"),
-        "away": away.get("name", "Away"),
-        "start_time": fixture.get("startTime"),
+        "id": str(fixture.get("id") or ""),
+        "league_id": str(league.get("id") or ""),
+        "league": str(league.get("name") or "Unknown league"),
+        "home": str(home.get("name") or "Home"),
+        "away": str(away.get("name") or "Away"),
+        "start_time": str(fixture.get("startTime")) if fixture.get("startTime") is not None else None,
         "status": str(status),
     }
 
@@ -963,11 +963,11 @@ async def injuries(
                 score, tier = 35, "unverified"
             name = str(team.get("name") or "")
             ranked.append({
-                "player": player.get("name") or "Unknown player",
+                "player": str(player.get("name") or "Unknown player"),
                 "team": name or "Unknown team",
                 "status": status,
                 "reason": reason,
-                "league": row.get("_league_name") or "Unknown league",
+                "league": str(row.get("_league_name") or "Unknown league"),
                 "league_id": row.get("_league_id"),
                 "impact_score": score,
                 "impact_tier": tier,
