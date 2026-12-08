@@ -1,0 +1,220 @@
+import asyncio
+import json
+import logging
+import os
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import aiosqlite
+import httpx
+
+
+logger = logging.getLogger("injury-bot.flashscore")
+
+
+class FlashscoreBasketballProvider:
+    """Apify-backed Flashscore basketball snapshot with durable SQLite storage."""
+
+    def __init__(self, token: str, database_path: str, actor_id: str = "panix~flashscore-scraper"):
+        self.token = (token or "").strip()
+        self.actor_id = actor_id.strip() or "panix~flashscore-scraper"
+        self.database_path = database_path
+        self._lock = asyncio.Lock()
+        self._last_run = None
+        self._last_error = None
+        self._last_count = 0
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.token)
+
+    async def init(self):
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            await db.execute("PRAGMA journal_mode=WAL")
+            await db.execute("PRAGMA busy_timeout=30000")
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS flashscore_basketball_snapshot (
+                    snapshot_key TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    fetched_at TEXT NOT NULL,
+                    item_count INTEGER NOT NULL
+                )
+            """)
+            await db.commit()
+
+    async def close(self):
+        return None
+
+    async def refresh(self) -> dict:
+        if not self.enabled:
+            return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is not configured"}
+        async with self._lock:
+            actor_url = (
+                "https://api.apify.com/v2/acts/"
+                + self.actor_id
+                + "/run-sync-get-dataset-items?token="
+                + self.token
+            )
+            actor_input = {
+                "sports": ["basketball"],
+                "days": [0, 1],
+                "timezone": os.getenv("DISPLAY_TIMEZONE", "Europe/Warsaw"),
+                "includeLineups": True,
+                "includeMissingPlayers": True,
+                "includeIncidents": False,
+                "includeStatistics": False,
+                "includeOdds": False,
+                "includeH2H": False,
+                "includeStandings": False,
+                "includeMarkdown": False,
+                "onlyChanged": False,
+                "maxItems": 1000,
+                "maxConcurrency": 3,
+                "maxRetries": 2,
+            }
+            try:
+                timeout = httpx.Timeout(240.0, connect=20.0)
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    response = await client.post(actor_url, json=actor_input)
+                if response.status_code >= 400:
+                    raise RuntimeError(f"Apify actor returned HTTP {response.status_code}")
+                payload = response.json()
+                if not isinstance(payload, list):
+                    raise RuntimeError("Apify actor returned an unexpected dataset response")
+                records = [row for row in payload if isinstance(row, dict)]
+                if not records:
+                    raise RuntimeError("Flashscore returned zero basketball records; previous snapshot preserved")
+                # Reject a mixed-sport response rather than storing unrelated data.
+                records = [
+                    row for row in records
+                    if str(row.get("sport") or "basketball").casefold() in {"basketball", "basket"}
+                ]
+                if not records:
+                    raise RuntimeError("Flashscore response contained no basketball events")
+                fetched_at = datetime.now(timezone.utc).isoformat()
+                encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":"))
+                async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                    await db.execute("PRAGMA busy_timeout=30000")
+                    await db.execute("""
+                        INSERT INTO flashscore_basketball_snapshot
+                            (snapshot_key, payload, fetched_at, item_count)
+                        VALUES ('latest', ?, ?, ?)
+                        ON CONFLICT(snapshot_key) DO UPDATE SET
+                            payload=excluded.payload,
+                            fetched_at=excluded.fetched_at,
+                            item_count=excluded.item_count
+                    """, (encoded, fetched_at, len(records)))
+                    await db.commit()
+                self._last_run = fetched_at
+                self._last_error = None
+                self._last_count = len(records)
+                logger.info("Flashscore basketball snapshot saved: %s events.", len(records))
+                return {"enabled": True, "updated": True, "count": len(records), "fetched_at": fetched_at}
+            except Exception as exc:
+                self._last_error = str(exc)[:240]
+                logger.warning("Flashscore basketball refresh failed; retaining last snapshot: %s", self._last_error)
+                raise
+
+    async def get_snapshot(self) -> tuple[list[dict], dict]:
+        if not self.database_path or not os.path.exists(self.database_path):
+            return [], {"fetched_at": None, "count": 0, "stale": True}
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            row = await (await db.execute(
+                "SELECT payload, fetched_at, item_count FROM flashscore_basketball_snapshot WHERE snapshot_key='latest'"
+            )).fetchone()
+        if not row:
+            return [], {"fetched_at": None, "count": 0, "stale": True}
+        try:
+            records = json.loads(row[0])
+        except (TypeError, ValueError):
+            return [], {"fetched_at": row[1], "count": row[2], "stale": True}
+        return records if isinstance(records, list) else [], {
+            "fetched_at": row[1], "count": row[2], "stale": False,
+        }
+
+    @staticmethod
+    def _team(record: dict, side: str) -> dict:
+        candidates = (
+            record.get(f"{side}Team"),
+            record.get(side),
+            (record.get("teams") or {}).get(side) if isinstance(record.get("teams"), dict) else None,
+        )
+        for candidate in candidates:
+            if isinstance(candidate, dict):
+                return candidate
+        return {}
+
+    @staticmethod
+    def _team_name(team: dict) -> str:
+        return str(team.get("name") or team.get("title") or team.get("teamName") or "").strip()
+
+    @classmethod
+    def _missing_rows(cls, record: dict) -> list[dict]:
+        missing = record.get("missingPlayers")
+        if missing is None:
+            missing = record.get("injuries")
+        if not missing:
+            return []
+        rows = []
+        if isinstance(missing, dict):
+            expanded = []
+            for side, values in missing.items():
+                team = cls._team(record, side) if side in {"home", "away"} else {}
+                if isinstance(values, list):
+                    expanded.extend((item, team) for item in values)
+            missing_items = expanded
+        elif isinstance(missing, list):
+            missing_items = [(item, {}) for item in missing]
+        else:
+            return []
+        for item, inferred_team in missing_items:
+            if not isinstance(item, dict):
+                continue
+            player = item.get("player") if isinstance(item.get("player"), dict) else item
+            team = item.get("team") if isinstance(item.get("team"), dict) else inferred_team
+            player_name = player.get("name") or player.get("title") or item.get("playerName")
+            if not player_name:
+                continue
+            rows.append({
+                "player": {"id": player.get("id"), "name": str(player_name)},
+                "team": {"id": team.get("id"), "name": cls._team_name(team) or str(item.get("teamName") or "Unknown team")},
+                "status": str(item.get("status") or item.get("availability") or item.get("type") or "Reported"),
+                "reason": str(item.get("reason") or item.get("description") or item.get("detail") or ""),
+                "since": item.get("since") or item.get("date"),
+                "_league_name": str(record.get("competition") or record.get("league") or "Unknown league"),
+                "_league_id": record.get("competitionId") or record.get("leagueId"),
+                "_source": "Flashscore",
+            })
+        return rows
+
+    @classmethod
+    def _match_key(cls, record: dict) -> tuple[str, str]:
+        home = cls._team_name(cls._team(record, "home")).casefold()
+        away = cls._team_name(cls._team(record, "away")).casefold()
+        return home, away
+
+    async def injuries_for_fixtures(self, fixtures: list[dict]) -> list[dict]:
+        records, _meta = await self.get_snapshot()
+        rows = []
+        for fixture in fixtures:
+            home = str(fixture.get("home") or "").strip().casefold()
+            away = str(fixture.get("away") or "").strip().casefold()
+            for record in records:
+                record_home, record_away = self._match_key(record)
+                if not record_home or not record_away:
+                    continue
+                if (home == record_home and away == record_away) or (home == record_away and away == record_home):
+                    rows.extend(self._missing_rows(record))
+        return rows
+
+    async def status(self) -> dict:
+        _records, meta = await self.get_snapshot()
+        return {
+            "enabled": self.enabled,
+            "last_success_at": meta.get("fetched_at"),
+            "stored_events": meta.get("count", 0),
+            "last_error": self._last_error,
+            "schedule_hours": 4,
+        }
