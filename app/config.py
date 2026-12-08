@@ -50,6 +50,9 @@ def load_settings() -> Settings:
     contact = os.getenv("CONTACT_USERNAME", "@YourContact").strip()
     if contact and not contact.startswith("@"):
         contact = "@" + contact
+    webapp_url = os.environ["WEBAPP_URL"].strip().rstrip("/")
+    if not webapp_url.startswith("https://"):
+        raise RuntimeError("WEBAPP_URL must be an HTTPS URL for Telegram Mini Apps.")
 
     # Railway currently uses DISPLAY_TIMEZONE; TIMEZONE remains supported locally.
     timezone_name = os.getenv("DISPLAY_TIMEZONE") or os.getenv("TIMEZONE") or "Europe/Warsaw"
@@ -61,7 +64,7 @@ def load_settings() -> Settings:
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
         telegram_admin_id=admin_id,
         telegram_chat_id=os.environ["TELEGRAM_CHAT_ID"],
-        webapp_url=os.environ["WEBAPP_URL"].rstrip("/"),
+        webapp_url=webapp_url,
         sportsapi_api_key=os.environ["SPORTSAPI_API_KEY"],
         auth_database_path=os.getenv("AUTH_DATABASE_PATH", "/data/auth.sqlite3"),
         timezone=timezone_name,
