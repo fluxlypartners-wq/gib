@@ -1118,7 +1118,7 @@ async def _refresh_injury_index_data() -> None:
                 "injuries": ranked,
                 "partial": partial,
                 "fixture_feed_complete": feed_complete,
-                "leagues_checked": league_count - coverage_counts["not_checked"] - coverage_counts["quota_exhausted"] - coverage_counts["rate_limited"],
+                "leagues_checked": league_count - coverage_counts["not_checked"],
                 "league_coverage": league_coverage,
                 "coverage": {
                     "total": len(league_coverage),
@@ -1134,7 +1134,7 @@ async def _refresh_injury_index_data() -> None:
                     for item in errors
                     if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
                 ],
-                "disclaimer": "Severity ranking reflects reported availability status only, not player importance. A league with no provider report is not confirmed injury-free.",
+                "disclaimer": "Score ranks availability severity only; it does not measure player importance. A league with no provider report is not confirmed injury-free.",
                 "loading": False,
                 "last_updated": checked_at,
             }
