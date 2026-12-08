@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -529,11 +529,12 @@ def normalize_fixture(fixture: dict) -> dict:
 # FIXTURES
 # --------------------------------------------------
 
-async def get_today_fixtures() -> list[dict]:
+async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
     async with fixture_lock:
         now = time.time()
-        if fixture_cache["data"] is not None and fixture_cache["expires"] > now:
-            return fixture_cache["data"]
+        cached_data = fixture_cache["data"]
+        if not force_refresh and cached_data is not None and fixture_cache["expires"] > now:
+            return cached_data
 
         local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
@@ -547,9 +548,18 @@ async def get_today_fixtures() -> list[dict]:
             fixtures, pagination = result
             pagination = pagination if isinstance(pagination, dict) else {}
         except SportsAPIError:
+            if cached_data is not None:
+                logger.warning("Fixture refresh failed; serving the last cached fixture snapshot.")
+                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
+                fixture_cache["expires"] = now + 30
+                return cached_data
             raise
         except Exception as exc:
             logger.exception("Unexpected fixture provider failure.")
+            if cached_data is not None:
+                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
+                fixture_cache["expires"] = now + 30
+                return cached_data
             raise SportsAPIError("Unexpected fixture provider failure.") from exc
 
         normalized = []
@@ -575,6 +585,7 @@ async def get_today_fixtures() -> list[dict]:
             "pagination": {
                 "pages": pages_loaded,
                 "complete": pagination.get("complete") is True,
+                "stale": False,
             },
         })
         return normalized
@@ -876,6 +887,7 @@ async def logout(
 async def games(
     authorization: str | None = Header(default=None),
     x_ui_language: str = Header(default="en"),
+    refresh: bool = Query(default=False),
 ):
     language = normalize_language(x_ui_language)
 
@@ -885,7 +897,7 @@ async def games(
     )
 
     try:
-        fixtures = await get_today_fixtures()
+        fixtures = await get_today_fixtures(force_refresh=refresh)
 
     except SportsAPIError as exc:
         logger.warning("Fixture API error: %s", exc)
@@ -917,7 +929,8 @@ async def injuries(
             logger.warning("Injury index fixtures unavailable: %s", exc)
             raise HTTPException(status_code=502, detail=tr(x_ui_language, "fixtures_unavailable"))
         if not fixtures:
-            empty = {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
+            feed_complete = fixture_cache.get("pagination", {}).get("complete", False)
+            empty = {"injuries": [], "partial": not feed_complete, "fixture_feed_complete": feed_complete, "leagues_checked": 0, "errors": []}
             injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": empty})
             return empty
         try:
