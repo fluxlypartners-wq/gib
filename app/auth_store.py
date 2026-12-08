@@ -23,8 +23,9 @@ GIVEAWAY_USERNAME_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 
 class AuthStore:
-    def __init__(self, path: str):
+    def __init__(self, path: str, session_days: int = SESSION_DAYS):
         self.path = path
+        self.session_days = max(1, min(30, int(session_days)))
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
     def _connect(self):
@@ -662,7 +663,7 @@ class AuthStore:
                     self._hash_value(token),
                     user["id"],
                     now,
-                    now + SESSION_DAYS * 86400,
+                    now + self.session_days * 86400,
                 ),
             )
 
