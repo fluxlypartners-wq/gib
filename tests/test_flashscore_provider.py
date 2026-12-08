@@ -48,6 +48,15 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
         self.assertEqual(fixture["start_time"], "19:30")
         self.assertEqual(fixture["source"], "Flashscore")
 
+
+    def test_normalizes_flat_lineup_rows_by_side(self):
+        result = FlashscoreBasketballProvider._normalize_lineups([
+            {"side": "home", "player": {"name": "Home Starter"}},
+            {"side": "away", "player": {"name": "Away Starter"}},
+        ])
+        self.assertEqual(result["home"]["players"][0]["name"], "Home Starter")
+        self.assertEqual(result["away"]["players"][0]["name"], "Away Starter")
+
     def test_snapshot_persists_across_provider_instances(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "injuries.sqlite3")
