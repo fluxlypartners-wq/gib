@@ -710,7 +710,6 @@ async def build_report(
     league_id = str(fixture.get("league_id") or "")
     league_name = str(fixture.get("league") or f"League {league_id}")
     # Flashscore is authoritative for the match and its availability report.
-    # Do not query or merge the legacy SportsAPI injury endpoint in this path.
     cached_injuries = []
     cache_fresh = True
     loading = False
