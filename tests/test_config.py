@@ -27,6 +27,19 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.poll_minutes, 7)
         self.assertEqual(settings.session_days, 9)
 
+    def test_invalid_timezone_fails_fast(self):
+        env = {
+            "TELEGRAM_BOT_TOKEN": "test:token",
+            "TELEGRAM_ADMIN_ID": "123",
+            "TELEGRAM_CHAT_ID": "-100123",
+            "WEBAPP_URL": "https://example.test",
+            "SPORTSAPI_API_KEY": "test-key",
+            "DISPLAY_TIMEZONE": "Not/A_Timezone",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(RuntimeError):
+                load_settings()
+
     def test_invalid_runtime_limits_fail_fast(self):
         env = {
             "TELEGRAM_BOT_TOKEN": "test:token",
