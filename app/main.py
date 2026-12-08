@@ -288,6 +288,7 @@ fixture_cache = {
 }
 
 report_cache = {}
+injury_index_cache = {"expires": 0, "data": None}
 
 CACHE_SECONDS = 300
 
@@ -892,9 +893,18 @@ async def injuries(
     x_ui_language: str = Header(default="en"),
 ):
     await asyncio.to_thread(require_member, authorization)
-    fixtures = await get_today_fixtures()
+    cached = injury_index_cache.get("data")
+    if cached is not None and injury_index_cache.get("expires", 0) > time.time():
+        return cached
+    try:
+        fixtures = await get_today_fixtures()
+    except SportsAPIError as exc:
+        logger.warning("Injury index fixtures unavailable: %s", exc)
+        raise HTTPException(status_code=502, detail=tr(x_ui_language, "fixtures_unavailable"))
     if not fixtures:
-        return {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
+        empty = {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
+        injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": empty})
+        return empty
     try:
         rows, league_count, errors = await sports.get_injuries_for_fixtures([
             {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
@@ -946,13 +956,15 @@ async def injuries(
             "source": "SportsAPI",
         })
     ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
-    return {
+    result = {
         "injuries": ranked,
         "partial": bool(errors),
         "leagues_checked": league_count,
         "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
         "disclaimer": "Impact score is a heuristic based on reported availability/status, not a measured on-court player value. Missing reports do not mean a team is fully healthy."
     }
+    injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
+    return result
 
 
 @api.get("/api/report/{fixture_id}")
