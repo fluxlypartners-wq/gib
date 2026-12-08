@@ -289,10 +289,12 @@ web_task = None
 fixture_cache = {
     "expires": 0,
     "data": None,
+    "pagination": {"pages": 0, "complete": False},
 }
-
+fixture_lock = asyncio.Lock()
 report_cache = {}
 injury_index_cache = {"expires": 0, "data": None}
+injury_index_lock = asyncio.Lock()
 
 CACHE_SECONDS = 300
 
@@ -528,42 +530,50 @@ def normalize_fixture(fixture: dict) -> dict:
 # --------------------------------------------------
 
 async def get_today_fixtures() -> list[dict]:
+    async with fixture_lock:
+        now = time.time()
+        if fixture_cache["data"] is not None and fixture_cache["expires"] > now:
+            return fixture_cache["data"]
 
-    now = time.time()
-
-    if (
-        fixture_cache["data"] is not None
-        and fixture_cache["expires"] > now
-    ):
-        return fixture_cache["data"]
-
-    local_date = datetime.now(
-        ZoneInfo(settings.timezone)
-    ).date().isoformat()
-
-    fixtures, pagination = await sports.get_basketball_fixtures(
-        local_date=local_date,
-        timezone_name=settings.timezone,
-        max_pages=3,
-    )
-    normalized = []
-    for item in fixtures if isinstance(fixtures, list) else []:
-        if not isinstance(item, dict):
-            continue
-        league = item.get("league")
-        if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
-            continue
+        local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
-            normalized.append(normalize_fixture(item))
-        except (TypeError, ValueError, AttributeError):
-            logger.warning("Skipping malformed basketball fixture.")
+            result = await sports.get_basketball_fixtures(
+                local_date=local_date,
+                timezone_name=settings.timezone,
+                max_pages=3,
+            )
+            if not isinstance(result, tuple) or len(result) != 2:
+                raise SportsAPIError("Unexpected fixtures response contract.")
+            fixtures, pagination = result
+            pagination = pagination if isinstance(pagination, dict) else {}
+        except SportsAPIError:
+            raise
+        except Exception as exc:
+            logger.exception("Unexpected fixture provider failure.")
+            raise SportsAPIError("Unexpected fixture provider failure.") from exc
 
-    normalized.sort(key=lambda item: (item.get("league", "").casefold(), item.get("start_time") or ""))
+        normalized = []
+        for item in fixtures if isinstance(fixtures, list) else []:
+            if not isinstance(item, dict):
+                continue
+            league = item.get("league")
+            if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
+                continue
+            try:
+                normalized.append(normalize_fixture(item))
+            except (TypeError, ValueError, AttributeError):
+                logger.warning("Skipping malformed basketball fixture.")
 
-    fixture_cache["data"] = normalized
-    fixture_cache["expires"] = now + CACHE_SECONDS
-
-    return normalized
+        normalized.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
+        fixture_cache.update({
+            "data": normalized,
+            "expires": now + CACHE_SECONDS,
+            "pagination": {
+                "pages": max(0, int(pagination.get("pages") or 0)),
+                "complete": bool(pagination.get("complete", False)),
+            },
+        })
+        return normalized
 
 
 # --------------------------------------------------
@@ -597,12 +607,8 @@ def format_injury_report(
 
     for injury in injuries:
 
-        team = injury.get("team") or {}
-
-        team_name = team.get(
-            "name",
-            tr(language, "unknown_team"),
-        )
+        team = injury.get("team") if isinstance(injury.get("team"), dict) else {}
+        team_name = team.get("name") or tr(language, "unknown_team")
 
         grouped.setdefault(
             team_name,
@@ -615,12 +621,8 @@ def format_injury_report(
 
         for injury in rows:
 
-            player = injury.get("player") or {}
-
-            name = player.get(
-                "name",
-                tr(language, "unknown_player"),
-            )
+            player = injury.get("player") if isinstance(injury.get("player"), dict) else {}
+            name = player.get("name") or tr(language, "unknown_player")
 
             status = injury.get(
                 "status",
@@ -884,7 +886,7 @@ async def games(
             detail=tr(language, "fixtures_unavailable"),
         )
 
-    return {"games": fixtures}
+    return {"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})}
 
 
 # --------------------------------------------------
@@ -932,20 +934,19 @@ async def injuries(
         team = row.get("team") if isinstance(row.get("team"), dict) else {}
         status = str(row.get("status") or "Unknown")
         reason = str(row.get("reason") or "")
-        status_key = status.casefold()
-        if any(term in status_key for term in ("out", "inactive", "injured reserve", "suspended")):
+        status_key = "".join(char for char in status.casefold() if char.isalnum())
+        # SportsAPI LeagueInjury does not provide player usage/minutes here.
+        # Rank availability severity only; never invent player-value impact.
+        if status_key in {"out", "inactive", "injuredreserve", "suspended"}:
             score, tier = 90, "high"
-        elif any(term in status_key for term in ("doubtful", "unavailable")):
+        elif status_key in {"doubtful", "unavailable"}:
             score, tier = 75, "high"
-        elif any(term in status_key for term in ("questionable", "game time", "day-to-day")):
+        elif status_key in {"questionable", "daytoday", "gametime"}:
             score, tier = 55, "medium"
-        elif any(term in status_key for term in ("probable", "available")):
+        elif status_key in {"probable", "available"}:
             score, tier = 20, "low"
         else:
             score, tier = 35, "unverified"
-        role = str(player.get("position") or player.get("role") or "").casefold()
-        if any(term in role for term in ("guard", "center", "forward")):
-            score = min(100, score + 5)
         name = str(team.get("name") or "")
         ranked.append({
             "player": player.get("name") or "Unknown player",
@@ -956,6 +957,9 @@ async def injuries(
             "league_id": row.get("_league_id"),
             "impact_score": score,
             "impact_tier": tier,
+            "since": row.get("since"),
+            "updated_at": row.get("updatedAt"),
+            "expected_return": row.get("until"),
             "games": games_by_team.get(name.casefold(), []),
             "source": "SportsAPI",
         })
@@ -965,7 +969,7 @@ async def injuries(
         "partial": bool(errors),
         "leagues_checked": league_count,
         "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
-        "disclaimer": "Impact score is a heuristic based on reported availability/status, not a measured on-court player value. Missing reports do not mean a team is fully healthy."
+        "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy."
     }
     injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
     return result
