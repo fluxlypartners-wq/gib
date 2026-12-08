@@ -132,6 +132,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <label for="password" data-i18n="password">PASSWORD</label>
    <input id="password" type="password" autocomplete="current-password" required>
 
+   <label for="accessKey">USER ID KEY</label>
+   <input id="accessKey" autocomplete="off" placeholder="Enter your User ID key (new accounts)">
+
    <label for="activationCode">
     <span data-i18n="activationCode">ACTIVATION CODE</span>
     <span class="status" data-i18n="firstLogin">(first login only)</span>
@@ -698,7 +701,8 @@ document.getElementById("loginForm").addEventListener("submit",async event=>{
    body:JSON.stringify({
     username:document.getElementById("username").value.trim(),
     password:document.getElementById("password").value,
-    activation_code:document.getElementById("activationCode").value.trim()
+    activation_code:document.getElementById("activationCode").value.trim(),
+    access_key:document.getElementById("accessKey").value.trim()
    })
   });
 
