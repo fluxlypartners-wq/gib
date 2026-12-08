@@ -380,8 +380,10 @@ class FlashscoreBasketballProvider:
         explicit_status = record.get("detailsStatus") or record.get("details_status")
         if explicit_status:
             details_status = str(explicit_status)
-        elif lineups or predicted or record.get("missingPlayers") or record.get("injuries"):
+        elif lineups or predicted:
             details_status = "ok"
+        elif record.get("missingPlayers") or record.get("injuries"):
+            details_status = "partial"
         else:
             details_status = "source_has_no_details"
         return {
