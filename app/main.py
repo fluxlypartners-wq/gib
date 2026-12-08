@@ -579,42 +579,47 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
 
         local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
-            result = await sports.get_basketball_fixtures(
-                local_date=local_date,
-                timezone_name=settings.timezone,
-                max_pages=settings.max_fixture_pages,
-            )
-            if not isinstance(result, tuple) or len(result) != 2:
-                raise SportsAPIError("Unexpected fixtures response contract.")
-            fixtures, pagination = result
-            pagination = pagination if isinstance(pagination, dict) else {}
-        except SportsAPIError:
-            if cached_data is not None:
-                logger.warning("Fixture refresh failed; serving the last cached fixture snapshot.")
-                fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
-                fixture_cache["expires"] = now + 30
-                return cached_data
-            raise
+            if flashscore.enabled:
+                # Flashscore is the primary fixture source. IDs from this feed are
+                # retained end-to-end so match reports never depend on SportsAPI IDs.
+                fixtures = await flashscore.get_fixtures(local_date=local_date)
+                _records, snapshot_meta = await flashscore.get_snapshot()
+                pagination = {
+                    "pages": 1 if fixtures else 0,
+                    "total": len(fixtures),
+                    "complete": bool(fixtures) and not snapshot_meta.get("stale", True),
+                    "stale": bool(snapshot_meta.get("stale", True)),
+                    "source": "Flashscore",
+                    "fetched_at": snapshot_meta.get("fetched_at"),
+                }
+            else:
+                result = await sports.get_basketball_fixtures(
+                    local_date=local_date,
+                    timezone_name=settings.timezone,
+                    max_pages=settings.max_fixture_pages,
+                )
+                if not isinstance(result, tuple) or len(result) != 2:
+                    raise SportsAPIError("Unexpected fixtures response contract.")
+                raw_fixtures, pagination = result
+                pagination = pagination if isinstance(pagination, dict) else {}
+                fixtures = []
+                for item in raw_fixtures if isinstance(raw_fixtures, list) else []:
+                    if not isinstance(item, dict):
+                        continue
+                    league = item.get("league")
+                    if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
+                        continue
+                    fixtures.append(normalize_fixture(item))
         except Exception as exc:
-            logger.exception("Unexpected fixture provider failure.")
             if cached_data is not None:
+                logger.warning("Primary fixture refresh failed; serving last cached snapshot: %s", exc)
                 fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
                 fixture_cache["expires"] = now + 30
                 return cached_data
-            raise SportsAPIError("Unexpected fixture provider failure.") from exc
+            logger.exception("Fixture provider failed.")
+            raise SportsAPIError("Flashscore fixture feed is unavailable.") from exc
 
-        normalized = []
-        for item in fixtures if isinstance(fixtures, list) else []:
-            if not isinstance(item, dict):
-                continue
-            league = item.get("league")
-            if not item.get("id") or not isinstance(league, dict) or not league.get("id"):
-                continue
-            try:
-                normalized.append(normalize_fixture(item))
-            except (TypeError, ValueError, AttributeError):
-                logger.warning("Skipping malformed basketball fixture.")
-
+        normalized = [item for item in fixtures if isinstance(item, dict) and item.get("id")]
         normalized.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
         try:
             pages_loaded = max(0, int(pagination.get("pages") or 0))
@@ -625,8 +630,11 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
             "expires": now + CACHE_SECONDS,
             "pagination": {
                 "pages": pages_loaded,
+                "total": pagination.get("total", len(normalized)),
                 "complete": pagination.get("complete") is True,
-                "stale": False,
+                "stale": bool(pagination.get("stale", False)),
+                "source": pagination.get("source") or ("SportsAPI" if not flashscore.enabled else "Flashscore"),
+                "fetched_at": pagination.get("fetched_at"),
             },
         })
         return normalized
