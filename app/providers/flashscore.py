@@ -329,7 +329,7 @@ class FlashscoreBasketballProvider:
             "start_time": str(start_time) if start_time is not None else None,
             "status": str(status), "source": "Flashscore",
             "flashscore_match_id": str(match_id),
-            "local_date": record.get("localDate") or record.get("date") or record.get("startDate"),
+            "local_date": str(record.get("localDate") or record.get("date") or record.get("startDate") or "")[:10] or None,
         }
 
     async def get_fixtures(self, local_date: str | None = None) -> list[dict]:
