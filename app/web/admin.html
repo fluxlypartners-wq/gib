@@ -179,9 +179,6 @@ button:disabled {opacity:.5;cursor:not-allowed}
     <label data-i18n="usernameLabel">Username</label>
     <input id="newUsername" placeholder="Enter username" autocomplete="off">
 
-    <label data-i18n="passwordLabel">Password</label>
-    <input id="newPassword" placeholder="Minimum 8 characters" autocomplete="new-password">
-
     <label data-i18n="durationLabel">License duration</label>
     <select id="duration">
         <option value="7" data-i18n="days7">7 days</option>
@@ -210,11 +207,9 @@ button:disabled {opacity:.5;cursor:not-allowed}
             <div class="credential-value" id="createdPassword"></div>
         </div>
 
-        <div class="credential-row">
-            <div class="credential-label" data-i18n="activationCode">ACTIVATION CODE</div>
-            <div class="credential-value" id="createdCode"></div>
-        </div>
-
+        <div class="credential-row"><div class="credential-label">ACCOUNT ID</div><div class="credential-value" id="createdAccountId"></div></div>
+        <div class="credential-row"><div class="credential-label">USER ID KEY</div><div class="credential-value" id="createdKey"></div></div>
+        <div class="credential-row"><div class="credential-label">ACCESS EXPIRES</div><div class="credential-value" id="createdExpiry"></div></div>
         <button class="secondary" onclick="copyCredentials()" data-i18n="copyAll">COPY ALL CREDENTIALS</button>
         <p class="warning" data-i18n="saveCredentials">Save these credentials now. The activation code is displayed only once.</p>
     </div>
@@ -881,55 +876,28 @@ function renderUserLoadingState() {
 }
 
 async function createAccount() {
-    const button = document.getElementById("createButton");
-    const username = document.getElementById("newUsername").value.trim();
-    const password = document.getElementById("newPassword").value;
-    const duration_days = Number(document.getElementById("duration").value);
-
-    document.getElementById("createdCredentials").style.display = "none";
-    createdAccount = null;
-
-    if (!username || !password) {
-        showMessage("createMessage",t("enterCredentials"),"error");
-        return;
-    }
-
-    if (username.toLowerCase() === "baseball") {
-        showMessage("createMessage",t("reservedUsername"),"error");
-        return;
-    }
-
-    button.disabled = true;
-    button.textContent = t("creating");
-
-    try {
-        const result = await adminRequest("/api/admin/users",{
-            method:"POST",
-            body:JSON.stringify({username,password,duration_days})
-        });
-
-        createdAccount = {
-            username:result.username,
-            password,
-            activation_code:result.activation_code
-        };
-
-        document.getElementById("createdUsername").textContent = createdAccount.username;
-        document.getElementById("createdPassword").textContent = createdAccount.password;
-        document.getElementById("createdCode").textContent = createdAccount.activation_code;
-        document.getElementById("createdCredentials").style.display = "block";
-
-        document.getElementById("newUsername").value = "";
-        document.getElementById("newPassword").value = "";
-
-        showMessage("createMessage",t("accountCreatedSuccess"),"success");
-
-    } catch (error) {
-        showMessage("createMessage",error.message,"error");
-    } finally {
-        button.disabled = false;
-        button.textContent = t("createButton");
-    }
+    const button=document.getElementById("createButton");
+    const username=document.getElementById("newUsername").value.trim();
+    const duration_days=Number(document.getElementById("duration").value);
+    document.getElementById("createdCredentials").style.display="none";
+    createdAccount=null;
+    if(!username){showMessage("createMessage","Enter a username.","error");return;}
+    if(username.toLowerCase()==="baseball"){showMessage("createMessage",t("reservedUsername"),"error");return;}
+    button.disabled=true;button.textContent=t("creating");
+    try{
+        const result=await adminRequest("/api/admin/accounts",{method:"POST",body:JSON.stringify({username,duration_days})});
+        const account=result.account;
+        createdAccount={account_id:account.account_id,username:account.username,password:account.password,user_id_key:account.user_id_key,expires_at:account.expires_at};
+        document.getElementById("createdUsername").textContent=account.username;
+        document.getElementById("createdPassword").textContent=account.password;
+        document.getElementById("createdAccountId").textContent=account.account_id;
+        document.getElementById("createdKey").textContent=account.user_id_key;
+        document.getElementById("createdExpiry").textContent=new Date(account.expires_at*1000).toLocaleString();
+        document.getElementById("createdCredentials").style.display="block";
+        document.getElementById("newUsername").value="";
+        showMessage("createMessage","Account created successfully.","success");
+    }catch(error){showMessage("createMessage",error.message,"error");}
+    finally{button.disabled=false;button.textContent=t("createButton");}
 }
 
 async function generateGiveaway() {
@@ -1295,12 +1263,7 @@ async function copyText(text,successMessage = null) {
 
 function copyCredentials() {
     if (!createdAccount) return;
-
-    copyText(
-        "Username: " + createdAccount.username +
-        "\nPassword: " + createdAccount.password +
-        "\nActivation code: " + createdAccount.activation_code
-    );
+    copyText("Account ID: "+createdAccount.account_id+"\nUsername: "+createdAccount.username+"\nPassword: "+createdAccount.password+"\nUser ID key: "+createdAccount.user_id_key+"\nAccess expires: "+formatDate(createdAccount.expires_at));
 }
 
 function copyResetCredentials() {
