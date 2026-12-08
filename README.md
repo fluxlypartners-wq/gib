@@ -55,7 +55,7 @@ The SportsAPI league injury endpoint supplies player/team references, injury rea
 
 League injury reports are cached across both the match report and the injury index, preventing duplicate requests within the configured refresh window. Fixture refreshes are single-flight so simultaneous page loads share one provider fetch. The injury index refresh runs in the background; the dashboard polls its loading state instead of holding an HTTP request open while every league is queried. Partial snapshots are retried sooner than complete snapshots, and the previous snapshot remains available if a refresh fails.
 
-The process exposes `/healthz` for liveness and `/readyz` for readiness. Startup does not report ready until the HTTP server and Telegram bot setup have completed; Railway's health check targets `/readyz`.
+Expired user accounts, their User ID key hashes and related sessions are purged automatically at startup and by a background cleanup loop every 60 seconds; expired standalone sessions are also removed. The process exposes `/healthz` for liveness and `/readyz` for readiness. Startup does not report ready until the HTTP server and Telegram bot setup have completed; Railway's health check targets `/readyz`.
 
 ## Validation
 
