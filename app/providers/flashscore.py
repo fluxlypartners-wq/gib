@@ -280,8 +280,8 @@ class FlashscoreBasketballProvider:
                 "status": str(item.get("status") or item.get("availability") or item.get("type") or player.get("status") or "Reported"),
                 "reason": str(item.get("reason") or item.get("description") or item.get("detail") or player.get("reason") or ""),
                 "since": item.get("since") or item.get("date"),
-                "_league_name": str(record.get("competition") or record.get("league") or "Unknown league"),
-                "_league_id": record.get("competitionId") or record.get("leagueId"),
+                "_league_name": cls._value_name(record.get("competition") or record.get("league"), "name", "title", "fullName") or "Unknown league",
+                "_league_id": record.get("competitionId") or record.get("leagueId") or ((record.get("competition") or {}).get("id") if isinstance(record.get("competition"), dict) else None),
                 "_source": "Flashscore",
             })
         return rows
@@ -374,8 +374,9 @@ class FlashscoreBasketballProvider:
         record = await self.match_record_for_fixture(fixture)
         if not record:
             return {"lineups": None, "predicted_lineups": None, "details_status": "match_not_found"}
-        lineups = record.get("lineups") or record.get("lineup")
-        predicted = record.get("predictedLineups") or record.get("predicted_lineups")
+        details = record.get("details") if isinstance(record.get("details"), dict) else {}
+        lineups = record.get("lineups") or record.get("lineup") or record.get("confirmedLineups") or details.get("lineups")
+        predicted = record.get("predictedLineups") or record.get("predicted_lineups") or details.get("predictedLineups")
         explicit_status = record.get("detailsStatus") or record.get("details_status")
         if explicit_status:
             details_status = str(explicit_status)
