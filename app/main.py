@@ -884,11 +884,10 @@ async def games(
 
     except SportsAPIError as exc:
         logger.warning("Fixture API error: %s", exc)
-
-        raise HTTPException(
-            status_code=502,
-            detail=tr(language, "fixtures_unavailable"),
-        )
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
+    except Exception:
+        logger.exception("Unexpected error while preparing fixtures.")
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
     return {"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})}
 
@@ -917,12 +916,21 @@ async def injuries(
             injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": empty})
             return empty
         try:
-            rows, league_count, errors = await sports.get_injuries_for_fixtures([
+            provider_result = await sports.get_injuries_for_fixtures([
                 {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
                 for item in fixtures
             ])
+            if not isinstance(provider_result, tuple) or len(provider_result) != 3:
+                raise SportsAPIError("Unexpected injury response contract.")
+            rows, league_count, errors = provider_result
+            rows = rows if isinstance(rows, list) else []
+            errors = errors if isinstance(errors, list) else []
+            league_count = max(0, int(league_count or 0))
         except SportsAPIError as exc:
             logger.warning("Injury index request failed: %s", exc)
+            raise HTTPException(status_code=502, detail=tr(x_ui_language, "injuries_unavailable"))
+        except Exception:
+            logger.exception("Unexpected injury-index provider failure.")
             raise HTTPException(status_code=502, detail=tr(x_ui_language, "injuries_unavailable"))
     
         games_by_team = {}
@@ -973,7 +981,11 @@ async def injuries(
             "injuries": ranked,
             "partial": bool(errors),
             "leagues_checked": league_count,
-            "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
+            "errors": [
+                {"league_id": int(item[0]), "message": str(item[1])[:180]}
+                for item in errors
+                if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
+            ],
             "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy."
         }
         injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
