@@ -177,8 +177,46 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(result["injuries"][0]["impact_score"], 90)
         self.assertEqual(result["injuries"][1]["games"][0]["id"], "99")
         self.assertIn("availability severity only", result["disclaimer"])
+        self.assertEqual(result["league_coverage"][0]["status"], "reported")
+        self.assertEqual(result["league_coverage"][0]["records_count"], 2)
+        self.assertEqual(result["coverage"]["reported"], 1)
         self.assertFalse(result["partial"])
         self.assertTrue(result["fixture_feed_complete"])
+
+    def test_injury_index_distinguishes_empty_reports_from_provider_errors(self):
+        fixtures = [
+            {"id": "101", "league_id": "10", "league": "League With No Report", "home": "A", "away": "B"},
+            {"id": "102", "league_id": "20", "league": "League With Provider Error", "home": "C", "away": "D"},
+        ]
+        original_require = app_main.require_member
+        original_fixtures = app_main.get_today_fixtures
+        original_sports = app_main.sports
+        async def fake_fixtures():
+            return fixtures
+        app_main.require_member = lambda _authorization: {"id": 1}
+        app_main.get_today_fixtures = fake_fixtures
+        app_main.sports = SimpleNamespace(
+            get_injuries_for_fixtures=AsyncMock(return_value=([], 2, [(20, "HTTP 503: provider unavailable")]))
+        )
+        async def run_index():
+            await app_main.injuries("Bearer test-token")
+            task = app_main.injury_index_task
+            if task is not None:
+                await task
+            return await app_main.injuries("Bearer test-token")
+        try:
+            result = asyncio.run(run_index())
+        finally:
+            app_main.require_member = original_require
+            app_main.get_today_fixtures = original_fixtures
+            app_main.sports = original_sports
+            app_main.injury_index_task = None
+        coverage = {item["league_id"]: item for item in result["league_coverage"]}
+        self.assertEqual(coverage[10]["status"], "no_report")
+        self.assertEqual(coverage[20]["status"], "error")
+        self.assertEqual(result["coverage"]["no_report"], 1)
+        self.assertEqual(result["coverage"]["errors"], 1)
+        self.assertTrue(result["partial"])
 
     def test_report_uses_last_cached_league_snapshot_when_provider_fails(self):
         from app.providers.sportsapi import SportsAPIError
