@@ -46,6 +46,10 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("injury-bot")
+# HTTP clients can include Telegram bot tokens in request URLs at INFO level.
+# Keep transport logs quiet and never log Telegram request exception URLs.
+for _noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
+    logging.getLogger(_noisy_logger).setLevel(logging.WARNING)
 
 
 # --------------------------------------------------
@@ -1016,7 +1020,7 @@ async def publish(
         )
 
     except Exception:
-        logger.exception("Telegram publish failed")
+        logger.error("Telegram publish failed; transport details suppressed.")
 
         raise HTTPException(
             status_code=502,
