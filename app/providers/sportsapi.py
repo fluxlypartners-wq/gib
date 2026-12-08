@@ -357,6 +357,10 @@ class SportsAPI:
                     for pending_id, _pending_league in league_items[index + 1:]:
                         errors.append((pending_id, "Skipped: monthly API quota exhausted before this league was checked."))
                     break
+                if "API key rejected" in message or "Endpoint/plan access denied" in message:
+                    for pending_id, _pending_league in league_items[index + 1:]:
+                        errors.append((pending_id, "Skipped: account-level API authentication or plan access failure."))
+                    break
                 # A persistent transient rate limit should pause this batch,
                 # but it must not make later leagues look like successful
                 # empty reports.
