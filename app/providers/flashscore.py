@@ -255,7 +255,11 @@ class FlashscoreBasketballProvider:
                     expanded.extend((item, team) for item in values)
             missing_items = expanded
         elif isinstance(missing, list):
-            missing_items = [(item, {}) for item in missing]
+            missing_items = []
+            for item in missing:
+                side = str(item.get("side") or item.get("teamSide") or "").casefold() if isinstance(item, dict) else ""
+                inferred = cls._team(record, side) if side in {"home", "away"} else {}
+                missing_items.append((item, inferred))
         else:
             return []
         for item, inferred_team in missing_items:
