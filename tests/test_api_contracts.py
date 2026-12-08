@@ -115,7 +115,7 @@ class ApiContractTests(unittest.TestCase):
             app_main.get_today_fixtures = original_fixtures
             app_main.sports = original_sports
             app_main.injury_index_task = None
-        self.assertEqual([item["player"] for item in result["injuries"]], ["Out Player", "Questionable Player"])
+        self.assertEqual([item["player"] for item in result["injuries"]], ["Out Player", "Questionable Player"], msg=f"Unexpected injury-index result: {result!r}")
         self.assertEqual(result["injuries"][0]["impact_score"], 90)
         self.assertEqual(result["injuries"][1]["games"][0]["id"], "99")
         self.assertIn("availability severity only", result["disclaimer"])
