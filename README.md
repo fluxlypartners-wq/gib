@@ -65,3 +65,12 @@ GitHub Actions runs Python compilation, auth/API/config regression tests, fronte
 ## Production release gate
 
 Before the next production deploy, rotate the Telegram bot token in BotFather and replace `TELEGRAM_BOT_TOKEN` in Railway. An earlier production log stream exposed the token in Telegram Bot API request URLs. The new application suppresses transport URL logging and redacts configured secrets, but rotation is still required to invalidate the previously exposed credential.
+
+
+## Flashscore basketball enrichment (Apify)
+
+Set `APIFY_API_TOKEN` in Railway Variables to enable the optional Flashscore basketball provider. The service runs the `panix~flashscore-scraper` actor for basketball only, requesting lineups and missing-player reports. A scheduled job starts shortly after boot and then repeats every four hours (six scheduled refreshes per 24 hours).
+
+Each successful run replaces the latest JSON snapshot in the existing persistent Railway volume at `/data/injuries.sqlite3`. The dashboard and match pages read this stored snapshot; customer requests do not start an Apify run. Empty or failed actor responses never replace the last good snapshot. When the token is absent, the integration remains disabled and SportsAPI continues to work.
+
+The actor request currently allows up to 1,000 basketball events across today and tomorrow. Actor pricing is event-based; with the actor's published Free pricing, the maximum theoretical cost at 1,000 events with details is about $3.90 per run plus the $0.001 run-start fee (actual billing depends on returned events and whether detail sections are delivered). At six runs daily, that theoretical ceiling could approach $23.41/day. Review the actor's current pricing and reduce `maxItems` in `app/providers/flashscore.py` before enabling if that spend is not acceptable. The first live run is not executed during code deployment.

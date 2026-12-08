@@ -83,6 +83,7 @@ class ApiContractTests(unittest.TestCase):
         application = SimpleNamespace(bot=SimpleNamespace(set_my_commands=AsyncMock()))
         async def run_lifecycle():
             with patch.object(app_main.auth, "init", new=AsyncMock()), \
+                 patch.object(app_main.flashscore, "init", new=AsyncMock()), \
                  patch.object(app_main.auth, "purge_expired", return_value={"users_deleted": 0, "sessions_deleted": 0}), \
                  patch.object(app_main.sports, "close", new=AsyncMock()), \
                  patch.object(app_main.uvicorn, "Config", return_value=None), \

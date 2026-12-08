@@ -34,6 +34,7 @@ import uvicorn
 from app.auth_store import AuthStore
 from app.config import load_settings
 from app.providers.sportsapi import SportsAPI, SportsAPIError
+from app.providers.flashscore import FlashscoreBasketballProvider
 
 
 # --------------------------------------------------
@@ -80,6 +81,7 @@ class SecretRedactionFilter(logging.Filter):
 _secret_filter = SecretRedactionFilter([
     settings.telegram_bot_token,
     settings.sportsapi_api_key,
+    settings.apify_api_token,
 ])
 for _handler in logging.getLogger().handlers:
     _handler.addFilter(_secret_filter)
@@ -88,6 +90,7 @@ TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
 sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency, cache_seconds=settings.poll_minutes * 60, database_path=str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
+flashscore = FlashscoreBasketballProvider(settings.apify_api_token, str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -698,8 +701,9 @@ def format_injury_report(
 
         lines.append("")
 
+    sources = sorted({str(item.get("_source") or "SportsAPI") for item in injuries})
     lines.append(
-        f"{tr(language, 'source')}: SportsAPI"
+        f"{tr(language, 'source')}: {', '.join(sources) if sources else 'SportsAPI'}"
     )
 
     return "\n".join(lines)
@@ -769,6 +773,15 @@ async def build_report(
     if cached_injuries is None:
         cached_injuries = []
 
+    flashscore_details = {"lineups": None, "predicted_lineups": None, "details_status": "not_available"}
+    try:
+        flashscore_rows = await flashscore.injuries_for_fixtures([fixture])
+        flashscore_details = await flashscore.details_for_fixture(fixture)
+        if flashscore_rows:
+            cached_injuries = list(cached_injuries) + flashscore_rows
+    except Exception:
+        logger.exception("Could not read the persisted Flashscore match snapshot.")
+
     participating_team_names = {
         str(fixture.get("home") or "").strip().casefold(),
         str(fixture.get("away") or "").strip().casefold(),
@@ -786,7 +799,7 @@ async def build_report(
         team_id = str(team.get("id") or "").strip()
         team_name = str(team.get("name") or "").strip().casefold()
         if (team_id and team_id in participating_team_ids) or (
-            not team_id and team_name in participating_team_names
+            team_name in participating_team_names and (not team_id or row.get("_source") == "Flashscore")
         ):
             match_injuries.append(row)
 
@@ -816,6 +829,10 @@ async def build_report(
     return {
         "fixture": fixture,
         "injuries": match_injuries,
+        "lineups": flashscore_details.get("lineups"),
+        "predicted_lineups": flashscore_details.get("predicted_lineups"),
+        "details_status": flashscore_details.get("details_status"),
+        "flashscore_match_id": flashscore_details.get("flashscore_match_id"),
         "stale": not cache_fresh and not loading,
         "loading": loading,
         "error": refresh_failed,
@@ -1019,6 +1036,7 @@ async def _refresh_injury_index_data() -> None:
                 injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
                 return
 
+            flashscore_rows = await flashscore.injuries_for_fixtures(fixtures)
             provider_result = await sports.get_injuries_for_fixtures([
                 {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
                 for item in fixtures
@@ -1027,6 +1045,7 @@ async def _refresh_injury_index_data() -> None:
                 raise SportsAPIError("Unexpected injury response contract.")
             rows, league_count, errors = provider_result
             rows = rows if isinstance(rows, list) else []
+            rows.extend(flashscore_rows)
             errors = errors if isinstance(errors, list) else []
             league_count = max(0, int(league_count or 0))
 
@@ -1072,7 +1091,7 @@ async def _refresh_injury_index_data() -> None:
                     "reported_at": row.get("reportedAt"),
                     "expected_return": row.get("until"),
                     "games": games_by_team.get(team_name.casefold(), []),
-                    "source": "SportsAPI",
+                    "source": str(row.get("_source") or "SportsAPI"),
                 })
             ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
             error_by_league = {
@@ -1150,6 +1169,7 @@ async def _refresh_injury_index_data() -> None:
                 "disclaimer": "Score ranks availability severity only; it does not measure player importance. A league with no provider report is not confirmed injury-free.",
                 "loading": False,
                 "last_updated": checked_at,
+                "flashscore": await flashscore.status(),
             }
             cache_ttl = min(CACHE_SECONDS, 60) if partial else CACHE_SECONDS
             injury_index_cache.update({"expires": time.time() + cache_ttl, "data": result})
@@ -1504,11 +1524,36 @@ async def expiry_cleanup_loop():
         await asyncio.sleep(60)
 
 
+async def flashscore_refresh_job(context: ContextTypes.DEFAULT_TYPE):
+    if not flashscore.enabled:
+        return
+    try:
+        result = await flashscore.refresh()
+        logger.info("Scheduled Flashscore basketball refresh complete: %s events.", result.get("count", 0))
+        injury_index_cache["expires"] = 0
+    except Exception:
+        logger.exception("Scheduled Flashscore basketball refresh failed; cached cloud snapshot remains available.")
+
+
 async def post_init(application: Application):
 
     global web_server, web_task, startup_ready, expiry_cleanup_task
 
     await auth.init()
+    await flashscore.init()
+    if flashscore.enabled:
+        if application.job_queue is None:
+            logger.error("Flashscore scheduler unavailable: install python-telegram-bot[job-queue].")
+        else:
+            application.job_queue.run_repeating(
+                flashscore_refresh_job,
+                interval=4 * 60 * 60,
+                first=5,
+                name="flashscore-basketball-refresh-every-4-hours",
+            )
+            logger.info("Flashscore basketball cloud refresh scheduled every 4 hours (6 runs/day).")
+    else:
+        logger.warning("Flashscore integration is disabled until APIFY_API_TOKEN is configured in Railway.")
     expiry_cleanup_task = asyncio.create_task(expiry_cleanup_loop())
 
     config = uvicorn.Config(
@@ -1582,6 +1627,7 @@ async def post_shutdown(application: Application):
             logger.exception("HTTP server task exited with an error during shutdown.")
 
     await sports.close()
+    await flashscore.close()
 
 
 # --------------------------------------------------

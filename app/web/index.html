@@ -931,32 +931,59 @@ function renderExpandedMatch(report,fixtureId){
  if(!details||!selectedFixture||String(selectedFixture.id)!==String(fixtureId))return;
  details.replaceChildren();
  if(report.loading){
-  const node=document.createElement("div");node.className="match-loading";node.textContent="Collecting this league’s injury report in the background. Saved data will appear immediately when available.";details.append(node);return;
+  const node=document.createElement("div");node.className="match-loading";node.textContent="Collecting this league’s injury report in the background. Saved data will appear immediately when available.";details.append(node);
  }
  if(report.error){
-  const node=document.createElement("div");node.className="match-no-injuries";node.textContent="Provider error. Injury status for this match is unconfirmed; this is not a clean bill of health.";details.append(node);return;
- }
- if(report.status==="no_report"){
-  const node=document.createElement("div");node.className="match-no-injuries";node.textContent="SportsAPI returned no injury report for this league. Player availability is unconfirmed.";details.append(node);return;
+  const node=document.createElement("div");node.className="match-no-injuries";node.textContent="Provider error. Injury status for this match is unconfirmed; this is not a clean bill of health.";details.append(node);
  }
  const injuries=Array.isArray(report.injuries)?report.injuries:[];
+ if(!injuries.length&&!report.loading&&!report.error){
+  const node=document.createElement("div");node.className="match-no-injuries";node.textContent="No injury entries are available in the saved provider reports. This does not confirm that all players are healthy.";details.append(node);
+ }
  for(const teamName of [selectedFixture.away,selectedFixture.home]){
-  const heading=document.createElement("div");heading.className="match-team-title";heading.textContent=teamName.toUpperCase();details.append(heading);
-  const selectedTeamId=String(teamName===selectedFixture.away?selectedFixture.away_id||"":selectedFixture.home_id||"");
-  const rows=injuries.filter(item=>{
-   const reportedId=String(item.team?.id||"");
-   if(selectedTeamId&&reportedId)return selectedTeamId===reportedId;
-   return String(item.team?.name||"").trim().toLowerCase()===String(teamName).trim().toLowerCase();
-  });
-  if(!rows.length){const empty=document.createElement("div");empty.className="match-no-injuries";empty.textContent="No injury entries for this team in the provider’s league report.";details.append(empty);continue;}
+  const rows=injuries.filter(item=>String(item.team?.name||"").trim().toLowerCase()===String(teamName).trim().toLowerCase());
+  if(!rows.length)continue;
+  const heading=document.createElement("div");heading.className="match-team-title";heading.textContent=teamName.toUpperCase()+" · ABSENCES";details.append(heading);
   rows.forEach(item=>{
    const player=document.createElement("div");player.className="match-injury-row";
    const copy=document.createElement("div");const name=document.createElement("div");name.className="match-injury-player";name.textContent=item.player?.name||"Unknown player";
-   const reason=document.createElement("div");reason.className="match-injury-reason";reason.textContent=String(item.status||"Unknown status")+(item.reason?" · "+item.reason:"");
+   const reason=document.createElement("div");reason.className="match-injury-reason";reason.textContent=String(item.status||"Unknown status")+(item.reason?" · "+item.reason:"")+(item._source?" · "+item._source:"");
    copy.append(name,reason);
    const alert=classifyMatchInjury(item.status);const badge=document.createElement("span");badge.className="match-alert "+alert.kind;badge.textContent=alert.label;
    player.append(copy,badge);details.append(player);
   });
+ }
+ function playersFrom(value){
+  if(Array.isArray(value))return value;
+  if(!value||typeof value!=="object")return [];
+  for(const key of ["players","lineup","startingXI","startXI","startingLineup","starters"]){
+   if(Array.isArray(value[key]))return value[key];
+  }
+  return [];
+ }
+ function renderLineupBlock(title,data){
+  if(!data)return;
+  const heading=document.createElement("div");heading.className="match-team-title";heading.textContent=title;details.append(heading);
+  let rendered=0;
+  for(const side of ["away","home"]){
+   const group=data[side]||data[side+"Team"]||(data.teams&&data.teams[side]);
+   const players=playersFrom(group);
+   if(!players.length)continue;
+   const sideHeading=document.createElement("div");sideHeading.className="match-injury-player";sideHeading.textContent=side==="away"?selectedFixture.away:selectedFixture.home;details.append(sideHeading);
+   players.forEach(item=>{
+    const name=typeof item==="string"?item:(item?.name||item?.player?.name||item?.title||"Unknown player");
+    const extra=[item?.position,item?.shirtNumber||item?.number].filter(Boolean).join(" · ");
+    const row=document.createElement("div");row.className="match-injury-reason";row.textContent=String(name)+(extra?" · "+extra:"");details.append(row);rendered++;
+   });
+  }
+  if(!rendered){
+   const fallback=document.createElement("div");fallback.className="match-injury-reason";fallback.textContent="Lineup details were returned, but the provider format could not be displayed.";details.append(fallback);
+  }
+ }
+ renderLineupBlock("CONFIRMED LINEUPS",report.lineups);
+ renderLineupBlock("PREDICTED LINEUPS",report.predicted_lineups);
+ if(report.details_status&&report.details_status!=="ok"&&!report.lineups&&!report.predicted_lineups){
+  const note=document.createElement("div");note.className="match-injury-reason";note.textContent="Flashscore details: "+report.details_status;details.append(note);
  }
  if(report.stale){const note=document.createElement("div");note.className="match-injury-reason";note.textContent="Showing saved injury data while the background refresh continues.";details.append(note);}
 }
