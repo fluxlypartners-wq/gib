@@ -21,6 +21,7 @@ class Settings:
     telegram_chat_id: str
     webapp_url: str
     sportsapi_api_key: str
+    apify_api_token: str
     auth_database_path: str
     timezone: str
     session_days: int
@@ -66,6 +67,7 @@ def load_settings() -> Settings:
         telegram_chat_id=os.environ["TELEGRAM_CHAT_ID"],
         webapp_url=webapp_url,
         sportsapi_api_key=os.environ["SPORTSAPI_API_KEY"],
+        apify_api_token=os.getenv("APIFY_API_TOKEN", "").strip(),
         auth_database_path=os.getenv("AUTH_DATABASE_PATH", "/data/auth.sqlite3"),
         timezone=timezone_name,
         session_days=_int_setting("SESSION_DAYS", 7, 1, 30),
