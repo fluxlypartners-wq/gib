@@ -41,7 +41,7 @@ class GeneratedAccountTests(unittest.TestCase):
         token = self.store.login(account["username"], account["password"], access_key=account["user_id_key"])
         with sqlite3.connect(self.db_path) as db:
             db.execute("UPDATE users SET expires_at = 1 WHERE id = ?", (account["account_id"],))
-        self.store.login("missing_user", "invalid")
+        self.store.list_users()
         with sqlite3.connect(self.db_path) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE id = ?", (account["account_id"],)).fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ?", (account["account_id"],)).fetchone()[0], 0)
