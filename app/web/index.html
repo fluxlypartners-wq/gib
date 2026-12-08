@@ -869,8 +869,8 @@ async function loadSelectedMatchReport(fixtureId){
    report.loading?"Collecting the first injury snapshot in the background…":
    report.stale?"Showing saved injury data · background refresh in progress":
    "Cached match-specific injury report · "+(report.injuries?.length||0)+" reported player(s)";
-  if(report.loading&&selectedFixture&&String(selectedFixture.id)===String(fixtureId)){
-   matchReportPollTimer=setTimeout(()=>loadSelectedMatchReport(fixtureId),4000);
+  if((report.loading||report.stale)&&selectedFixture&&String(selectedFixture.id)===String(fixtureId)){
+   matchReportPollTimer=setTimeout(()=>loadSelectedMatchReport(fixtureId),report.loading?4000:30000);
   }
  }catch(error){reportContent.textContent=error.message;}
 }
