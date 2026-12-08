@@ -350,6 +350,12 @@ class SportsAPI:
             except Exception as exc:
                 message = str(exc)
                 errors.append((league_id, message))
+                # Keep the last known report visible if a refresh fails.
+                # The coverage status remains an error, so stale data is
+                # never presented as a fresh provider confirmation.
+                cached_items, _cache_fresh = self.get_cached_league_injuries(league_id)
+                if cached_items:
+                    rows.extend(dict(item) for item in cached_items if isinstance(item, dict))
                 # A monthly quota exhaustion is account-wide: do not spend
                 # more requests. Mark every remaining league as unqueried,
                 # never as an empty injury report.
