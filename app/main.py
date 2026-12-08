@@ -709,9 +709,9 @@ def format_injury_report(
 
         lines.append("")
 
-    sources = sorted({str(item.get("_source") or "SportsAPI") for item in injuries})
+    sources = sorted({str(item.get("_source") or "Flashscore") for item in injuries})
     lines.append(
-        f"{tr(language, 'source')}: {', '.join(sources) if sources else 'SportsAPI'}"
+        f"{tr(language, 'source')}: {', '.join(sources) if sources else 'Flashscore'}"
     )
 
     return "\n".join(lines)
@@ -1030,18 +1030,9 @@ async def _refresh_injury_index_data() -> None:
                 injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
                 return
 
-            flashscore_rows = await flashscore.injuries_for_fixtures(fixtures)
-            provider_result = await sports.get_injuries_for_fixtures([
-                {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
-                for item in fixtures
-            ])
-            if not isinstance(provider_result, tuple) or len(provider_result) != 3:
-                raise SportsAPIError("Unexpected injury response contract.")
-            rows, league_count, errors = provider_result
-            rows = rows if isinstance(rows, list) else []
-            rows.extend(flashscore_rows)
-            errors = errors if isinstance(errors, list) else []
-            league_count = max(0, int(league_count or 0))
+            rows = await flashscore.injuries_for_fixtures(fixtures)
+            league_count = len({str(game.get("league_id") or "") for game in fixtures})
+            errors = []
 
             games_by_team = {}
             for game in fixtures:
@@ -1085,47 +1076,27 @@ async def _refresh_injury_index_data() -> None:
                     "reported_at": row.get("reportedAt"),
                     "expected_return": row.get("until"),
                     "games": games_by_team.get(team_name.casefold(), []),
-                    "source": str(row.get("_source") or "SportsAPI"),
+                    "source": str(row.get("_source") or "Flashscore"),
                 })
             ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
-            error_by_league = {
-                int(item[0]): str(item[1])[:180]
-                for item in errors
-                if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
-            }
             records_by_league = {}
             for row in rows:
                 if isinstance(row, dict) and row.get("_league_id") is not None:
-                    try:
-                        key = int(row["_league_id"])
-                    except (TypeError, ValueError):
-                        continue
+                    key = str(row["_league_id"])
                     records_by_league[key] = records_by_league.get(key, 0) + 1
 
             league_names = {}
             for game in fixtures:
-                try:
-                    league_names[int(game["league_id"])] = str(game.get("league") or f"League {game['league_id']}")
-                except (KeyError, TypeError, ValueError):
-                    continue
+                key = str(game.get("league_id") or "")
+                if key:
+                    league_names[key] = str(game.get("league") or f"League {key}")
 
             checked_at = int(time.time())
             league_coverage = []
             for league_id, league_name in sorted(league_names.items(), key=lambda item: item[1].casefold()):
-                error_message = error_by_league.get(league_id)
+                error_message = None
                 record_count = records_by_league.get(league_id, 0)
-                if error_message:
-                    lowered = error_message.casefold()
-                    if "monthly api quota" in lowered:
-                        status = "quota_exhausted"
-                    elif "rate limit" in lowered:
-                        status = "rate_limited"
-                    elif "skipped" in lowered:
-                        status = "not_checked"
-                    else:
-                        status = "error"
-                else:
-                    status = "reported" if record_count else "no_report"
+                status = "reported" if record_count else "no_report"
                 league_coverage.append({
                     "league_id": league_id,
                     "league": league_name,
@@ -1139,7 +1110,7 @@ async def _refresh_injury_index_data() -> None:
                 status: sum(1 for item in league_coverage if item["status"] == status)
                 for status in ("reported", "no_report", "error", "rate_limited", "quota_exhausted", "not_checked")
             }
-            partial = bool(errors) or not feed_complete
+            partial = not feed_complete
             result = {
                 "injuries": ranked,
                 "partial": partial,
@@ -1155,11 +1126,7 @@ async def _refresh_injury_index_data() -> None:
                     "quota_exhausted": coverage_counts["quota_exhausted"],
                     "not_checked": coverage_counts["not_checked"],
                 },
-                "errors": [
-                    {"league_id": int(item[0]), "message": str(item[1])[:180]}
-                    for item in errors
-                    if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
-                ],
+                "errors": [],
                 "disclaimer": "Score ranks availability severity only; it does not measure player importance. A league with no provider report is not confirmed injury-free.",
                 "loading": False,
                 "last_updated": checked_at,
