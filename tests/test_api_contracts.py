@@ -73,7 +73,7 @@ class ApiContractTests(unittest.TestCase):
     def test_report_formatter_tolerates_unexpected_nested_provider_values(self):
         text = app_main.format_injury_report({"league": "NBA", "away": "A", "home": "B"}, [{"team": "not-an-object", "player": "not-an-object", "status": "out"}], "en")
         self.assertIn("Unknown player", text)
-        self.assertIn("Unknown team", text)
+        self.assertIn("UNKNOWN TEAM", text)
 
 
 if __name__ == "__main__":
