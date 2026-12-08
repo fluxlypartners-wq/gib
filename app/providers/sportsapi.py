@@ -200,13 +200,13 @@ class SportsAPI:
             payload = await self._get("/fixtures", params)
 
             data = payload.get("data") or []
-
-            fixtures.extend(
-                item for item in data
-                if isinstance(item, dict)
-            )
+            if not isinstance(data, list):
+                raise SportsAPIError("Unexpected fixtures response: data must be a list.")
+            fixtures.extend(item for item in data if isinstance(item, dict))
 
             meta = payload.get("meta") or {}
+            if not isinstance(meta, dict):
+                meta = {}
 
             pages += 1
 
@@ -247,10 +247,16 @@ class SportsAPI:
         leagues = {}
 
         for fixture in fixtures:
-            league = fixture.get("league") or {}
-
-            if league.get("id") is not None:
-                leagues[int(league["id"])] = league
+            if not isinstance(fixture, dict):
+                continue
+            league = fixture.get("league")
+            if not isinstance(league, dict) or league.get("id") is None:
+                continue
+            try:
+                league_id = int(league["id"])
+            except (TypeError, ValueError):
+                continue
+            leagues[league_id] = league
 
         rows = []
         errors = []
