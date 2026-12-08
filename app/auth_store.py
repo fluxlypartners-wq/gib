@@ -123,7 +123,7 @@ class AuthStore:
                 db.execute("ALTER TABLE users ADD COLUMN access_key_hash TEXT")
 
             # Purge expired licenses and their sessions atomically; protected account is never purged.
-            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
 
             # Enforce permanent protection on the reserved account.
             # This does not recreate the account or change its password.
@@ -426,7 +426,7 @@ class AuthStore:
         try:
             with self._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
-                db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
+                db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
                 db.execute("""INSERT INTO users (username,password_salt,password_hash,activation_hash,duration_days,created_at,activated_at,expires_at,access_key_hash) VALUES (?,?,?,?,?,?,?,?,?)""", (username,salt.hex(),self._hash_password(password,salt),None,duration_days,now,now,now+duration_days*86400,self._hash_value(access_key)))
                 account_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
                 db.commit()
@@ -565,7 +565,7 @@ class AuthStore:
         username = username.strip()
         activation_code = self._normalize_activation_code(activation_code)
         with self._connect() as db:
-            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
             if username.isdigit():
                 user = db.execute("SELECT * FROM users WHERE id = ?", (int(username),)).fetchone()
             else:
@@ -675,7 +675,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
-            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             row = db.execute(
                 """
                 SELECT
@@ -743,7 +743,7 @@ class AuthStore:
         now = self._now()
 
         with self._connect() as db:
-            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
+            db.execute("DELETE FROM users WHERE protected = 0 AND lower(username) <> 'baseball' AND expires_at IS NOT NULL AND expires_at <= ?", (now,))
             rows = db.execute(
                 """
                 SELECT
