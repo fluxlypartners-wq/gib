@@ -790,7 +790,7 @@ function renderGames(){
   gamesList.append(card);
  });
  if(selectedFixture){
-  const selectedCard=gamesList.querySelector('[data-id="'+CSS.escape(String(selectedFixture.id))+'"]');
+  const selectedCard=[...gamesList.querySelectorAll(".game")].find(card=>card.dataset.id===String(selectedFixture.id));
   if(selectedCard)loadSelectedMatchReport(selectedFixture.id);
  }
 }
@@ -883,7 +883,6 @@ async function selectGame(game,card){
  publishMessage.classList.remove("success");
  publishButton.classList.toggle("hidden",!isAdmin);
  renderGames();
- await loadSelectedMatchReport(game.id);
 }
 function classifyMatchInjury(status){
  const value=String(status||"").toLowerCase();
