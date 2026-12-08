@@ -36,7 +36,8 @@ class ApiContractTests(unittest.TestCase):
             signature = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
             return urlencode({**values, "hash": signature})
 
-        with patch.object(app_main.settings, "telegram_admin_id", 123):
+        test_settings = SimpleNamespace(telegram_admin_id=123, telegram_bot_token=app_main.settings.telegram_bot_token)
+        with patch.object(app_main, "settings", test_settings):
             result = app_main.verify_telegram_init_data(signed_init_data(int(time.time())))
             self.assertEqual(result["id"], 123)
             with self.assertRaises(HTTPException) as expired:
