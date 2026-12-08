@@ -29,6 +29,10 @@ class GeneratedAccountTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.login("test_user", account["password"], access_key="wrong-key")
 
+    def test_numeric_username_is_rejected_to_reserve_account_id_login(self):
+        with self.assertRaisesRegex(ValueError, "Username cannot be numeric"):
+            self.store.create_generated_account("123456", 3)
+
     def test_expired_account_is_purged_and_username_can_be_reused(self):
         account = self.store.create_generated_account("reusable", 3)
         with sqlite3.connect(self.db_path) as db:
