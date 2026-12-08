@@ -565,12 +565,16 @@ async def get_today_fixtures() -> list[dict]:
                 logger.warning("Skipping malformed basketball fixture.")
 
         normalized.sort(key=lambda item: (str(item.get("league") or "").casefold(), item.get("start_time") or ""))
+        try:
+            pages_loaded = max(0, int(pagination.get("pages") or 0))
+        except (TypeError, ValueError):
+            pages_loaded = 0
         fixture_cache.update({
             "data": normalized,
             "expires": now + CACHE_SECONDS,
             "pagination": {
-                "pages": max(0, int(pagination.get("pages") or 0)),
-                "complete": bool(pagination.get("complete", False)),
+                "pages": pages_loaded,
+                "complete": pagination.get("complete") is True,
             },
         })
         return normalized
@@ -981,7 +985,8 @@ async def injuries(
         ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
         result = {
             "injuries": ranked,
-            "partial": bool(errors),
+            "partial": bool(errors) or not fixture_cache.get("pagination", {}).get("complete", False),
+            "fixture_feed_complete": fixture_cache.get("pagination", {}).get("complete", False),
             "leagues_checked": league_count,
             "errors": [
                 {"league_id": int(item[0]), "message": str(item[1])[:180]}
