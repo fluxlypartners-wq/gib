@@ -868,6 +868,7 @@ async function loadSelectedMatchReport(fixtureId){
   reportContent.textContent=report.text||t("noReport");
   document.getElementById("matchInjuryMeta").textContent=
    report.loading?"Collecting the first injury snapshot in the background…":
+   report.error?"Provider did not return injury data · no availability conclusion can be made":
    report.stale?"Showing saved injury data · background refresh in progress":
    "Cached match-specific injury report · "+(report.injuries?.length||0)+" reported player(s)";
   if((report.loading||report.stale)&&selectedFixture&&String(selectedFixture.id)===String(fixtureId)){
