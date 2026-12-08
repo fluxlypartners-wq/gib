@@ -54,6 +54,43 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
         self.assertTrue(actor_input["includeLineups"])
         self.assertTrue(actor_input["includeMissingPlayers"])
 
+
+    def test_async_apify_run_fetches_dataset_without_token_in_url(self):
+        class FakeResponse:
+            def __init__(self, payload, status_code=200, text=""):
+                self._payload = payload
+                self.status_code = status_code
+                self.text = text
+
+            def json(self):
+                return self._payload
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            async def post(self, url, headers, json):
+                self.calls.append(("POST", url, headers, json))
+                return FakeResponse({"data": {"id": "run-1", "defaultDatasetId": "dataset-1"}})
+
+            async def get(self, url, headers, params=None):
+                self.calls.append(("GET", url, headers, params))
+                if "/actor-runs/" in url:
+                    return FakeResponse({"data": {"status": "SUCCEEDED", "defaultDatasetId": "dataset-1"}})
+                return FakeResponse([{"sport": "basketball", "matchId": "m1"}])
+
+        async def scenario():
+            provider = FlashscoreBasketballProvider("private-token", "/tmp/unused-flashscore.sqlite3")
+            client = FakeClient()
+            rows = await provider._run_actor_and_fetch_items(client, provider._build_actor_input())
+            self.assertEqual(rows[0]["matchId"], "m1")
+            self.assertEqual(client.calls[0][0], "POST")
+            self.assertNotIn("private-token", client.calls[0][1])
+            self.assertEqual(client.calls[0][2]["Authorization"], "Bearer private-token")
+            self.assertTrue(any("/datasets/dataset-1/items" in call[1] for call in client.calls))
+
+        asyncio.run(scenario())
+
     def test_disabled_without_apify_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
         self.assertFalse(provider.enabled)
