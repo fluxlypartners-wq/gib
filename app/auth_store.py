@@ -119,6 +119,11 @@ class AuthStore:
                     ALTER TABLE users
                     ADD COLUMN protected INTEGER NOT NULL DEFAULT 0
                 """)
+            if "access_key_hash" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN access_key_hash TEXT")
+
+            # Purge expired licenses and their sessions atomically; protected account is never purged.
+            db.execute("DELETE FROM users WHERE protected = 0 AND expires_at IS NOT NULL AND expires_at <= ?", (self._now(),))
 
             # Enforce permanent protection on the reserved account.
             # This does not recreate the account or change its password.
@@ -405,6 +410,29 @@ class AuthStore:
 
         return generated_accounts
 
+    def create_generated_account(self, username: str, duration_days: int) -> dict:
+        username = str(username or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            raise ValueError("Username must be 3–32 characters and contain only letters, numbers, dots, underscores or hyphens.")
+        if self._is_protected(username):
+            raise ValueError("The protected account name is reserved.")
+        duration_days = int(duration_days)
+        if not 1 <= duration_days <= 3650:
+            raise ValueError("License duration must be between 1 and 3650 days.")
+        password = secrets.token_urlsafe(9)
+        access_key = "SI-" + secrets.token_urlsafe(18).replace("-", "").replace("_", "").upper()
+        salt = secrets.token_bytes(16)
+        now = self._now()
+        try:
+            with self._connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("""INSERT INTO users (username,password_salt,password_hash,activation_hash,duration_days,created_at,activated_at,expires_at,access_key_hash) VALUES (?,?,?,?,?,?,?,?,?)""", (username,salt.hex(),self._hash_password(password,salt),None,duration_days,now,now,now+duration_days*86400,self._hash_value(access_key)))
+                account_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+                db.commit()
+        except sqlite3.IntegrityError:
+            raise ValueError("Username already exists.")
+        return {"account_id": account_id, "username": username, "password": password, "user_id_key": access_key, "expires_at": now+duration_days*86400, "duration_days": duration_days}
+
     def reset_user_password(self, username: str) -> dict:
         username = username.strip()
 
@@ -513,21 +541,15 @@ class AuthStore:
         username: str,
         password: str,
         activation_code: str = "",
+        access_key: str = "",
     ) -> str:
         username = username.strip()
-        activation_code = self._normalize_activation_code(
-            activation_code
-        )
-
+        activation_code = self._normalize_activation_code(activation_code)
         with self._connect() as db:
-            user = db.execute(
-                """
-                SELECT *
-                FROM users
-                WHERE username = ? COLLATE NOCASE
-                """,
-                (username,),
-            ).fetchone()
+            if username.isdigit():
+                user = db.execute("SELECT * FROM users WHERE id = ?", (int(username),)).fetchone()
+            else:
+                user = db.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
 
             if not user:
                 raise ValueError("Invalid username or password.")
@@ -542,6 +564,12 @@ class AuthStore:
                 user["password_hash"],
             ):
                 raise ValueError("Invalid username or password.")
+
+            stored_key_hash = user["access_key_hash"] if "access_key_hash" in user.keys() else None
+            if stored_key_hash:
+                supplied_key_hash = self._hash_value(str(access_key or "").strip())
+                if not access_key or not hmac.compare_digest(supplied_key_hash, stored_key_hash):
+                    raise ValueError("Invalid user ID key.")
 
             protected = self._is_protected_user(user)
 
