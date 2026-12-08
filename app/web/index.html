@@ -179,13 +179,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <div class="section-title" data-i18n="fixtures">Basketball Fixtures</div>
    <div class="metric-row" id="overviewMetrics"><div class="metric"><strong id="metricGames">—</strong><span>GAMES TODAY</span></div><div class="metric"><strong id="metricLeagues">—</strong><span>LEAGUES</span></div><div class="metric"><strong id="metricInjuries">—</strong><span>REPORTED INJURIES</span></div></div>
    <div class="status" id="coverageStatus" aria-live="polite"></div>
-   <div class="intel-tabs"><button id="matchesTab" class="intel-tab active" type="button">MATCHES</button><button id="injuriesTab" class="intel-tab" type="button">INJURY IMPACT</button></div>
+   <div class="intel-tabs"><button id="matchesTab" class="intel-tab active" type="button">MATCHES</button><button id="injuriesTab" class="intel-tab" type="button">TOP INJURIES TODAY</button></div>
    <div id="matchesView">
     <div class="filters"><input id="gameSearch" type="search" placeholder="Search team or match…"><select id="leagueFilter"><option value="">All leagues</option></select></div>
     <div class="filters"><select id="gameSort"><option value="time">Sort: start time</option><option value="league">Sort: league</option><option value="teams">Sort: teams A–Z</option></select><button class="secondary" id="refreshButton" data-i18n="refresh">REFRESH FIXTURES</button></div>
     <div id="gamesList" style="margin-top:15px"><div class="loading" data-i18n="loadingFixtures">Loading fixtures...</div></div>
    </div>
-   <div id="injuriesView" class="hidden"><div class="status">Ranked by reported availability status. Scores are heuristic, not a measured player-value model.</div><div class="filters"><input id="injurySearch" type="search" placeholder="Search player, team or league…"><select id="injuryLeagueFilter"><option value="">All leagues</option></select></div><div id="injuriesList"><div class="loading">Injury intelligence loads on demand.</div></div></div>
+   <div id="injuriesView" class="hidden"><div class="status">TOP INJURIES TODAY · Ranked by reported availability severity. Scores are heuristic, not a measured player-value model.</div><div class="filters"><input id="injurySearch" type="search" placeholder="Search player, team or league…"><select id="injuryLeagueFilter"><option value="">All leagues</option></select></div><div id="injuriesList"><div class="loading">Injury intelligence loads on demand.</div></div></div>
   </div>
 
   <div id="reportPanel" class="panel hidden">

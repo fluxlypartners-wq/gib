@@ -10,7 +10,7 @@ import httpx
 BASE_URL = "https://api.sportsapi.app/v2"
 
 # Keep below the Starter limit of 20 requests/minute.
-MIN_REQUEST_INTERVAL = 7.0
+MIN_REQUEST_INTERVAL = 3.1
 MAX_RETRIES = 3
 
 
@@ -200,7 +200,7 @@ class SportsAPI:
             if cursor:
                 params["cursor"] = cursor
 
-            payload = await self._get("/fixtures", params)
+            payload = await self._get("/fixtures/summary", params)
 
             data = payload.get("data") or []
             if not isinstance(data, list):
