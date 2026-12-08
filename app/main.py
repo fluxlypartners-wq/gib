@@ -663,7 +663,11 @@ async def build_report(
 
     language = normalize_language(language)
 
-    fixtures = await get_today_fixtures()
+    try:
+        fixtures = await get_today_fixtures()
+    except SportsAPIError as exc:
+        logger.warning("Report fixtures unavailable: %s", exc)
+        raise HTTPException(status_code=502, detail=tr(language, "fixtures_unavailable"))
 
     fixture = next(
         (
@@ -899,80 +903,81 @@ async def injuries(
     x_ui_language: str = Header(default="en"),
 ):
     await asyncio.to_thread(require_member, authorization)
-    cached = injury_index_cache.get("data")
-    if cached is not None and injury_index_cache.get("expires", 0) > time.time():
-        return cached
-    try:
-        fixtures = await get_today_fixtures()
-    except SportsAPIError as exc:
-        logger.warning("Injury index fixtures unavailable: %s", exc)
-        raise HTTPException(status_code=502, detail=tr(x_ui_language, "fixtures_unavailable"))
-    if not fixtures:
-        empty = {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
-        injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": empty})
-        return empty
-    try:
-        rows, league_count, errors = await sports.get_injuries_for_fixtures([
-            {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
-            for item in fixtures
-        ])
-    except SportsAPIError as exc:
-        logger.warning("Injury index request failed: %s", exc)
-        raise HTTPException(status_code=502, detail=tr(x_ui_language, "injuries_unavailable"))
-
-    games_by_team = {}
-    for game in fixtures:
-        for team in (game.get("home"), game.get("away")):
-            if team:
-                games_by_team.setdefault(str(team).casefold(), []).append(game)
-
-    ranked = []
-    for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, dict):
-            continue
-        player = row.get("player") if isinstance(row.get("player"), dict) else {}
-        team = row.get("team") if isinstance(row.get("team"), dict) else {}
-        status = str(row.get("status") or "Unknown")
-        reason = str(row.get("reason") or "")
-        status_key = "".join(char for char in status.casefold() if char.isalnum())
-        # SportsAPI LeagueInjury does not provide player usage/minutes here.
-        # Rank availability severity only; never invent player-value impact.
-        if status_key in {"out", "inactive", "injuredreserve", "suspended"}:
-            score, tier = 90, "high"
-        elif status_key in {"doubtful", "unavailable"}:
-            score, tier = 75, "high"
-        elif status_key in {"questionable", "daytoday", "gametime"}:
-            score, tier = 55, "medium"
-        elif status_key in {"probable", "available"}:
-            score, tier = 20, "low"
-        else:
-            score, tier = 35, "unverified"
-        name = str(team.get("name") or "")
-        ranked.append({
-            "player": player.get("name") or "Unknown player",
-            "team": name or "Unknown team",
-            "status": status,
-            "reason": reason,
-            "league": row.get("_league_name") or "Unknown league",
-            "league_id": row.get("_league_id"),
-            "impact_score": score,
-            "impact_tier": tier,
-            "since": row.get("since"),
-            "updated_at": row.get("updatedAt"),
-            "expected_return": row.get("until"),
-            "games": games_by_team.get(name.casefold(), []),
-            "source": "SportsAPI",
-        })
-    ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
-    result = {
-        "injuries": ranked,
-        "partial": bool(errors),
-        "leagues_checked": league_count,
-        "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
-        "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy."
-    }
-    injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
-    return result
+    async with injury_index_lock:
+        cached = injury_index_cache.get("data")
+        if cached is not None and injury_index_cache.get("expires", 0) > time.time():
+            return cached
+        try:
+            fixtures = await get_today_fixtures()
+        except SportsAPIError as exc:
+            logger.warning("Injury index fixtures unavailable: %s", exc)
+            raise HTTPException(status_code=502, detail=tr(x_ui_language, "fixtures_unavailable"))
+        if not fixtures:
+            empty = {"injuries": [], "partial": False, "leagues_checked": 0, "errors": []}
+            injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": empty})
+            return empty
+        try:
+            rows, league_count, errors = await sports.get_injuries_for_fixtures([
+                {"id": item["id"], "league": {"id": item["league_id"], "name": item["league"]}}
+                for item in fixtures
+            ])
+        except SportsAPIError as exc:
+            logger.warning("Injury index request failed: %s", exc)
+            raise HTTPException(status_code=502, detail=tr(x_ui_language, "injuries_unavailable"))
+    
+        games_by_team = {}
+        for game in fixtures:
+            for team in (game.get("home"), game.get("away")):
+                if team:
+                    games_by_team.setdefault(str(team).casefold(), []).append(game)
+    
+        ranked = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            player = row.get("player") if isinstance(row.get("player"), dict) else {}
+            team = row.get("team") if isinstance(row.get("team"), dict) else {}
+            status = str(row.get("status") or "Unknown")
+            reason = str(row.get("reason") or "")
+            status_key = "".join(char for char in status.casefold() if char.isalnum())
+            # SportsAPI LeagueInjury does not provide player usage/minutes here.
+            # Rank availability severity only; never invent player-value impact.
+            if status_key in {"out", "inactive", "injuredreserve", "suspended"}:
+                score, tier = 90, "high"
+            elif status_key in {"doubtful", "unavailable"}:
+                score, tier = 75, "high"
+            elif status_key in {"questionable", "daytoday", "gametime"}:
+                score, tier = 55, "medium"
+            elif status_key in {"probable", "available"}:
+                score, tier = 20, "low"
+            else:
+                score, tier = 35, "unverified"
+            name = str(team.get("name") or "")
+            ranked.append({
+                "player": player.get("name") or "Unknown player",
+                "team": name or "Unknown team",
+                "status": status,
+                "reason": reason,
+                "league": row.get("_league_name") or "Unknown league",
+                "league_id": row.get("_league_id"),
+                "impact_score": score,
+                "impact_tier": tier,
+                "since": row.get("since"),
+                "updated_at": row.get("updatedAt"),
+                "expected_return": row.get("until"),
+                "games": games_by_team.get(name.casefold(), []),
+                "source": "SportsAPI",
+            })
+        ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
+        result = {
+            "injuries": ranked,
+            "partial": bool(errors),
+            "leagues_checked": league_count,
+            "errors": [{"league_id": int(item[0]), "message": str(item[1])[:180]} for item in errors],
+            "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy."
+        }
+        injury_index_cache.update({"expires": time.time() + CACHE_SECONDS, "data": result})
+        return result
 
 
 @api.get("/api/report/{fixture_id}")
