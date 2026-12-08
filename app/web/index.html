@@ -983,7 +983,9 @@ function renderExpandedMatch(report,fixtureId){
  renderLineupBlock("CONFIRMED LINEUPS",report.lineups);
  renderLineupBlock("PREDICTED LINEUPS",report.predicted_lineups);
  if(report.details_status&&report.details_status!=="ok"&&!report.lineups&&!report.predicted_lineups){
-  const note=document.createElement("div");note.className="match-injury-reason";note.textContent="Flashscore details: "+report.details_status;details.append(note);
+  const note=document.createElement("div");note.className="match-injury-reason";
+  const detailMessages={match_not_found:"Match not found in the saved Flashscore feed.",source_has_no_details:"Flashscore has no lineup or absence details for this match.",partial:"Flashscore returned some match details, but no lineup was available.",unknown:"Flashscore detail availability is unknown."};
+  note.textContent=detailMessages[report.details_status]||("Flashscore details: "+report.details_status);details.append(note);
  }
  if(report.stale){const note=document.createElement("div");note.className="match-injury-reason";note.textContent="Showing saved injury data while the background refresh continues.";details.append(note);}
 }
