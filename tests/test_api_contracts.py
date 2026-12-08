@@ -42,7 +42,7 @@ class ApiContractTests(unittest.TestCase):
         finally:
             app_main.sports = original
         self.assertEqual([item["id"] for item in fixtures], ["1", "2"])
-        self.assertEqual(app_main.fixture_cache["pagination"], {"pages": 2, "complete": False})
+        self.assertEqual(app_main.fixture_cache["pagination"], {"pages": 2, "complete": False, "stale": False})
         self.assertEqual(provider.get_basketball_fixtures.await_count, 1)
 
     def test_forced_fixture_refresh_falls_back_to_last_good_snapshot(self):
