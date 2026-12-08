@@ -815,7 +815,7 @@ function renderInjuries(){
  const rows=allInjuries.filter(item=>(!league||item.league===league)&&(!q||[item.player,item.team,item.league,item.status,item.reason].some(v=>String(v||"").toLowerCase().includes(q))));
  if(!rows.length){
   const meta=window.__injuryMeta||{};const note=document.createElement("div");note.className="status";
-  if(window.__injuryLoading){note.textContent="Collecting injury reports from today's active leagues. Results are not final yet.";}
+  if(allInjuries.length){note.textContent="No injury records match the selected search or league filters.";}else if(window.__injuryLoading){note.textContent="Collecting injury reports from today's active leagues. Results are not final yet.";}
   else if(meta.errors?.length){note.textContent="The provider failed to return complete injury data for "+meta.errors.length+" league(s). No-injury status cannot be confirmed.";}
   else if(!meta.leagues_checked){note.textContent="No active leagues were available to query. Check the fixtures feed; injury coverage is not available yet.";}
   else{note.textContent="The provider returned 0 injury records across "+meta.leagues_checked+" checked leagues. This does NOT confirm that all players are healthy.";}
