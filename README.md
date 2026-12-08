@@ -53,7 +53,9 @@ Invalid limits or an invalid IANA timezone fail at startup rather than causing l
 
 The SportsAPI league injury endpoint supplies player/team references, injury reason, availability status and report dates. It does not provide player usage, minutes or performance value in that response. The dashboard therefore ranks **availability severity**, not a fabricated player-impact model. It marks incomplete fixture or league coverage, and an empty injury report is not evidence that a team is fully healthy.
 
-League injury reports are cached across both the match report and the injury index, preventing duplicate requests within the configured refresh window. Fixture refreshes are single-flight so simultaneous page loads share one provider fetch.
+League injury reports are cached across both the match report and the injury index, preventing duplicate requests within the configured refresh window. Fixture refreshes are single-flight so simultaneous page loads share one provider fetch. The injury index refresh runs in the background; the dashboard polls its loading state instead of holding an HTTP request open while every league is queried. Partial snapshots are retried sooner than complete snapshots, and the previous snapshot remains available if a refresh fails.
+
+The process exposes `/healthz` for liveness and `/readyz` for readiness. Startup does not report ready until the HTTP server and Telegram bot setup have completed; Railway's health check targets `/readyz`.
 
 ## Validation
 
