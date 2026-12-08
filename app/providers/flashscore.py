@@ -370,13 +370,39 @@ class FlashscoreBasketballProvider:
                 rows.extend(self._missing_rows(record))
         return rows
 
+    @classmethod
+    def _normalize_lineups(cls, value) -> dict | None:
+        if isinstance(value, dict):
+            if any(key in value for key in ("home", "away", "homeTeam", "awayTeam", "teams")):
+                teams = value.get("teams") if isinstance(value.get("teams"), dict) else {}
+                return {
+                    "home": value.get("home") or value.get("homeTeam") or teams.get("home"),
+                    "away": value.get("away") or value.get("awayTeam") or teams.get("away"),
+                }
+            return value
+        if isinstance(value, list):
+            grouped = {"home": {"players": []}, "away": {"players": []}}
+            for item in value:
+                if not isinstance(item, dict):
+                    continue
+                side = str(item.get("side") or item.get("teamSide") or "").casefold()
+                if side not in grouped:
+                    team = item.get("team") if isinstance(item.get("team"), dict) else {}
+                    side = str(team.get("side") or "").casefold()
+                if side not in grouped:
+                    continue
+                player = item.get("player") if isinstance(item.get("player"), dict) else item
+                grouped[side]["players"].append(player)
+            return grouped if grouped["home"]["players"] or grouped["away"]["players"] else None
+        return None
+
     async def details_for_fixture(self, fixture: dict) -> dict:
         record = await self.match_record_for_fixture(fixture)
         if not record:
             return {"lineups": None, "predicted_lineups": None, "details_status": "match_not_found"}
         details = record.get("details") if isinstance(record.get("details"), dict) else {}
-        lineups = record.get("lineups") or record.get("lineup") or record.get("confirmedLineups") or details.get("lineups")
-        predicted = record.get("predictedLineups") or record.get("predicted_lineups") or details.get("predictedLineups")
+        lineups = self._normalize_lineups(record.get("lineups") or record.get("lineup") or record.get("confirmedLineups") or details.get("lineups"))
+        predicted = self._normalize_lineups(record.get("predictedLineups") or record.get("predicted_lineups") or details.get("predictedLineups"))
         explicit_status = record.get("detailsStatus") or record.get("details_status")
         if explicit_status:
             details_status = str(explicit_status)
