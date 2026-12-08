@@ -749,37 +749,14 @@ async def build_report(
     if not fixture:
         raise HTTPException(status_code=404, detail=tr(language, "match_not_found"))
 
-    league_id = int(fixture["league_id"])
+    league_id = str(fixture.get("league_id") or "")
     league_name = str(fixture.get("league") or f"League {league_id}")
-    cache_reader = getattr(sports, "get_cached_league_injuries", None)
-    if callable(cache_reader):
-        cached_injuries, cache_fresh = cache_reader(league_id)
-    else:
-        # Keep compatibility with existing report-cache test doubles and
-        # integrations that still expose the legacy report cache contract.
-        legacy = report_cache.get(f"league:{league_id}")
-        cached_injuries = legacy.get("injuries") if isinstance(legacy, dict) else None
-        cache_fresh = bool(legacy and legacy.get("expires", 0) > time.time())
+    # Flashscore is authoritative for the match and its availability report.
+    # Do not query or merge the legacy SportsAPI injury endpoint in this path.
+    cached_injuries = []
+    cache_fresh = True
     loading = False
     refresh_failed = False
-
-    if cached_injuries is None or not cache_fresh:
-        if wait_for_fresh:
-            cached_injuries = await sports.refresh_league_injuries(league_id, league_name)
-            cache_fresh = True
-        elif callable(getattr(sports, "refresh_league_injuries", None)):
-            task = match_injury_refresh_tasks.get(league_id)
-            cooling_down = match_injury_refresh_failures.get(league_id, 0) > time.time()
-            if (task is None or task.done()) and not cooling_down:
-                match_injury_refresh_tasks[league_id] = asyncio.create_task(
-                    _refresh_match_injury_cache(league_id, league_name)
-                )
-                task = match_injury_refresh_tasks[league_id]
-            loading = cached_injuries is None and task is not None and not task.done()
-            refresh_failed = cached_injuries is None and cooling_down
-
-    if cached_injuries is None:
-        cached_injuries = []
 
     flashscore_details = {"lineups": None, "predicted_lineups": None, "details_status": "not_available"}
     try:
