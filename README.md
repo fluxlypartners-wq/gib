@@ -60,3 +60,8 @@ Expired user accounts, their User ID key hashes and related sessions are purged 
 ## Validation
 
 GitHub Actions runs Python compilation, auth/API/config regression tests, frontend JavaScript syntax and duplicate-ID checks, and a Docker image build. Production Railway remains on the existing branch until the complete test suite passes and the release is explicitly approved.
+
+
+## Production release gate
+
+Before the next production deploy, rotate the Telegram bot token in BotFather and replace `TELEGRAM_BOT_TOKEN` in Railway. An earlier production log stream exposed the token in Telegram Bot API request URLs. The new application suppresses transport URL logging and redacts configured secrets, but rotation is still required to invalidate the previously exposed credential.
