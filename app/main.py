@@ -736,56 +736,43 @@ async def build_report(
     cache_key = f"league:{fixture['league_id']}"
 
     cached = report_cache.get(cache_key)
-
-    if (
-        cached
-        and cached["expires"] > time.time()
-    ):
+    stale = False
+    if cached and cached["expires"] > time.time():
         injuries = cached["injuries"]
-
     else:
         try:
             result = await sports.get_injuries_for_fixtures([
-                {
-                    "id": fixture["id"],
-                    "league": {
-                        "id": fixture["league_id"]
-                    },
-                }
+                {"id": fixture["id"], "league": {"id": fixture["league_id"]}}
             ])
+            if not isinstance(result, tuple) or len(result) != 3:
+                raise SportsAPIError("Unexpected injury response contract.")
+            injuries, _league_count, errors = result
+            injuries = injuries if isinstance(injuries, list) else []
+            if errors and not injuries:
+                raise SportsAPIError("Injury provider returned no usable report.")
+            report_cache[cache_key] = {
+                "expires": time.time() + CACHE_SECONDS,
+                "injuries": injuries,
+            }
+        except Exception as exc:
+            if cached and isinstance(cached.get("injuries"), list):
+                logger.warning("Injury report refresh failed; serving cached league report.")
+                injuries = cached["injuries"]
+                stale = True
+            else:
+                logger.warning("Injury report unavailable: %s", exc)
+                raise HTTPException(status_code=502, detail=tr(language, "injuries_unavailable"))
 
-        except SportsAPIError as exc:
-
-            logger.warning(
-                "Injury API error: %s",
-                exc,
-            )
-
-            raise HTTPException(
-                status_code=502,
-                detail=tr(language, "injuries_unavailable"),
-            )
-
-        if not isinstance(result, tuple) or len(result) != 3:
-            raise HTTPException(status_code=502, detail=tr(language, "provider_error"))
-        injuries, _league_count, errors = result
-        if errors and not injuries:
-            raise HTTPException(status_code=502, detail=tr(language, "provider_error"))
-        injuries = injuries if isinstance(injuries, list) else []
-
-        report_cache[cache_key] = {
-            "expires": time.time() + CACHE_SECONDS,
-            "injuries": injuries,
-        }
 
     return {
         "fixture": fixture,
         "injuries": injuries,
+        "stale": stale,
         "text": format_injury_report(
             fixture,
             injuries,
             language,
-        ),
+        ) + ("\\n\\n⚠️ Showing the last cached injury report; live refresh failed." if stale else ""),
         "language": language,
     }
 
