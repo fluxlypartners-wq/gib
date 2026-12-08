@@ -793,12 +793,21 @@ async def build_report(
     elif not cache_fresh:
         report_text += "\n\n⚠️ Showing the last cached injury report while the provider refreshes it."
 
+    report_status = (
+        "loading" if loading else
+        "error" if refresh_failed else
+        "stale" if not cache_fresh else
+        "reported" if match_injuries else
+        "no_report"
+    )
     return {
         "fixture": fixture,
         "injuries": match_injuries,
         "stale": not cache_fresh and not loading,
         "loading": loading,
         "error": refresh_failed,
+        "status": report_status,
+        "checked_league_id": league_id,
         "text": report_text,
         "language": language,
     }
@@ -1053,20 +1062,81 @@ async def _refresh_injury_index_data() -> None:
                     "source": "SportsAPI",
                 })
             ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
+            error_by_league = {
+                int(item[0]): str(item[1])[:180]
+                for item in errors
+                if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
+            }
+            records_by_league = {}
+            for row in rows:
+                if isinstance(row, dict) and row.get("_league_id") is not None:
+                    try:
+                        key = int(row["_league_id"])
+                    except (TypeError, ValueError):
+                        continue
+                    records_by_league[key] = records_by_league.get(key, 0) + 1
+
+            league_names = {}
+            for game in fixtures:
+                try:
+                    league_names[int(game["league_id"])] = str(game.get("league") or f"League {game['league_id']}")
+                except (KeyError, TypeError, ValueError):
+                    continue
+
+            checked_at = int(time.time())
+            league_coverage = []
+            for league_id, league_name in sorted(league_names.items(), key=lambda item: item[1].casefold()):
+                error_message = error_by_league.get(league_id)
+                record_count = records_by_league.get(league_id, 0)
+                if error_message:
+                    lowered = error_message.casefold()
+                    if "monthly api quota" in lowered:
+                        status = "quota_exhausted"
+                    elif "rate limit" in lowered:
+                        status = "rate_limited"
+                    elif "skipped" in lowered:
+                        status = "not_checked"
+                    else:
+                        status = "error"
+                else:
+                    status = "reported" if record_count else "no_report"
+                league_coverage.append({
+                    "league_id": league_id,
+                    "league": league_name,
+                    "status": status,
+                    "records_count": record_count,
+                    "message": error_message,
+                    "checked_at": checked_at,
+                })
+
+            coverage_counts = {
+                status: sum(1 for item in league_coverage if item["status"] == status)
+                for status in ("reported", "no_report", "error", "rate_limited", "quota_exhausted", "not_checked")
+            }
             partial = bool(errors) or not feed_complete
             result = {
                 "injuries": ranked,
                 "partial": partial,
                 "fixture_feed_complete": feed_complete,
-                "leagues_checked": league_count,
+                "leagues_checked": league_count - coverage_counts["not_checked"] - coverage_counts["quota_exhausted"] - coverage_counts["rate_limited"],
+                "league_coverage": league_coverage,
+                "coverage": {
+                    "total": len(league_coverage),
+                    "reported": coverage_counts["reported"],
+                    "no_report": coverage_counts["no_report"],
+                    "errors": coverage_counts["error"],
+                    "rate_limited": coverage_counts["rate_limited"],
+                    "quota_exhausted": coverage_counts["quota_exhausted"],
+                    "not_checked": coverage_counts["not_checked"],
+                },
                 "errors": [
                     {"league_id": int(item[0]), "message": str(item[1])[:180]}
                     for item in errors
                     if isinstance(item, (tuple, list)) and len(item) >= 2 and str(item[0]).isdigit()
                 ],
-                "disclaimer": "Score ranks reported availability severity only. SportsAPI injury rows do not provide player minutes, usage or performance value. Missing reports do not mean a team is fully healthy.",
+                "disclaimer": "Severity ranking reflects reported availability status only, not player importance. A league with no provider report is not confirmed injury-free.",
                 "loading": False,
-                "last_updated": int(time.time()),
+                "last_updated": checked_at,
             }
             cache_ttl = min(CACHE_SECONDS, 60) if partial else CACHE_SECONDS
             injury_index_cache.update({"expires": time.time() + cache_ttl, "data": result})
