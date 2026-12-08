@@ -48,6 +48,23 @@ class ApiContractTests(unittest.TestCase):
                 app_main.verify_telegram_init_data("x" * 8193)
             self.assertEqual(oversized.exception.status_code, 401)
 
+    def test_liveness_and_readiness_endpoints(self):
+        self.assertEqual(asyncio.run(app_main.health()), {"status": "ok"})
+        original_ready = app_main.startup_ready
+        original_server = app_main.web_server
+        try:
+            app_main.startup_ready = False
+            app_main.web_server = None
+            with self.assertRaises(HTTPException) as starting:
+                asyncio.run(app_main.readiness())
+            self.assertEqual(starting.exception.status_code, 503)
+            app_main.startup_ready = True
+            app_main.web_server = SimpleNamespace(started=True)
+            self.assertEqual(asyncio.run(app_main.readiness()), {"status": "ready"})
+        finally:
+            app_main.startup_ready = original_ready
+            app_main.web_server = original_server
+
     def test_normalize_fixture_handles_missing_nested_objects(self):
         fixture = app_main.normalize_fixture({"id": 12, "league": None, "home": "bad", "away": {}, "status": "Postponed"})
         self.assertEqual(fixture["id"], "12")
