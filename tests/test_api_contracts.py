@@ -17,7 +17,6 @@ os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test:token")
 os.environ.setdefault("TELEGRAM_ADMIN_ID", "1")
 os.environ.setdefault("TELEGRAM_CHAT_ID", "-1001234567890")
 os.environ.setdefault("WEBAPP_URL", "https://example.test")
-os.environ.setdefault("SPORTSAPI_API_KEY", "test-key")
 os.environ.setdefault("AUTH_DATABASE_PATH", os.path.join(tempfile.gettempdir(), "sports-intelligence-api-tests.sqlite3"))
 
 from app import main as app_main
@@ -85,7 +84,6 @@ class ApiContractTests(unittest.TestCase):
             with patch.object(app_main.auth, "init", new=AsyncMock()), \
                  patch.object(app_main.flashscore, "init", new=AsyncMock()), \
                  patch.object(app_main.auth, "purge_expired", return_value={"users_deleted": 0, "sessions_deleted": 0}), \
-                 patch.object(app_main.sports, "close", new=AsyncMock()), \
                  patch.object(app_main.uvicorn, "Config", return_value=None), \
                  patch.object(app_main.uvicorn, "Server", FakeServer):
                 await app_main.post_init(application)
@@ -123,28 +121,40 @@ class ApiContractTests(unittest.TestCase):
             {"id": 3, "league": None},
             None,
         ]
-        provider = SimpleNamespace(get_basketball_fixtures=AsyncMock(return_value=(payload, {"pages": 2, "complete": False})))
-        original = app_main.sports
-        app_main.sports = provider
+        normalized = [
+            {"id": "2", "league_id": "20", "league": "Z League", "home": "Home Z", "away": "Away Z", "start_time": "20:00"},
+            {"id": "1", "league_id": "10", "league": "A League", "home": "Home A", "away": "Away A", "start_time": "19:00"},
+        ]
+        provider = SimpleNamespace(
+            enabled=True,
+            get_fixtures=AsyncMock(return_value=normalized),
+            get_snapshot=AsyncMock(return_value=([], {"stale": False, "fetched_at": "2026-12-08T00:00:00Z"})),
+        )
+        original = app_main.flashscore
+        app_main.flashscore = provider
         try:
             fixtures = asyncio.run(app_main.get_today_fixtures())
         finally:
-            app_main.sports = original
+            app_main.flashscore = original
         self.assertEqual([item["id"] for item in fixtures], ["1", "2"])
-        self.assertEqual(app_main.fixture_cache["pagination"], {"pages": 2, "complete": False, "stale": False})
-        self.assertEqual(provider.get_basketball_fixtures.await_count, 1)
+        self.assertEqual(app_main.fixture_cache["pagination"]["source"], "Flashscore")
+        self.assertTrue(app_main.fixture_cache["pagination"]["complete"])
+        self.assertEqual(provider.get_fixtures.await_count, 1)
 
     def test_forced_fixture_refresh_falls_back_to_last_good_snapshot(self):
-        from app.providers.sportsapi import SportsAPIError
         cached = [{"id": "cached", "league_id": "1", "league": "NBA", "home": "H", "away": "A", "start_time": None, "status": "Scheduled"}]
         app_main.fixture_cache.update({"data": cached, "expires": 0, "pagination": {"pages": 1, "complete": True, "stale": False}})
-        provider = SimpleNamespace(get_basketball_fixtures=AsyncMock(side_effect=SportsAPIError("provider unavailable")))
-        original = app_main.sports
-        app_main.sports = provider
+        provider = SimpleNamespace(
+            enabled=True,
+            get_fixtures=AsyncMock(side_effect=RuntimeError("provider unavailable")),
+            get_snapshot=AsyncMock(return_value=([], {"stale": True})),
+        )
+        original = app_main.flashscore
+        app_main.flashscore = provider
         try:
             result = asyncio.run(app_main.get_today_fixtures(force_refresh=True))
         finally:
-            app_main.sports = original
+            app_main.flashscore = original
         self.assertEqual(result, cached)
         self.assertTrue(app_main.fixture_cache["pagination"]["stale"])
 
@@ -156,7 +166,6 @@ class ApiContractTests(unittest.TestCase):
         ]
         original_require = app_main.require_member
         original_fixtures = app_main.get_today_fixtures
-        original_sports = app_main.sports
         original_flashscore = app_main.flashscore
         async def fake_fixtures():
             return fixtures
@@ -178,7 +187,6 @@ class ApiContractTests(unittest.TestCase):
         finally:
             app_main.require_member = original_require
             app_main.get_today_fixtures = original_fixtures
-            app_main.sports = original_sports
             app_main.flashscore = original_flashscore
             app_main.injury_index_task = None
         self.assertEqual([item["player"] for item in result["injuries"]], ["Out Player", "Questionable Player"], msg=f"Unexpected injury-index result: {result!r}")
@@ -198,7 +206,6 @@ class ApiContractTests(unittest.TestCase):
         ]
         original_require = app_main.require_member
         original_fixtures = app_main.get_today_fixtures
-        original_sports = app_main.sports
         original_flashscore = app_main.flashscore
         async def fake_fixtures():
             return fixtures
