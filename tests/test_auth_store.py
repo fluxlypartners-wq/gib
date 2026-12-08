@@ -73,6 +73,16 @@ class GeneratedAccountTests(unittest.TestCase):
         token2 = self.store.login(legacy["username"], "legacy-password")
         self.assertIsNotNone(self.store.authenticate(token2))
 
+    def test_reserved_baseball_owner_survives_expiry_cleanup(self):
+        salt = b"0123456789abcdef"
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("INSERT INTO users (username,password_salt,password_hash,activation_hash,duration_days,created_at,expires_at,protected) VALUES (?,?,?,?,?,?,?,0)", ("baseball", salt.hex(), self.store._hash_password("owner-password", salt), None, 3650, 1, 1))
+        asyncio.run(self.store.init())
+        with sqlite3.connect(self.db_path) as db:
+            row = db.execute("SELECT protected, expires_at, view_matches_permanent FROM users WHERE username = 'baseball'").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row, (1, None, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
