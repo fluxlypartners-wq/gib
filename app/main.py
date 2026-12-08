@@ -555,7 +555,9 @@ def normalize_fixture(fixture: dict) -> dict:
         "league_id": str(league.get("id") or ""),
         "league": str(league.get("name") or "Unknown league"),
         "home": str(home.get("name") or "Home"),
+        "home_id": str(home.get("id") or ""),
         "away": str(away.get("name") or "Away"),
+        "away_id": str(away.get("id") or ""),
         "start_time": str(fixture.get("startTime")) if fixture.get("startTime") is not None else None,
         "status": str(status),
     }
@@ -767,15 +769,26 @@ async def build_report(
     if cached_injuries is None:
         cached_injuries = []
 
-    participating_teams = {
-        str(fixture.get("home") or "").casefold(),
-        str(fixture.get("away") or "").casefold(),
+    participating_team_names = {
+        str(fixture.get("home") or "").strip().casefold(),
+        str(fixture.get("away") or "").strip().casefold(),
     }
-    match_injuries = [
-        row for row in cached_injuries
-        if isinstance(row, dict)
-        and str((row.get("team") or {}).get("name") if isinstance(row.get("team"), dict) else "").casefold() in participating_teams
-    ]
+    participating_team_ids = {
+        str(fixture.get(key) or "").strip()
+        for key in ("home_id", "away_id")
+        if fixture.get(key)
+    }
+    match_injuries = []
+    for row in cached_injuries:
+        if not isinstance(row, dict):
+            continue
+        team = row.get("team") if isinstance(row.get("team"), dict) else {}
+        team_id = str(team.get("id") or "").strip()
+        team_name = str(team.get("name") or "").strip().casefold()
+        if (team_id and team_id in participating_team_ids) or (
+            not team_id and team_name in participating_team_names
+        ):
+            match_injuries.append(row)
 
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
