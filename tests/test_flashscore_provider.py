@@ -27,6 +27,27 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
         self.assertEqual(rows[0]["_source"], "Flashscore")
         self.assertEqual(rows[1]["team"]["name"], "Away Club")
 
+
+    def test_native_flashscore_fixture_normalization_uses_match_id(self):
+        record = {
+            "sport": "basketball",
+            "matchId": "flash-123",
+            "localDate": "2026-12-08",
+            "localStartTime": "19:30",
+            "status": "scheduled",
+            "competition": {"id": "euro-1", "name": "EuroLeague"},
+            "homeTeam": {"id": "h1", "name": "Home Club"},
+            "awayTeam": {"id": "a1", "name": "Away Club"},
+            "lineups": {"home": {"players": [{"name": "H1"}]}},
+        }
+        fixture = FlashscoreBasketballProvider.normalize_fixture(record)
+        self.assertEqual(fixture["id"], "flash-123")
+        self.assertEqual(fixture["league_id"], "euro-1")
+        self.assertEqual(fixture["home"], "Home Club")
+        self.assertEqual(fixture["away"], "Away Club")
+        self.assertEqual(fixture["start_time"], "19:30")
+        self.assertEqual(fixture["source"], "Flashscore")
+
     def test_snapshot_persists_across_provider_instances(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "injuries.sqlite3")
