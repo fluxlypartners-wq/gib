@@ -178,6 +178,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="panel">
    <div class="section-title" data-i18n="fixtures">Basketball Fixtures</div>
    <div class="metric-row" id="overviewMetrics"><div class="metric"><strong id="metricGames">—</strong><span>GAMES TODAY</span></div><div class="metric"><strong id="metricLeagues">—</strong><span>LEAGUES</span></div><div class="metric"><strong id="metricInjuries">—</strong><span>REPORTED INJURIES</span></div></div>
+   <div class="status" id="coverageStatus" aria-live="polite"></div>
    <div class="intel-tabs"><button id="matchesTab" class="intel-tab active" type="button">MATCHES</button><button id="injuriesTab" class="intel-tab" type="button">INJURY IMPACT</button></div>
    <div id="matchesView">
     <div class="filters"><input id="gameSearch" type="search" placeholder="Search team or match…"><select id="leagueFilter"><option value="">All leagues</option></select></div>
@@ -785,6 +786,8 @@ async function loadGames(){
   if(leagues.some(([id])=>id===previous))select.value=previous;
   document.getElementById("metricGames").textContent=allGames.length;
   document.getElementById("metricLeagues").textContent=leagues.length;
+  const coverage=data.pagination||{};
+  document.getElementById("coverageStatus").textContent=coverage.complete===false?"Partial fixture feed — "+(coverage.pages||0)+" page(s) loaded. Some matches may be missing.":"Fixture feed complete.";
   renderGames();
  }catch(error){gamesList.textContent=error.message;}
 }
@@ -798,7 +801,7 @@ async function loadInjuries(){
   const leagues=[...new Set(allInjuries.map(item=>item.league).filter(Boolean))].sort();
   select.replaceChildren(new Option("All leagues",""));leagues.forEach(name=>select.add(new Option(name,name)));if(leagues.includes(previous))select.value=previous;
   renderInjuries();
-  if(data.partial){const note=document.createElement("div");note.className="status";note.textContent="Partial provider coverage: some league requests failed.";list.prepend(note);}
+  if(data.partial){const note=document.createElement("div");note.className="status";note.textContent="Partial coverage: the fixture feed or one or more league injury reports were incomplete.";list.prepend(note);}
  }catch(error){list.textContent=error.message;}
 }
 
