@@ -309,6 +309,7 @@ telegram_app = None
 web_server = None
 web_task = None
 startup_ready = False
+expiry_cleanup_task: asyncio.Task | None = None
 
 
 # --------------------------------------------------
@@ -1369,11 +1370,27 @@ async def myid_command(
 # START WEB SERVER
 # --------------------------------------------------
 
+async def expiry_cleanup_loop():
+    while True:
+        try:
+            result = await asyncio.to_thread(auth.purge_expired)
+            if result["users_deleted"] or result["sessions_deleted"]:
+                logger.info(
+                    "Expired credentials purged: %s accounts, %s sessions.",
+                    result["users_deleted"],
+                    result["sessions_deleted"],
+                )
+        except Exception:
+            logger.exception("Periodic account-expiry cleanup failed.")
+        await asyncio.sleep(60)
+
+
 async def post_init(application: Application):
 
-    global web_server, web_task, startup_ready
+    global web_server, web_task, startup_ready, expiry_cleanup_task
 
     await auth.init()
+    expiry_cleanup_task = asyncio.create_task(expiry_cleanup_loop())
 
     config = uvicorn.Config(
         api,
@@ -1415,8 +1432,16 @@ async def post_init(application: Application):
 
 async def post_shutdown(application: Application):
 
-    global web_server, web_task, startup_ready, injury_index_task
+    global web_server, web_task, startup_ready, injury_index_task, expiry_cleanup_task
     startup_ready = False
+
+    if expiry_cleanup_task is not None and not expiry_cleanup_task.done():
+        expiry_cleanup_task.cancel()
+        try:
+            await expiry_cleanup_task
+        except asyncio.CancelledError:
+            pass
+        expiry_cleanup_task = None
 
     if injury_index_task is not None and not injury_index_task.done():
         injury_index_task.cancel()
