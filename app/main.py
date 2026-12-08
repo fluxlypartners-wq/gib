@@ -777,7 +777,7 @@ async def build_report(
             "Injury data is being collected in the background. This page will update automatically."
         )
     elif not cache_fresh:
-        report_text += "\n\n⚠️ Showing the last saved injury data while the provider refreshes it."
+        report_text += "\n\n⚠️ Showing the last cached injury report while the provider refreshes it."
 
     return {
         "fixture": fixture,
