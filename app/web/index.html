@@ -808,6 +808,11 @@ async function loadGames(forceRefresh=false){
   const coverage=data.pagination||{};
   document.getElementById("coverageStatus").textContent=coverage.stale?"Live refresh failed — showing the last cached fixture snapshot.":coverage.complete===false?"Partial fixture feed — "+(coverage.pages||0)+" page(s) loaded. Some matches may be missing.":"Fixture feed complete.";
   renderGames();
+  if(location.hash.startsWith("#match/")&&!selectedFixture){
+   const matchId=decodeURIComponent(location.hash.slice(7));
+   const deepLinkedGame=allGames.find(item=>String(item.id)===matchId);
+   if(deepLinkedGame)selectGame(deepLinkedGame,false);
+  }
  }catch(error){gamesList.textContent=error.message;}
 }
 
@@ -879,7 +884,7 @@ document.getElementById("injuryLeagueFilter").addEventListener("change",renderIn
 // SELECT MATCH
 // ==================================================
 
-async function selectGame(game){
+async function selectGame(game,pushHistory=true){
  selectedFixture=game;
  matchReportLoadedFor=String(game.id);
  if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
@@ -892,7 +897,7 @@ async function selectGame(game){
  publishMessage.textContent="";
  publishMessage.classList.remove("success");
  publishButton.classList.toggle("hidden",!isAdmin);
- history.pushState({matchId:String(game.id)},"","#match/"+encodeURIComponent(game.id));
+ if(pushHistory)history.pushState({matchId:String(game.id)},"","#match/"+encodeURIComponent(game.id));
  await loadSelectedMatchReport(game.id);
 }
 function returnToMatches(){
@@ -903,7 +908,13 @@ function returnToMatches(){
 }
 document.getElementById("backToMatchesButton").addEventListener("click",returnToMatches);
 window.addEventListener("popstate",()=>{
- if(!location.hash.startsWith("#match/")&&selectedFixture) {
+ if(location.hash.startsWith("#match/")){
+  const matchId=decodeURIComponent(location.hash.slice(7));
+  const game=allGames.find(item=>String(item.id)===matchId);
+  if(game&&(!selectedFixture||String(selectedFixture.id)!==matchId))selectGame(game,false);
+  return;
+ }
+ if(selectedFixture) {
   if(matchReportPollTimer){clearTimeout(matchReportPollTimer);matchReportPollTimer=null;}
   selectedFixture=null;matchReportLoadedFor=null;
   reportPanel.classList.add("hidden");dashboardPage.classList.remove("hidden");
