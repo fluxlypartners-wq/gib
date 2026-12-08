@@ -45,6 +45,15 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
                 self.assertEqual(meta["count"], 1)
             asyncio.run(scenario())
 
+    def test_actor_input_matches_apify_schema(self):
+        provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
+        actor_input = provider._build_actor_input()
+        self.assertEqual(actor_input["sports"], ["basketball"])
+        self.assertEqual(actor_input["days"], ["0", "1"])
+        self.assertTrue(all(isinstance(day, str) for day in actor_input["days"]))
+        self.assertTrue(actor_input["includeLineups"])
+        self.assertTrue(actor_input["includeMissingPlayers"])
+
     def test_disabled_without_apify_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
         self.assertFalse(provider.enabled)
