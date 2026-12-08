@@ -973,6 +973,7 @@ async def injuries(
                 "impact_tier": tier,
                 "since": row.get("since"),
                 "updated_at": row.get("updatedAt"),
+                "reported_at": row.get("reportedAt"),
                 "expected_return": row.get("until"),
                 "games": games_by_team.get(name.casefold(), []),
                 "source": "SportsAPI",
