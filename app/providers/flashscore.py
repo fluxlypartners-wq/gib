@@ -288,8 +288,71 @@ class FlashscoreBasketballProvider:
         away = cls._team_name(cls._team(record, "away")).casefold()
         return home, away
 
+    @staticmethod
+    def _value_name(value, *keys) -> str:
+        if isinstance(value, dict):
+            for key in keys:
+                candidate = value.get(key)
+                if candidate is not None and str(candidate).strip():
+                    return str(candidate).strip()
+            return ""
+        return str(value or "").strip()
+
+    @classmethod
+    def normalize_fixture(cls, record: dict) -> dict | None:
+        if not isinstance(record, dict):
+            return None
+        home = cls._team(record, "home")
+        away = cls._team(record, "away")
+        home_name = cls._team_name(home)
+        away_name = cls._team_name(away)
+        if not home_name or not away_name:
+            return None
+        competition = record.get("competition") or record.get("league") or record.get("tournament") or {}
+        league_name = cls._value_name(competition, "name", "title", "fullName") or "Unknown league"
+        league_id = (
+            record.get("competitionId") or record.get("leagueId")
+            or (competition.get("id") if isinstance(competition, dict) else None)
+            or cls._normalize_team_name(league_name)
+        )
+        match_id = record.get("matchId") or record.get("id") or record.get("eventId")
+        if not match_id:
+            return None
+        start_time = record.get("localStartTime") or record.get("startTime") or record.get("startTimeUTC") or record.get("startTimestamp") or record.get("startDate")
+        status = record.get("status") or record.get("matchStatus") or "Scheduled"
+        if isinstance(status, dict):
+            status = status.get("name") or status.get("description") or "Scheduled"
+        return {
+            "id": str(match_id), "league_id": str(league_id), "league": league_name,
+            "home": home_name, "home_id": str(home.get("id") or ""),
+            "away": away_name, "away_id": str(away.get("id") or ""),
+            "start_time": str(start_time) if start_time is not None else None,
+            "status": str(status), "source": "Flashscore",
+            "flashscore_match_id": str(match_id),
+            "local_date": record.get("localDate") or record.get("date") or record.get("startDate"),
+        }
+
+    async def get_fixtures(self, local_date: str | None = None) -> list[dict]:
+        records, _meta = await self.get_snapshot()
+        fixtures = []
+        for record in records:
+            fixture = self.normalize_fixture(record)
+            if fixture is None:
+                continue
+            if local_date and fixture.get("local_date") and str(fixture["local_date"]) != local_date:
+                continue
+            fixtures.append(fixture)
+        fixtures.sort(key=lambda item: (item["league"].casefold(), item.get("start_time") or ""))
+        return fixtures
+
     async def match_record_for_fixture(self, fixture: dict) -> dict | None:
         records, _meta = await self.get_snapshot()
+        target_id = str(fixture.get("flashscore_match_id") or fixture.get("id") or "")
+        if target_id:
+            for record in records:
+                record_id = str(record.get("matchId") or record.get("id") or record.get("eventId") or "")
+                if record_id and record_id == target_id:
+                    return record
         for record in records:
             if self._same_match(fixture, record):
                 return record
@@ -306,12 +369,20 @@ class FlashscoreBasketballProvider:
     async def details_for_fixture(self, fixture: dict) -> dict:
         record = await self.match_record_for_fixture(fixture)
         if not record:
-            return {"lineups": None, "predicted_lineups": None, "details_status": "not_available"}
+            return {"lineups": None, "predicted_lineups": None, "details_status": "match_not_found"}
+        lineups = record.get("lineups") or record.get("lineup")
+        predicted = record.get("predictedLineups") or record.get("predicted_lineups")
+        explicit_status = record.get("detailsStatus") or record.get("details_status")
+        if explicit_status:
+            details_status = str(explicit_status)
+        elif lineups or predicted or record.get("missingPlayers") or record.get("injuries"):
+            details_status = "ok"
+        else:
+            details_status = "source_has_no_details"
         return {
-            "lineups": record.get("lineups"),
-            "predicted_lineups": record.get("predictedLineups"),
-            "details_status": str(record.get("detailsStatus") or "unknown"),
-            "flashscore_match_id": record.get("matchId"),
+            "lineups": lineups, "predicted_lineups": predicted,
+            "details_status": details_status,
+            "flashscore_match_id": record.get("matchId") or record.get("id") or record.get("eventId"),
         }
 
     async def status(self) -> dict:
