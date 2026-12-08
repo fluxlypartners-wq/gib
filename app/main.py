@@ -58,8 +58,8 @@ for _noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
 
 settings = load_settings()
 
-auth = AuthStore(settings.auth_database_path)
-sports = SportsAPI(settings.sportsapi_api_key)
+auth = AuthStore(settings.auth_database_path, settings.session_days)
+sports = SportsAPI(settings.sportsapi_api_key, concurrency=settings.request_concurrency)
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -296,7 +296,7 @@ report_cache = {}
 injury_index_cache = {"expires": 0, "data": None}
 injury_index_lock = asyncio.Lock()
 
-CACHE_SECONDS = 300
+CACHE_SECONDS = settings.poll_minutes * 60
 
 
 # --------------------------------------------------
@@ -540,7 +540,7 @@ async def get_today_fixtures() -> list[dict]:
             result = await sports.get_basketball_fixtures(
                 local_date=local_date,
                 timezone_name=settings.timezone,
-                max_pages=3,
+                max_pages=settings.max_fixture_pages,
             )
             if not isinstance(result, tuple) or len(result) != 2:
                 raise SportsAPIError("Unexpected fixtures response contract.")
