@@ -293,6 +293,8 @@ button:disabled {opacity:.5;cursor:not-allowed}
             <div class="credential-label" data-i18n="usernameUpper">USERNAME</div>
             <div class="credential-value" id="resetUsername"></div>
         </div>
+        <div class="credential-row" id="resetAccountIdRow" style="display:none"><div class="credential-label">ACCOUNT ID</div><div class="credential-value" id="resetAccountId"></div></div>
+        <div class="credential-row" id="resetKeyRow" style="display:none"><div class="credential-label">NEW USER ID KEY</div><div class="credential-value" id="resetKey"></div></div>
 
         <div class="credential-row">
             <div class="credential-label" data-i18n="newPassword">NEW PASSWORD</div>
@@ -1179,6 +1181,10 @@ async function resetUserPassword(username) {
 
         document.getElementById("resetUsername").textContent = resetAccount.username;
         document.getElementById("resetPassword").textContent = resetAccount.password;
+        document.getElementById("resetAccountIdRow").style.display = resetAccount.account_id ? "block" : "none";
+        document.getElementById("resetAccountId").textContent = resetAccount.account_id || "";
+        document.getElementById("resetKeyRow").style.display = resetAccount.user_id_key ? "block" : "none";
+        document.getElementById("resetKey").textContent = resetAccount.user_id_key || "";
 
         const codeRow = document.getElementById("resetCodeRow");
 
@@ -1271,8 +1277,11 @@ function copyResetCredentials() {
     if (!resetAccount) return;
 
     let text =
+        (resetAccount.account_id ? "Account ID: " + resetAccount.account_id + "\n" : "") +
         "Username: " + resetAccount.username +
         "\nPassword: " + resetAccount.password;
+
+    if (resetAccount.user_id_key) text += "\nUser ID key: " + resetAccount.user_id_key;
 
     if (resetAccount.activation_code) {
         text += "\nActivation code: " + resetAccount.activation_code;
