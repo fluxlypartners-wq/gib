@@ -34,6 +34,7 @@ import uvicorn
 from app.auth_store import AuthStore
 from app.config import load_settings
 from app.providers.flashscore import FlashscoreBasketballProvider
+from app.providers.injury_sources import BasketballInjurySources
 
 
 # --------------------------------------------------
@@ -88,6 +89,7 @@ TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
 flashscore = FlashscoreBasketballProvider(settings.apify_api_token, str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
+injury_sources = BasketballInjurySources(str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -852,6 +854,14 @@ async def admin_session(
     }
 
 
+@api.get("/api/admin/injury-sources")
+async def admin_injury_sources(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    return await injury_sources.status()
+
+
 # --------------------------------------------------
 # MEMBER LOGIN
 # --------------------------------------------------
@@ -1450,12 +1460,34 @@ async def flashscore_refresh_job(context: ContextTypes.DEFAULT_TYPE):
         logger.exception("Scheduled Flashscore basketball refresh failed; cached cloud snapshot remains available.")
 
 
+async def injury_sources_refresh_job(context: ContextTypes.DEFAULT_TYPE):
+    try:
+        result = await injury_sources.refresh()
+        logger.info(
+            "Basketball injury-source refresh complete: %s stored article records across %s sources.",
+            result.get("articles_stored", 0), len(result.get("sources", [])),
+        )
+    except Exception:
+        logger.exception("Basketball injury-source refresh failed.")
+
+
 async def post_init(application: Application):
 
     global web_server, web_task, startup_ready, expiry_cleanup_task
 
     await auth.init()
     await flashscore.init()
+    await injury_sources.init()
+    if application.job_queue is not None:
+        application.job_queue.run_repeating(
+            injury_sources_refresh_job,
+            interval=12 * 60 * 60,
+            first=45,
+            name="basketball-injury-web-sources-every-12-hours",
+        )
+        logger.info("Basketball injury web sources scheduled every 12 hours (5 independent sources).")
+    else:
+        logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
         if application.job_queue is None:
             logger.error("Flashscore scheduler unavailable: install python-telegram-bot[job-queue].")
