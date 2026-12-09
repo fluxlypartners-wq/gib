@@ -171,16 +171,16 @@ class BasketballInjurySources:
             except Exception:
                 continue
 
-        try:
-            response = await self._get(client, root)
-            page = _Page()
-            page.feed(response.text)
-            for href in page.links:
-                url = self._clean_url(root, href)
-                if url and ARTICLE_PATH.search(urlparse(url).path):
-                    candidates.append(url)
-        except Exception:
-            pass
+        # The homepage is the minimum health check for this source. If it
+        # cannot be reached, surface a source error instead of reporting a
+        # successful zero-result crawl.
+        response = await self._get(client, root)
+        page = _Page()
+        page.feed(response.text)
+        for href in page.links:
+            url = self._clean_url(root, href)
+            if url and ARTICLE_PATH.search(urlparse(url).path):
+                candidates.append(url)
 
         unique = []
         seen = set()
