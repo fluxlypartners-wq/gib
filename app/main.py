@@ -1482,11 +1482,11 @@ async def post_init(application: Application):
     if job_queue is not None:
         job_queue.run_repeating(
             injury_sources_refresh_job,
-            interval=12 * 60 * 60,
+            interval=15 * 60,
             first=45,
-            name="basketball-injury-web-sources-every-12-hours",
+            name="basketball-injury-web-sources-every-15-minutes",
         )
-        logger.info("Basketball injury web sources scheduled every 12 hours (5 independent sources).")
+        logger.info("Basketball injury web sources scheduled every 15 minutes (5 independent sources).")
     else:
         logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
