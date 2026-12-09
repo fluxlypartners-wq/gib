@@ -1478,8 +1478,9 @@ async def post_init(application: Application):
     await auth.init()
     await flashscore.init()
     await injury_sources.init()
-    if application.job_queue is not None:
-        application.job_queue.run_repeating(
+    job_queue = getattr(application, "job_queue", None)
+    if job_queue is not None:
+        job_queue.run_repeating(
             injury_sources_refresh_job,
             interval=12 * 60 * 60,
             first=45,
@@ -1489,10 +1490,10 @@ async def post_init(application: Application):
     else:
         logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
-        if application.job_queue is None:
+        if job_queue is None:
             logger.error("Flashscore scheduler unavailable: install python-telegram-bot[job-queue].")
         else:
-            application.job_queue.run_repeating(
+            job_queue.run_repeating(
                 flashscore_refresh_job,
                 interval=4 * 60 * 60,
                 first=5,
