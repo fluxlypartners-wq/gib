@@ -1,0 +1,301 @@
+import asyncio
+import hashlib
+import logging
+import re
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlparse, urldefrag
+
+import aiosqlite
+import httpx
+
+logger = logging.getLogger("sports-intelligence.injury-sources")
+
+SOURCES = {
+    "proballers": "https://www.proballers.com/",
+    "realgm": "https://basketball.realgm.com/",
+    "basketnews": "https://basketnews.com/",
+    "basketballsphere": "https://basketballsphere.com/",
+    "dailyil": "https://dailyil.com/",
+}
+BASKETBALL = re.compile(
+    r"\b(basketball|nba|wnba|euroleague|eurocup|ncaa|fiba|acb|liga endesa|nbl|cba|basket|hoops)\b",
+    re.I,
+)
+INJURY = re.compile(
+    r"\b(injur(?:y|ies|ed)|ruled out|will miss|misses|questionable|doubtful|day.to.day|"
+    r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|"
+    r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
+    re.I,
+)
+ARTICLE_PATH = re.compile(r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague)", re.I)
+MAX_URLS = 80
+MAX_ARTICLES_PER_SOURCE = 15
+USER_AGENT = "SportsIntelligenceInjuryResearch/1.0 (+https://gib-production.up.railway.app)"
+
+
+class _Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = []
+        self.text = []
+        self.links = []
+        self.meta = {}
+        self.in_title = False
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "title":
+            self.in_title = True
+        if tag in {"script", "style", "noscript", "svg"}:
+            self.skip_depth += 1
+        if tag == "meta":
+            key = (attrs.get("property") or attrs.get("name") or "").casefold()
+            if key and attrs.get("content"):
+                self.meta[key] = attrs["content"].strip()
+        if tag == "a" and attrs.get("href"):
+            self.links.append(attrs["href"])
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        if tag in {"script", "style", "noscript", "svg"} and self.skip_depth:
+            self.skip_depth -= 1
+
+    def handle_data(self, data):
+        value = " ".join((data or "").split())
+        if not value:
+            return
+        if self.in_title:
+            self.title.append(value)
+        if not self.skip_depth:
+            self.text.append(value)
+
+
+class BasketballInjurySources:
+    """Independent, persistent discovery of basketball injury-related web articles."""
+
+    def __init__(self, database_path: str):
+        self.database_path = database_path
+        self._lock = asyncio.Lock()
+        self._status = {
+            name: {
+                "source": name, "root_url": root, "enabled": True,
+                "last_attempt_at": None, "last_success_at": None,
+                "discovered_urls": 0, "pages_checked": 0,
+                "basketball_pages": 0, "injury_articles": 0, "error": None,
+            }
+            for name, root in SOURCES.items()
+        }
+
+    async def init(self):
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            await db.execute("PRAGMA journal_mode=WAL")
+            await db.execute("PRAGMA busy_timeout=30000")
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS injury_source_articles (
+                    url_hash TEXT PRIMARY KEY, source TEXT NOT NULL, url TEXT NOT NULL,
+                    title TEXT NOT NULL, description TEXT NOT NULL, published_at TEXT,
+                    fetched_at TEXT NOT NULL, content_text TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_injury_source_articles_source
+                ON injury_source_articles(source, fetched_at)
+            """)
+            await db.commit()
+
+    @staticmethod
+    def _same_host(url: str, root: str) -> bool:
+        a = urlparse(url).netloc.casefold().removeprefix("www.")
+        b = urlparse(root).netloc.casefold().removeprefix("www.")
+        return bool(a and a == b)
+
+    @classmethod
+    def _clean_url(cls, base: str, href: str) -> str | None:
+        if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
+            return None
+        url = urldefrag(urljoin(base, href))[0]
+        if urlparse(url).scheme not in {"http", "https"} or not cls._same_host(url, base):
+            return None
+        if urlparse(url).path.casefold().endswith((".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf", ".zip")):
+            return None
+        return url
+
+    async def _get(self, client: httpx.AsyncClient, url: str) -> httpx.Response:
+        response = await client.get(url, headers={"User-Agent": USER_AGENT})
+        response.raise_for_status()
+        return response
+
+    async def _discover(self, client: httpx.AsyncClient, root: str) -> list[str]:
+        root = root.rstrip("/") + "/"
+        sitemap_urls = [urljoin(root, "sitemap.xml"), urljoin(root, "sitemap_index.xml")]
+        try:
+            robots = await self._get(client, urljoin(root, "robots.txt"))
+            sitemap_urls.extend(
+                line.split(":", 1)[1].strip()
+                for line in robots.text.splitlines()
+                if line.casefold().startswith("sitemap:")
+            )
+        except Exception:
+            pass
+
+        candidates = [root]
+        seen_sitemaps = set()
+        for sitemap in sitemap_urls:
+            if sitemap in seen_sitemaps or len(seen_sitemaps) >= 12:
+                continue
+            seen_sitemaps.add(sitemap)
+            try:
+                response = await self._get(client, sitemap)
+                locs = re.findall(r"<loc[^>]*>\s*(.*?)\s*</loc>", response.text, re.I | re.S)
+                for loc in locs[:MAX_URLS]:
+                    loc = loc.replace("&amp;", "&").strip()
+                    if not self._same_host(loc, root):
+                        continue
+                    if urlparse(loc).path.casefold().endswith(".xml"):
+                        if loc in seen_sitemaps or len(seen_sitemaps) >= 12:
+                            continue
+                        seen_sitemaps.add(loc)
+                        try:
+                            child = await self._get(client, loc)
+                            child_locs = re.findall(r"<loc[^>]*>\s*(.*?)\s*</loc>", child.text, re.I | re.S)
+                            candidates.extend(x.replace("&amp;", "&").strip() for x in child_locs[:MAX_URLS])
+                        except Exception:
+                            continue
+                    else:
+                        candidates.append(loc)
+            except Exception:
+                continue
+
+        try:
+            response = await self._get(client, root)
+            page = _Page()
+            page.feed(response.text)
+            for href in page.links:
+                url = self._clean_url(root, href)
+                if url and ARTICLE_PATH.search(urlparse(url).path):
+                    candidates.append(url)
+        except Exception:
+            pass
+
+        unique = []
+        seen = set()
+        for item in candidates:
+            url = self._clean_url(root, item)
+            if url and url not in seen:
+                seen.add(url)
+                unique.append(url)
+        unique.sort(key=lambda x: (0 if ARTICLE_PATH.search(urlparse(x).path) else 1, len(x)))
+        return unique[:MAX_URLS]
+
+    @staticmethod
+    def _parse(url: str, html: str) -> dict:
+        page = _Page()
+        page.feed(html)
+        title = page.meta.get("og:title") or page.meta.get("twitter:title") or " ".join(page.title)
+        description = (
+            page.meta.get("og:description") or page.meta.get("description")
+            or page.meta.get("twitter:description") or ""
+        )
+        published = (
+            page.meta.get("article:published_time") or page.meta.get("datepublished")
+            or page.meta.get("date") or page.meta.get("pubdate")
+        )
+        return {
+            "url": url, "title": title[:500].strip(),
+            "description": description[:1500].strip(),
+            "published_at": published[:80] if published else None,
+            "content_text": " ".join(page.text)[:20000],
+        }
+
+    async def _scrape_one(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
+        status = self._status[name]
+        status.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "discovered_urls": 0, "pages_checked": 0,
+            "basketball_pages": 0, "injury_articles": 0, "error": None,
+        })
+        try:
+            urls = await self._discover(client, root)
+            status["discovered_urls"] = len(urls)
+            now = datetime.now(timezone.utc).isoformat()
+            articles = []
+            for url in urls:
+                if url.rstrip("/") == root.rstrip("/"):
+                    continue
+                try:
+                    response = await self._get(client, url)
+                    status["pages_checked"] += 1
+                    page = self._parse(url, response.text)
+                    sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
+                    has_basketball = bool(BASKETBALL.search(sample))
+                    has_injury = bool(INJURY.search(sample))
+                    if has_basketball:
+                        status["basketball_pages"] += 1
+                    if has_basketball and has_injury:
+                        status["injury_articles"] += 1
+                        articles.append(page)
+                except Exception as exc:
+                    logger.debug("Injury page fetch failed (%s): %s", name, str(exc)[:160])
+                await asyncio.sleep(0.35)
+                if status["injury_articles"] >= MAX_ARTICLES_PER_SOURCE:
+                    break
+
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                await db.execute("PRAGMA busy_timeout=30000")
+                for article in articles:
+                    digest = hashlib.sha256(article["url"].encode("utf-8")).hexdigest()
+                    await db.execute("""
+                        INSERT INTO injury_source_articles
+                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(url_hash) DO UPDATE SET
+                            title=excluded.title, description=excluded.description,
+                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                    """, (
+                        digest, name, article["url"], article["title"], article["description"],
+                        article["published_at"], now, article["content_text"],
+                    ))
+                await db.commit()
+            status["last_success_at"] = now
+        except Exception as exc:
+            status["error"] = str(exc)[:300]
+            logger.warning("Basketball injury source failed (%s): %s", name, status["error"])
+        return dict(status)
+
+    async def refresh(self) -> dict:
+        async with self._lock:
+            timeout = httpx.Timeout(18.0, connect=8.0)
+            limits = httpx.Limits(max_connections=3, max_keepalive_connections=2)
+            async with httpx.AsyncClient(timeout=timeout, limits=limits, follow_redirects=True) as client:
+                results = []
+                for name, root in SOURCES.items():
+                    results.append(await self._scrape_one(client, name, root))
+            return {
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "sources": results,
+                "articles_stored": await self.article_count(),
+            }
+
+    async def article_count(self) -> int:
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            row = await (await db.execute("SELECT COUNT(*) FROM injury_source_articles")).fetchone()
+        return int(row[0] if row else 0)
+
+    async def status(self) -> dict:
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            rows = await (await db.execute("""
+                SELECT source, COUNT(*), MAX(fetched_at)
+                FROM injury_source_articles GROUP BY source
+            """)).fetchall()
+        stored = {row[0]: {"stored_articles": row[1], "latest_article_fetch": row[2]} for row in rows}
+        sources = [
+            {**current, **stored.get(name, {"stored_articles": 0, "latest_article_fetch": None})}
+            for name, current in self._status.items()
+        ]
+        return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
