@@ -120,5 +120,97 @@ $("refreshAll").addEventListener("click",async()=>{const b=$("refreshAll");b.dis
 $("openAccountAdmin").addEventListener("click",()=>{if(tg?.openLink)tg.openLink(location.origin+"/admin");else window.location.href="/admin"});
 (async()=>{if(initData&&await startAdmin()){admin=true;showApp();return}const saved=localStorage.getItem("si_session");if(saved){token=saved;try{const r=await fetch("/api/me",{headers:{"Authorization":"Bearer "+token}});if(r.ok){admin=false;showApp();return}}catch(e){}localStorage.removeItem("si_session")}showLogin()})();
 </script>
-</body>
+
+<script>
+(function(){
+const L={
+en:{availability:"Availability",players:"Reported players",leagues:"Leagues",covered:"With reports",all:"All leagues",search:"Search player, team or league…",none:"No player absences match these filters.",noReport:"No report published",reported:"reported",copy:"COPY FULL REPORT",copied:"Copied",back:"← Back to matches",create:"CREATE LOGIN",customers:"CUSTOMERS",refresh:"REFRESH"},
+pl:{availability:"Dostępność",players:"Zgłoszeni zawodnicy",leagues:"Ligi",covered:"Z raportami",all:"Wszystkie ligi",search:"Szukaj zawodnika, drużyny lub ligi…",none:"Brak absencji dla wybranych filtrów.",noReport:"Brak raportu",reported:"zgłoszeń",copy:"KOPIUJ PEŁNY RAPORT",copied:"Skopiowano",back:"← Wróć do meczów",create:"UTWÓRZ LOGIN",customers:"KLIENCI",refresh:"ODŚWIEŻ"},
+es:{availability:"Disponibilidad",players:"Jugadores reportados",leagues:"Ligas",covered:"Con informes",all:"Todas las ligas",search:"Buscar jugador, equipo o liga…",none:"No hay bajas para estos filtros.",noReport:"Sin informe",reported:"reportados",copy:"COPIAR INFORME COMPLETO",copied:"Copiado",back:"← Volver a partidos",create:"CREAR ACCESO",customers:"CLIENTES",refresh:"ACTUALIZAR"},
+zh:{availability:"球员状态",players:"已报告球员",leagues:"联赛",covered:"有报告",all:"所有联赛",search:"搜索球员、球队或联赛…",none:"没有符合条件的缺阵信息。",noReport:"暂无报告",reported:"条报告",copy:"复制完整报告",copied:"已复制",back:"← 返回比赛",create:"创建登录",customers:"客户",refresh:"刷新"},
+hi:{availability:"उपलब्धता",players:"रिपोर्ट किए गए खिलाड़ी",leagues:"लीग",covered:"रिपोर्ट उपलब्ध",all:"सभी लीग",search:"खिलाड़ी, टीम या लीग खोजें…",none:"इन फ़िल्टर में कोई अनुपस्थिति नहीं।",noReport:"कोई रिपोर्ट नहीं",reported:"रिपोर्ट",copy:"पूरी रिपोर्ट कॉपी करें",copied:"कॉपी किया गया",back:"← मैचों पर वापस",create:"लॉगिन बनाएं",customers:"ग्राहक",refresh:"रीफ़्रेश"},
+ar:{availability:"التوفر",players:"اللاعبون المُبلغ عنهم",leagues:"الدوريات",covered:"توجد تقارير",all:"كل الدوريات",search:"ابحث عن لاعب أو فريق أو دوري…",none:"لا توجد غيابات مطابقة.",noReport:"لا يوجد تقرير",reported:"تقارير",copy:"نسخ التقرير الكامل",copied:"تم النسخ",back:"← العودة للمباريات",create:"إنشاء دخول",customers:"العملاء",refresh:"تحديث"},
+fr:{availability:"Disponibilité",players:"Joueurs signalés",leagues:"Ligues",covered:"Avec rapports",all:"Toutes les ligues",search:"Rechercher joueur, équipe ou ligue…",none:"Aucune absence pour ces filtres.",noReport:"Aucun rapport",reported:"signalés",copy:"COPIER LE RAPPORT COMPLET",copied:"Copié",back:"← Retour aux matchs",create:"CRÉER UN ACCÈS",customers:"CLIENTS",refresh:"ACTUALISER"},
+pt:{availability:"Disponibilidade",players:"Jogadores reportados",leagues:"Ligas",covered:"Com relatórios",all:"Todas as ligas",search:"Pesquisar jogador, equipa ou liga…",none:"Sem ausências para estes filtros.",noReport:"Sem relatório",reported:"reportados",copy:"COPIAR RELATÓRIO COMPLETO",copied:"Copiado",back:"← Voltar aos jogos",create:"CRIAR ACESSO",customers:"CLIENTES",refresh:"ATUALIZAR"},
+ru:{availability:"Доступность",players:"Игроки с отметками",leagues:"Лиги",covered:"Есть отчёты",all:"Все лиги",search:"Поиск игрока, команды или лиги…",none:"Нет отсутствий по выбранным фильтрам.",noReport:"Нет отчёта",reported:"записей",copy:"КОПИРОВАТЬ ОТЧЁТ",copied:"Скопировано",back:"← К матчам",create:"СОЗДАТЬ ДОСТУП",customers:"КЛИЕНТЫ",refresh:"ОБНОВИТЬ"},
+bn:{availability:"উপস্থিতি",players:"রিপোর্ট করা খেলোয়াড়",leagues:"লিগ",covered:"রিপোর্ট আছে",all:"সব লিগ",search:"খেলোয়াড়, দল বা লিগ খুঁজুন…",none:"এই ফিল্টারে কোনো অনুপস্থিতি নেই।",noReport:"কোনো রিপোর্ট নেই",reported:"রিপোর্ট",copy:"সম্পূর্ণ রিপোর্ট কপি",copied:"কপি হয়েছে",back:"← ম্যাচে ফিরুন",create:"লগইন তৈরি",customers:"গ্রাহক",refresh:"রিফ্রেশ"},
+ja:{availability:"出場状況",players:"報告された選手",leagues:"リーグ",covered:"レポートあり",all:"すべてのリーグ",search:"選手、チーム、リーグを検索…",none:"条件に一致する欠場情報はありません。",noReport:"レポートなし",reported:"件",copy:"レポートをコピー",copied:"コピーしました",back:"← 試合一覧へ",create:"ログイン作成",customers:"顧客",refresh:"更新"},
+de:{availability:"Verfügbarkeit",players:"Gemeldete Spieler",leagues:"Ligen",covered:"Mit Berichten",all:"Alle Ligen",search:"Spieler, Team oder Liga suchen…",none:"Keine Ausfälle für diese Filter.",noReport:"Kein Bericht",reported:"gemeldet",copy:"GESAMTEN BERICHT KOPIEREN",copied:"Kopiert",back:"← Zurück zu Spielen",create:"ZUGANG ERSTELLEN",customers:"KUNDEN",refresh:"AKTUALISIEREN"}
+};
+let lang=localStorage.getItem("si_lang")||"en";
+const tr=k=>(L[lang]||L.en)[k]||L.en[k]||k;
+const $=id=>document.getElementById(id);
+let chosenLeague="";
+const root=document.documentElement;
+function theme(v){root.dataset.theme=v;localStorage.setItem("si_theme",v)}
+const themeSelect=$("themeSelect"),languageSelect=$("languageSelect");
+if(themeSelect){themeSelect.value=localStorage.getItem("si_theme")||"system";theme(themeSelect.value);themeSelect.addEventListener("change",()=>theme(themeSelect.value))}
+if(languageSelect){languageSelect.value=lang;languageSelect.addEventListener("change",()=>{lang=languageSelect.value;localStorage.setItem("si_lang",lang);root.lang=lang;root.dir=lang==="ar"?"rtl":"ltr";if($("availabilitySearch"))$("availabilitySearch").placeholder=tr("search");if($("refreshAvailability"))$("refreshAvailability").textContent=tr("refresh");if($("copyMatchReport"))$("copyMatchReport").textContent=tr("copy");if($("backToMatches"))$("backToMatches").textContent=tr("back");drawAvailability()})}
+window.renderAvailability=function(){
+ const box=$("injuries");if(!box)return;
+ const q=($("availabilitySearch")?.value||"").trim().toLowerCase(),league=chosenLeague||$("availabilityLeague")?.value||"",sort=$("availabilitySort")?.value||"severity";
+ const all=injuryData.injuries||[];
+ const rows=all.filter(x=>(!league||String(x.league_id||"")===league)&&[x.player,x.team,x.league,x.reason,x.status].join(" ").toLowerCase().includes(q));
+ rows.sort((a,b)=>sort==="league"?String(a.league).localeCompare(String(b.league)):sort==="team"?String(a.team).localeCompare(String(b.team)):sort==="player"?String(a.player).localeCompare(String(b.player)):sort==="recent"?Number(b.updated_at||b.reported_at||0)-Number(a.updated_at||a.reported_at||0):Number(b.impact_score||0)-Number(a.impact_score||0));
+ const cov=(injuryData.league_coverage||[]);
+ const selected=cov.find(x=>String(x.league_id)===league);
+ const note=selected?'<div class="panel"><h3>'+esc(selected.league)+'</h3><div class="source-meta">'+(selected.records_count||0)+' '+(selected.records_count?tr("reported"):tr("noReport"))+'</div></div>':"";
+ box.innerHTML=note+(rows.length?rows.map(x=>'<div class="injury"><div><strong>'+esc(x.player)+'</strong><p>'+esc(x.team)+' · '+esc(x.league)+' · '+esc(x.reason||"")+'</p><p>'+esc(x.expected_return?"Expected return: "+x.expected_return:"")+'</p></div><span class="status">'+esc(x.status)+' · '+esc(x.impact_tier||"")+'</span></div>').join(""):'<div class="empty">'+tr("none")+'</div>');
+};
+window.loadAvailability=async function(){
+ $("injuries").innerHTML='<div class="empty">'+tr("loading")+'</div>';
+ try{
+  const d=await api(admin?"/api/admin/injuries?refresh=true":"/api/injuries");
+  injuryData=d;const rows=d.injuries||[],cov=d.league_coverage||[];
+  $("availabilityStats").innerHTML='<div class="metric"><span>'+tr("players")+'</span><strong>'+rows.length+'</strong></div><div class="metric"><span>'+tr("leagues")+'</span><strong>'+cov.length+'</strong></div><div class="metric"><span>'+tr("covered")+'</span><strong>'+cov.filter(x=>x.records_count>0).length+'</strong></div>';
+  $("availabilityLeague").innerHTML='<option value="">'+tr("all")+'</option>'+cov.map(x=>'<option value="'+esc(x.league_id)+'">'+esc(x.league)+' ('+(x.records_count||0)+')</option>').join("");
+  $("coverageFilters").innerHTML=cov.map(x=>'<button class="coverage-chip '+(chosenLeague===String(x.league_id)?"active":"")+'" data-league="'+esc(x.league_id)+'">'+esc(x.league)+' · '+(x.records_count||tr("noReport"))+'</button>').join("");
+  document.querySelectorAll(".coverage-chip").forEach(b=>b.addEventListener("click",()=>{chosenLeague=chosenLeague===b.dataset.league?"":b.dataset.league;$("availabilityLeague").value=chosenLeague;drawAvailability()}));
+  $("availabilityLeague").value=chosenLeague;drawAvailability();
+ }catch(e){$("injuries").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+};
+window.drawAvailability=()=>window.renderAvailability();
+$("availabilitySearch")?.addEventListener("input",drawAvailability);
+$("availabilityLeague")?.addEventListener("change",()=>{chosenLeague=$("availabilityLeague").value;drawAvailability()});
+$("availabilitySort")?.addEventListener("change",drawAvailability);
+window.openMatch=async function(id){
+ selectedMatch=id;history.pushState({match:id},"","#match/"+encodeURIComponent(id));
+ $("matchesView").classList.add("hidden");$("availabilityView").classList.add("hidden");$("adminView").classList.add("hidden");
+ let detail=$("matchDetailView");
+ if(!detail){detail=document.createElement("section");detail.id="matchDetailView";detail.innerHTML='<div class="panel"><button class="secondary" id="backToMatches">'+tr("back")+'</button><button class="primary" id="copyMatchReport">'+tr("copy")+'</button><div id="matchDetailBody"></div></div>';$("appView").insertBefore(detail,$(".foot"))}
+ detail.classList.remove("hidden");$("matchDetailBody").innerHTML='<div class="empty">'+tr("loading")+'</div>';
+ try{
+  const d=await api((admin?"/api/admin/report/":"/api/report/")+encodeURIComponent(id)),f=d.fixture||games.find(x=>x.id===id)||{},l=d.lineups||d.predicted_lineups,miss=d.injuries||[];
+  const ptxt=team=>{if(!team)return"Not published";let ps=team.groups?.length?team.groups.flatMap(g=>(g.players||[]).map(p=>typeof p==="string"?p:(p.name||p.listName||"Player"))):(Array.isArray(team)?team:(team.players||team.lineup||[])).map(p=>typeof p==="string"?p:(p.name||p.listName||"Player"));return ps.length?ps.join("\n"):"Not published"};
+  const absent=miss.length?miss.map(x=>(x.player?.name||"Unknown")+" | "+(x.team?.name||"Team")+" | "+(x.status||"Reported")+" | "+(x.reason||"")).join("\n"):"No reported absences. This does not confirm full player availability.";
+  lastReportText=[f.league||"Basketball",(f.away||"Away")+" @ "+(f.home||"Home"),fmtTime(f.start_time),"Status: "+(d.details_status||"unknown"),"","AWAY LINEUP",ptxt(l?.away),"HOME LINEUP",ptxt(l?.home),"","REPORTED ABSENCES",absent].join("\n");
+  $("matchDetailBody").innerHTML='<div class="eyebrow">'+esc(f.league||"BASKETBALL")+'</div><h1 style="font-size:25px;margin:12px 0">'+esc(f.away||"Away")+' <span style="color:var(--muted)">@</span> '+esc(f.home||"Home")+'</h1><p class="source-meta">'+esc(fmtTime(f.start_time))+' · '+esc(f.status||"Scheduled")+' · '+esc(d.details_status||"Details unavailable")+'</p><div class="panel"><h3>'+(d.predicted_lineups?"PREDICTED LINEUPS":"LINEUPS")+'</h3>'+(l?'<div class="split"><div class="lineup-side"><h4>'+esc(f.away||"AWAY")+'</h4>'+playerList(l.away)+'</div><div class="lineup-side"><h4>'+esc(f.home||"HOME")+'</h4>'+playerList(l.home)+'</div></div>':'<div class="notice">Lineups have not been published. No players are guessed.</div>')+'</div><div class="panel"><h3>REPORTED ABSENCES</h3>'+(miss.length?miss.map(x=>'<div class="injury"><div><strong>'+esc(x.player?.name||"Unknown")+'</strong><p>'+esc(x.team?.name||"Team")+' · '+esc(x.reason||"Reported absence")+'</p></div><span class="status">'+esc(x.status||"Reported")+'</span></div>').join(""):'<div class="empty">No reported absences. This is not proof that all players are available.</div>')+'</div>';
+  $("backToMatches").onclick=()=>{detail.classList.add("hidden");$("matchesView").classList.remove("hidden");history.pushState({},"",location.pathname)};
+  $("copyMatchReport").onclick=async()=>{try{await navigator.clipboard.writeText(lastReportText);$("copyMatchReport").textContent=tr("copied");setTimeout(()=>$("copyMatchReport").textContent=tr("copy"),1500)}catch(e){prompt(tr("copy"),lastReportText)}};
+ }catch(e){$("matchDetailBody").innerHTML='<div class="notice">'+esc(e.message)+'</div>';lastReportText=e.message}
+};
+async function adminUsers(){
+ if(!admin)return;
+ try{const d=await api("/api/admin/users");$("adminUsers").innerHTML=(d.users||[]).map(u=>'<div class="user-row"><div><b>'+esc(u.username)+'</b><div class="source-meta">'+esc(u.status||"active")+' · '+esc(u.expires_at?new Date(u.expires_at*1000).toLocaleDateString():"—")+'</div></div><span class="tag">'+esc(u.account_id||"ACCOUNT")+'</span></div>').join("")||'<div class="empty">No accounts.</div>'}
+ catch(e){$("adminUsers").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+}
+window.loadAdminUsers=adminUsers;
+$("refreshUsers")?.addEventListener("click",adminUsers);
+$("createLoginButton")?.addEventListener("click",async()=>{
+ const b=$("createLoginButton"),username=$("newAccountUsername").value.trim(),duration_days=Number($("newAccountDays").value);
+ $("accountMessage").textContent="";$("newAccountResult").innerHTML="";
+ if(!username){$("accountMessage").textContent="Enter a username.";return}
+ b.disabled=true;
+ try{
+  const d=await api("/api/admin/accounts",{method:"POST",body:JSON.stringify({username,duration_days})}),a=d.account;
+  const creds="Username: "+a.username+"\nPassword: "+a.password+"\nAccount ID: "+a.account_id+"\nUser ID key: "+a.user_id_key+"\nExpires: "+new Date(a.expires_at*1000).toLocaleString();
+  $("newAccountResult").innerHTML='<div class="account-result"><b>USERNAME</b><br>'+esc(a.username)+'</div><div class="account-result"><b>PASSWORD</b><br>'+esc(a.password)+'</div><div class="account-result"><b>ACCOUNT ID</b><br>'+esc(a.account_id)+'</div><div class="account-result"><b>USER ID KEY</b><br>'+esc(a.user_id_key)+'</div><button class="secondary" id="copyNewCredentials">COPY CREDENTIALS</button>';
+  $("copyNewCredentials").onclick=()=>navigator.clipboard.writeText(creds);
+  $("accountMessage").textContent=tr("create")+" ✓";$("newAccountUsername").value="";await adminUsers();
+ }catch(e){$("accountMessage").textContent=e.message}
+ finally{b.disabled=false}
+});
+if(admin&&$("adminView"))adminUsers();
+})();
+</script></body>
 </html>
