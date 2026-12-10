@@ -34,6 +34,7 @@ import uvicorn
 from app.auth_store import AuthStore
 from app.config import load_settings
 from app.providers.flashscore import FlashscoreBasketballProvider
+from app.providers.injury_sources import BasketballInjurySources
 
 
 # --------------------------------------------------
@@ -88,6 +89,7 @@ TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
 flashscore = FlashscoreBasketballProvider(settings.apify_api_token, str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
+injury_sources = BasketballInjurySources(str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
@@ -354,10 +356,6 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
-class PublishRequest(BaseModel):
-    fixture_id: str
-
-
 class CreateUserRequest(BaseModel):
     username: str
     password: str
@@ -473,7 +471,7 @@ def verify_telegram_init_data(init_data: str) -> dict:
             detail="Invalid Telegram user.",
         )
 
-    if user_id != settings.telegram_admin_id:
+    if user_id not in settings.telegram_admin_ids:
         logger.warning(
             "Admin access denied. Telegram ID: %s",
             user_id,
@@ -852,6 +850,14 @@ async def admin_session(
     }
 
 
+@api.get("/api/admin/injury-sources")
+async def admin_injury_sources(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    return await injury_sources.status()
+
+
 # --------------------------------------------------
 # MEMBER LOGIN
 # --------------------------------------------------
@@ -1142,46 +1148,6 @@ async def report(
 
 
 # --------------------------------------------------
-# PUBLISH REPORT TO TELEGRAM
-# --------------------------------------------------
-
-@api.post("/api/publish")
-async def publish(
-    data: PublishRequest,
-    x_telegram_init_data: str | None = Header(default=None),
-):
-    require_admin(x_telegram_init_data)
-
-    if telegram_app is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Telegram bot is not ready.",
-        )
-
-    # Telegram channel reports remain in English.
-    report_data = await build_report(
-        data.fixture_id,
-        "en",
-    )
-
-    try:
-        await telegram_app.bot.send_message(
-            chat_id=settings.telegram_chat_id,
-            text=report_data["text"],
-        )
-
-    except Exception:
-        logger.error("Telegram publish failed; transport details suppressed.")
-
-        raise HTTPException(
-            status_code=502,
-            detail="Could not publish the report.",
-        )
-
-    return {"ok": True}
-
-
-# --------------------------------------------------
 # ADMIN: RESET CUSTOMER PASSWORD
 # --------------------------------------------------
 
@@ -1402,8 +1368,12 @@ async def start_command(
         ]
     ])
 
+    if not update.effective_user or update.effective_user.id not in settings.telegram_admin_ids:
+        await update.message.reply_text("This bot is restricted to authorized administrators.")
+        return
+
     await update.message.reply_text(
-        "Welcome! Open the dashboard to access basketball fixtures and injury reports.",
+        "Sports Intelligence admin panel. Open the Web App to view basketball data and diagnostics.",
         reply_markup=keyboard,
     )
 
@@ -1450,17 +1420,40 @@ async def flashscore_refresh_job(context: ContextTypes.DEFAULT_TYPE):
         logger.exception("Scheduled Flashscore basketball refresh failed; cached cloud snapshot remains available.")
 
 
+async def injury_sources_refresh_job(context: ContextTypes.DEFAULT_TYPE):
+    try:
+        result = await injury_sources.refresh()
+        logger.info(
+            "Basketball injury-source refresh complete: %s stored article records across %s sources.",
+            result.get("articles_stored", 0), len(result.get("sources", [])),
+        )
+    except Exception:
+        logger.exception("Basketball injury-source refresh failed.")
+
+
 async def post_init(application: Application):
 
     global web_server, web_task, startup_ready, expiry_cleanup_task
 
     await auth.init()
     await flashscore.init()
+    await injury_sources.init()
+    job_queue = getattr(application, "job_queue", None)
+    if job_queue is not None:
+        job_queue.run_repeating(
+            injury_sources_refresh_job,
+            interval=15 * 60,
+            first=45,
+            name="basketball-injury-web-sources-every-15-minutes",
+        )
+        logger.info("Basketball injury web sources scheduled every 15 minutes (5 independent sources).")
+    else:
+        logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
-        if application.job_queue is None:
+        if job_queue is None:
             logger.error("Flashscore scheduler unavailable: install python-telegram-bot[job-queue].")
         else:
-            application.job_queue.run_repeating(
+            job_queue.run_repeating(
                 flashscore_refresh_job,
                 interval=4 * 60 * 60,
                 first=5,
@@ -1500,8 +1493,8 @@ async def post_init(application: Application):
     startup_ready = True
     logger.info("Bot and web server initialized.")
     logger.info(
-        "Configured admin Telegram ID: %s",
-        settings.telegram_admin_id,
+        "Configured administrator Telegram IDs: %s",
+        sorted(settings.telegram_admin_ids),
     )
 
 

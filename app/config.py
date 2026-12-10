@@ -17,8 +17,7 @@ def _int_setting(name: str, default: int, minimum: int, maximum: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     telegram_bot_token: str
-    telegram_admin_id: int
-    telegram_chat_id: str
+    telegram_admin_ids: frozenset[int]
     webapp_url: str
     apify_api_token: str
     auth_database_path: str
@@ -26,22 +25,33 @@ class Settings:
     session_days: int
     contact_username: str
 
+    @property
+    def telegram_admin_id(self) -> int:
+        # Backwards-compatible primary ID for legacy log statements.
+        return min(self.telegram_admin_ids)
+
 
 def load_settings() -> Settings:
-    required = [
-        "TELEGRAM_BOT_TOKEN",
-        "TELEGRAM_ADMIN_ID",
-        "TELEGRAM_CHAT_ID",
-        "WEBAPP_URL",
-    ]
+    required = ["TELEGRAM_BOT_TOKEN", "WEBAPP_URL"]
     missing = [key for key in required if not os.getenv(key)]
     if missing:
         raise RuntimeError("Missing environment variables: " + ", ".join(missing))
+    if not os.getenv("TELEGRAM_ADMIN_IDS", "").strip() and not os.getenv("TELEGRAM_ADMIN_ID", "").strip():
+        raise RuntimeError("Set TELEGRAM_ADMIN_IDS (comma-separated) or TELEGRAM_ADMIN_ID.")
 
+    raw_admin_ids = os.getenv("TELEGRAM_ADMIN_IDS", "").strip()
+    if not raw_admin_ids:
+        raw_admin_ids = os.getenv("TELEGRAM_ADMIN_ID", "").strip()
     try:
-        admin_id = int(os.environ["TELEGRAM_ADMIN_ID"])
+        admin_ids = frozenset(
+            int(value.strip())
+            for value in raw_admin_ids.split(",")
+            if value.strip()
+        )
     except ValueError as exc:
-        raise RuntimeError("TELEGRAM_ADMIN_ID must be an integer.") from exc
+        raise RuntimeError("TELEGRAM_ADMIN_IDS must be a comma-separated list of integer Telegram IDs.") from exc
+    if not admin_ids:
+        raise RuntimeError("Set TELEGRAM_ADMIN_IDS (comma-separated) or TELEGRAM_ADMIN_ID.")
 
     contact = os.getenv("CONTACT_USERNAME", "@YourContact").strip()
     if contact and not contact.startswith("@"):
@@ -58,8 +68,7 @@ def load_settings() -> Settings:
         raise RuntimeError("DISPLAY_TIMEZONE/TIMEZONE must be a valid IANA timezone.") from exc
     return Settings(
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
-        telegram_admin_id=admin_id,
-        telegram_chat_id=os.environ["TELEGRAM_CHAT_ID"],
+        telegram_admin_ids=admin_ids,
         webapp_url=webapp_url,
         apify_api_token=os.getenv("APIFY_API_TOKEN", "").strip(),
         auth_database_path=os.getenv("AUTH_DATABASE_PATH", "/data/auth.sqlite3"),
