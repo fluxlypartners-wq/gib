@@ -573,11 +573,30 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
         if not force_refresh and cached_data is not None and fixture_cache["expires"] > now:
             return cached_data
         if not flashscore.enabled:
+            # A previously collected Flashscore snapshot remains usable even if
+            # the Apify token is temporarily absent; never fabricate fixtures.
+            local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
+            try:
+                persisted = await flashscore.get_fixtures(local_date=local_date)
+            except Exception:
+                persisted = []
+            if persisted:
+                _records, snapshot_meta = await flashscore.get_snapshot()
+                fixture_cache.update({
+                    "data": persisted,
+                    "expires": now + 30,
+                    "pagination": {
+                        "pages": 1, "total": len(persisted), "complete": False,
+                        "stale": True, "source": "Flashscore cached snapshot",
+                        "fetched_at": snapshot_meta.get("fetched_at"),
+                    },
+                })
+                return persisted
             if cached_data is not None:
                 fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
                 fixture_cache["expires"] = now + 30
                 return cached_data
-            raise RuntimeError("APIFY_API_TOKEN is required for the Flashscore basketball feed.")
+            raise RuntimeError("Basketball match scraper is not configured: APIFY_API_TOKEN is missing, and no saved match snapshot is available.")
         local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
             fixtures = await flashscore.get_fixtures(local_date=local_date)
@@ -862,6 +881,61 @@ async def admin_injury_sources(
 ):
     require_admin(x_telegram_init_data)
     return await injury_sources.status()
+
+
+@api.get("/api/admin/matches")
+async def admin_matches(
+    x_telegram_init_data: str | None = Header(default=None),
+    refresh: bool = Query(default=False),
+):
+    require_admin(x_telegram_init_data)
+    try:
+        fixtures = await get_today_fixtures(force_refresh=refresh)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:240])
+    games = []
+    for fixture in fixtures:
+        details = await flashscore.details_for_fixture(fixture)
+        games.append({**fixture, **details})
+    return {
+        "games": games,
+        "pagination": fixture_cache.get("pagination", {}),
+        "scraper": await flashscore.status(),
+    }
+
+
+@api.get("/api/admin/report/{fixture_id}")
+async def admin_match_report(
+    fixture_id: str,
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    return await build_report(fixture_id, "en")
+
+
+@api.post("/api/admin/refresh")
+async def admin_refresh(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    async def refresh_matches():
+        if not flashscore.enabled:
+            return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is missing"}
+        try:
+            return await flashscore.refresh()
+        except Exception as exc:
+            return {"enabled": True, "updated": False, "error": str(exc)[:240]}
+    matches, articles = await asyncio.gather(
+        refresh_matches(),
+        injury_sources.refresh(),
+        return_exceptions=True,
+    )
+    if isinstance(matches, Exception):
+        matches = {"updated": False, "error": str(matches)[:240]}
+    if isinstance(articles, Exception):
+        articles = {"updated": False, "error": str(articles)[:240]}
+    fixture_cache.update({"expires": 0, "data": None, "pagination": {"pages": 0, "complete": False}})
+    return {"matches": matches, "articles": articles}
 
 
 # --------------------------------------------------
