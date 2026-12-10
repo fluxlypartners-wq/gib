@@ -107,9 +107,9 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
         self.assertEqual(rows[0]["player"]["name"], "Test Player")
         self.assertEqual(rows[0]["team"]["name"], "Olimpia-Milano")
 
-    def test_disabled_without_apify_token(self):
+    def test_direct_provider_is_enabled_without_apify_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
-        self.assertFalse(provider.enabled)
+        self.assertTrue(provider.enabled)
 
 
 if __name__ == "__main__":
