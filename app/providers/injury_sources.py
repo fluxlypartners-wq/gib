@@ -20,6 +20,22 @@ SOURCES = {
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
     "euroleague_official": "https://www.euroleaguebasketball.net/euroleague/news/",
+    "wnba_official": "https://www.wnba.com/injuryreport",
+    "fiba_official": "https://www.fiba.basketball/news",
+    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1",
+    "bbl_germany_official": "https://www.easycredit-bbl.de/de/n/news",
+    "lnb_france_official": "https://www.lnb.fr/fr/",
+    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/bsl",
+    "esake_greece_official": "https://www.esake.gr/",
+    "lkl_lithuania_official": "https://lkl.lt/",
+    "bleague_japan_official": "https://www.bleague.jp/news/",
+    "kbl_korea_official": "https://kbl.or.kr/",
+    "bnxt_official": "https://bnxtleague.com/",
+    "aba_official": "https://www.aba-liga.com/",
+    "bsn_puerto_rico_official": "https://www.bsnpr.com/",
+    "nbb_brazil_official": "https://lnb.com.br/",
+    "pba_philippines_official": "https://pba.ph/",
+    "winner_league_israel_official": "https://basket.co.il/",
     # Independent basketball reporting used as corroboration / fallback.
     "proballers": "https://www.proballers.com/",
     "realgm": "https://basketball.realgm.com/",
@@ -317,7 +333,7 @@ class BasketballInjurySources:
                     status["pages_checked"] += 1
                     page = self._parse(url, response.text)
                     sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
-                    has_basketball = bool(BASKETBALL.search(sample))
+                    has_basketball = bool(BASKETBALL.search(sample)) or name.endswith("_official")
                     has_injury = bool(INJURY.search(sample))
                     if has_basketball:
                         status["basketball_pages"] += 1
@@ -356,11 +372,19 @@ class BasketballInjurySources:
     async def refresh(self) -> dict:
         async with self._lock:
             timeout = httpx.Timeout(18.0, connect=8.0)
-            limits = httpx.Limits(max_connections=3, max_keepalive_connections=2)
+            limits = httpx.Limits(max_connections=8, max_keepalive_connections=4)
             async with httpx.AsyncClient(timeout=timeout, limits=limits, follow_redirects=True) as client:
-                results = []
-                for name, root in SOURCES.items():
-                    results.append(await self._scrape_one(client, name, root))
+                semaphore = asyncio.Semaphore(4)
+
+                async def scrape_limited(name: str, root: str) -> dict:
+                    async with semaphore:
+                        return await self._scrape_one(client, name, root)
+
+                # Source failures are isolated. Concurrent source groups keep a
+                # broad league registry practical within the 15-minute refresh cadence.
+                results = await asyncio.gather(*(
+                    scrape_limited(name, root) for name, root in SOURCES.items()
+                ))
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "sources": results,
