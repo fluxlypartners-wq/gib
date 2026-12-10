@@ -20,6 +20,7 @@ from telegram import (
     BotCommand,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MenuButtonWebApp,
     Update,
     WebAppInfo,
 )
@@ -1494,6 +1495,14 @@ async def post_init(application: Application):
         BotCommand("start", "Open the injury dashboard"),
         BotCommand("myid", "Show your Telegram ID"),
     ])
+
+    # Add a persistent Telegram chat-menu button that opens the Mini App.
+    await application.bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(
+            text="Sports Intel",
+            web_app=WebAppInfo(url=settings.webapp_url),
+        )
+    )
 
     startup_ready = True
     logger.info("Bot and web server initialized.")
