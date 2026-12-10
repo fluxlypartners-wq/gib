@@ -1137,25 +1137,34 @@ async def collect_official_injury_rows(fixtures: list[dict]) -> list[dict]:
             if not record:
                 continue
             details = record.get("details") if isinstance(record.get("details"), dict) else {}
-            raw_lineups = (
+            lineup_payloads = (
                 record.get("lineups") or record.get("lineup")
-                or record.get("confirmedLineups") or details.get("lineups")
+                or record.get("confirmedLineups") or details.get("lineups"),
+                record.get("predictedLineups") or record.get("predicted_lineups")
+                or details.get("predictedLineups") or details.get("predicted_lineups"),
             )
-            lineups = flashscore._normalize_lineups(raw_lineups)
+            lineups_to_check = [
+                flashscore._normalize_lineups(payload)
+                for payload in lineup_payloads if payload
+            ]
             league = str(fixture.get("league") or "Unknown league")
             for side in ("home", "away"):
                 team_name = str(fixture.get(side) or "").strip()
-                for player in flashscore.lineup_players(lineups, side):
-                    player_name = (
-                        player.get("name") or player.get("listName")
-                        or player.get("playerName") or player.get("title")
-                    )
-                    if player_name and team_name:
-                        candidates.append({
-                            "player": str(player_name),
-                            "team": team_name,
-                            "league": league,
-                        })
+                seen_players = set()
+                for lineups in lineups_to_check:
+                    for player in flashscore.lineup_players(lineups, side):
+                        player_name = (
+                            player.get("name") or player.get("listName")
+                            or player.get("playerName") or player.get("title")
+                        )
+                        identity = str(player.get("id") or player_name or "").casefold()
+                        if player_name and team_name and identity not in seen_players:
+                            candidates.append({
+                                "player": str(player_name),
+                                "team": team_name,
+                                "league": league,
+                            })
+                            seen_players.add(identity)
         official = await injury_sources.records_for_match_candidates(candidates)
         official.extend(await injury_sources.structured_records_for_teams(sorted(team_names)))
         merged = {}
