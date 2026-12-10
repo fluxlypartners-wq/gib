@@ -314,7 +314,19 @@ class FlashscoreBasketballProvider:
                     continue
                 if start > now + __import__("datetime").timedelta(hours=horizon_hours):
                     continue
-                if self._has_lineup_data(record):
+                last_detail = None
+                try:
+                    last_detail = datetime.fromisoformat(
+                        str(record.get("detailsFetchedAt") or "").replace("Z", "+00:00")
+                    )
+                    if last_detail.tzinfo is None:
+                        last_detail = last_detail.replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    pass
+                # Recheck near-term matches every 15 minutes, even after an
+                # initial lineup response, because official starters and
+                # availability can change close to tip-off.
+                if last_detail and last_detail >= now - __import__("datetime").timedelta(minutes=15):
                     continue
                 selected.append((start, record))
             selected.sort(key=lambda item: item[0])
@@ -333,6 +345,7 @@ class FlashscoreBasketballProvider:
                             self._graphql("dmpe2", event_id),
                             return_exceptions=True,
                         )
+                        record.setdefault("detailsStatus", {})
                         changed = False
                         if not isinstance(lineup_data, Exception):
                             lineups = self._lineups_from_graphql(lineup_data)
@@ -359,7 +372,7 @@ class FlashscoreBasketballProvider:
                         return False
             results = await asyncio.gather(*(enrich(record) for record in selected))
             updated = sum(1 for value in results if value)
-            if updated:
+            if selected:
                 fetched_at = meta.get("fetched_at") or datetime.now(timezone.utc).isoformat()
                 encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":"))
                 async with aiosqlite.connect(self.database_path, timeout=30) as db:
