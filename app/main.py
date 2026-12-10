@@ -356,10 +356,6 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
-class PublishRequest(BaseModel):
-    fixture_id: str
-
-
 class CreateUserRequest(BaseModel):
     username: str
     password: str
@@ -1149,46 +1145,6 @@ async def report(
         fixture_id,
         language,
     )
-
-
-# --------------------------------------------------
-# PUBLISH REPORT TO TELEGRAM
-# --------------------------------------------------
-
-@api.post("/api/publish")
-async def publish(
-    data: PublishRequest,
-    x_telegram_init_data: str | None = Header(default=None),
-):
-    require_admin(x_telegram_init_data)
-
-    if telegram_app is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Telegram bot is not ready.",
-        )
-
-    # Telegram channel reports remain in English.
-    report_data = await build_report(
-        data.fixture_id,
-        "en",
-    )
-
-    try:
-        await telegram_app.bot.send_message(
-            chat_id=settings.telegram_chat_id,
-            text=report_data["text"],
-        )
-
-    except Exception:
-        logger.error("Telegram publish failed; transport details suppressed.")
-
-        raise HTTPException(
-            status_code=502,
-            detail="Could not publish the report.",
-        )
-
-    return {"ok": True}
 
 
 # --------------------------------------------------
