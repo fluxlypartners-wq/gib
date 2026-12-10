@@ -20,6 +20,22 @@ SOURCES = {
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
     "euroleague_official": "https://www.euroleaguebasketball.net/euroleague/news/",
+    "wnba_official": "https://www.wnba.com/injuryreport",
+    "fiba_official": "https://www.fiba.basketball/news",
+    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1",
+    "bbl_germany_official": "https://www.easycredit-bbl.de/de/n/news",
+    "lnb_france_official": "https://www.lnb.fr/fr/",
+    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/bsl",
+    "esake_greece_official": "https://www.esake.gr/",
+    "lkl_lithuania_official": "https://lkl.lt/",
+    "bleague_japan_official": "https://www.bleague.jp/news/",
+    "kbl_korea_official": "https://kbl.or.kr/",
+    "bnxt_official": "https://bnxtleague.com/",
+    "aba_official": "https://www.aba-liga.com/",
+    "bsn_puerto_rico_official": "https://www.bsnpr.com/",
+    "nbb_brazil_official": "https://lnb.com.br/",
+    "pba_philippines_official": "https://pba.ph/",
+    "winner_league_israel_official": "https://basket.co.il/",
     # Independent basketball reporting used as corroboration / fallback.
     "proballers": "https://www.proballers.com/",
     "realgm": "https://basketball.realgm.com/",
@@ -121,6 +137,7 @@ class BasketballInjurySources:
                 CREATE INDEX IF NOT EXISTS idx_injury_source_articles_source
                 ON injury_source_articles(source, fetched_at)
             """)
+
             await db.commit()
 
     @staticmethod
@@ -316,7 +333,7 @@ class BasketballInjurySources:
                     status["pages_checked"] += 1
                     page = self._parse(url, response.text)
                     sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
-                    has_basketball = bool(BASKETBALL.search(sample))
+                    has_basketball = bool(BASKETBALL.search(sample)) or name.endswith("_official")
                     has_injury = bool(INJURY.search(sample))
                     if has_basketball:
                         status["basketball_pages"] += 1
@@ -355,16 +372,114 @@ class BasketballInjurySources:
     async def refresh(self) -> dict:
         async with self._lock:
             timeout = httpx.Timeout(18.0, connect=8.0)
-            limits = httpx.Limits(max_connections=3, max_keepalive_connections=2)
+            limits = httpx.Limits(max_connections=8, max_keepalive_connections=4)
             async with httpx.AsyncClient(timeout=timeout, limits=limits, follow_redirects=True) as client:
-                results = []
-                for name, root in SOURCES.items():
-                    results.append(await self._scrape_one(client, name, root))
+                semaphore = asyncio.Semaphore(4)
+
+                async def scrape_limited(name: str, root: str) -> dict:
+                    async with semaphore:
+                        return await self._scrape_one(client, name, root)
+
+                # Source failures are isolated. Concurrent source groups keep a
+                # broad league registry practical within the 15-minute refresh cadence.
+                results = await asyncio.gather(*(
+                    scrape_limited(name, root) for name, root in SOURCES.items()
+                ))
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "sources": results,
                 "articles_stored": await self.article_count(),
             }
+
+    @staticmethod
+    def _normalized_match_text(value: str) -> str:
+        import unicodedata
+        value = unicodedata.normalize("NFKD", str(value or ""))
+        value = "".join(ch for ch in value if not unicodedata.combining(ch))
+        return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
+
+    @classmethod
+    def _status_near_player(cls, text: str, player_name: str) -> tuple[str, str] | None:
+        normalized_text = cls._normalized_match_text(text)
+        normalized_player = cls._normalized_match_text(player_name)
+        if not normalized_player or len(normalized_player) < 5:
+            return None
+        pos = normalized_text.find(normalized_player)
+        if pos < 0:
+            return None
+        snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
+        patterns = (
+            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir)\b", "Out"),
+            (r"\b(doubtful|unlikely to play)\b", "Doubtful"),
+            (r"\b(questionable|game time decision|game time call|gtd)\b", "Questionable"),
+            (r"\b(day to day|daytoday)\b", "Day-to-day"),
+            (r"\b(probable|expected to play|available)\b", "Probable"),
+            (r"\b(return(?:ed|ing)?|back in action|cleared to play)\b", "Available"),
+        )
+        for pattern, status in patterns:
+            if re.search(pattern, snippet, re.I):
+                return status, snippet
+        if INJURY.search(snippet):
+            return "Injury reported", snippet
+        return None
+
+    async def records_for_match_candidates(self, candidates: list[dict]) -> list[dict]:
+        """Conservative official-source extraction; only emits exact player/team matches."""
+        if not candidates:
+            return []
+        cutoff = datetime.now(timezone.utc).timestamp() - 45 * 24 * 60 * 60
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute("""
+                SELECT source, url, title, content_text, published_at, fetched_at
+                FROM injury_source_articles
+                WHERE source LIKE '%_official'
+                ORDER BY fetched_at DESC
+                LIMIT 1200
+            """)).fetchall()
+        output = {}
+        for candidate in candidates:
+            player = str(candidate.get("player") or "").strip()
+            team = str(candidate.get("team") or "").strip()
+            if len(player) < 5 or len(team) < 3:
+                continue
+            player_key = self._normalized_match_text(player)
+            team_key = self._normalized_match_text(team)
+            if not player_key or not team_key:
+                continue
+            for article in rows:
+                published = str(article["published_at"] or article["fetched_at"] or "")
+                try:
+                    article_time = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    article_time = None
+                if article_time is not None and article_time < cutoff:
+                    continue
+                text = f'{article["title"] or ""}. {article["content_text"] or ""}'
+                normalized = self._normalized_match_text(text)
+                found = self._status_near_player(text, player)
+                if not found:
+                    continue
+                status, snippet = found
+                # Require the team name near the player's own status line,
+                # not merely somewhere else in a multi-team injury article.
+                if team_key not in self._normalized_match_text(snippet):
+                    continue
+                reason = re.sub(r"\s+", " ", snippet).strip()[:320]
+                source = str(article["source"])
+                url = str(article["url"])
+                key = hashlib.sha256(f"{source}|{url}|{player_key}|{team_key}|{status}".encode()).hexdigest()
+                output[key] = {
+                    "player": {"name": player},
+                    "team": {"name": team},
+                    "status": status,
+                    "reason": reason,
+                    "_league_name": str(candidate.get("league") or "Unknown league"),
+                    "_source": source,
+                    "_source_published_at": article["published_at"],
+                    "_evidence_confidence": 0.82,
+                }
+        return list(output.values())
 
     async def article_count(self) -> int:
         async with aiosqlite.connect(self.database_path, timeout=30) as db:

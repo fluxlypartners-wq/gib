@@ -3,7 +3,7 @@ import unittest
 from app.providers.injury_sources import SOURCES, BasketballInjurySources
 
 
-class OfficialLeagueInjurySourceTests(unittest.TestCase):
+class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
     def test_official_league_sources_are_registered(self):
         expected = {
             "nba_official",
@@ -32,6 +32,37 @@ class OfficialLeagueInjurySourceTests(unittest.TestCase):
         self.assertEqual(article["title"], "NBA Injury Report")
         self.assertIn("Official player availability", article["description"])
         self.assertIn("Player status: Out", article["content_text"])
+
+    async def test_official_article_extracts_only_exact_player_team_and_status(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = str(Path(directory) / "injuries.sqlite3")
+            provider = BasketballInjurySources(database_path)
+            await provider.init()
+            now = "2026-12-11T12:00:00+00:00"
+            async with __import__("aiosqlite").connect(database_path) as db:
+                await db.execute("""
+                    INSERT INTO injury_source_articles
+                    (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    "official-1", "nba_official",
+                    "https://www.nba.com/players/injury-report",
+                    "NBA Injury Report", "Player availability",
+                    now, now,
+                    "Boston Celtics injury report. Jayson Tatum is out with a left ankle injury.",
+                ))
+                await db.commit()
+            rows = await provider.records_for_match_candidates([
+                {"player": "Jayson Tatum", "team": "Boston Celtics", "league": "NBA"},
+                {"player": "Jaylen Brown", "team": "Boston Celtics", "league": "NBA"},
+                {"player": "Jayson Tatum", "team": "Miami Heat", "league": "NBA"},
+            ])
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["status"], "Out")
+            self.assertEqual(rows[0]["team"]["name"], "Boston Celtics")
 
 
 if __name__ == "__main__":

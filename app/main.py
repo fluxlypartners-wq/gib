@@ -786,6 +786,52 @@ async def build_report(
         ) or flashscore_name_match:
             match_injuries.append(row)
 
+    # Enrich the report only when an official page contains an exact Flashscore
+    # player + team match and a nearby availability signal. No names are guessed.
+    try:
+        candidate_players = []
+        lineups = flashscore_details.get("lineups") or {}
+        for side in ("home", "away"):
+            side_data = lineups.get(side) if isinstance(lineups, dict) else None
+            if isinstance(side_data, dict):
+                players = side_data.get("players") or side_data.get("lineup") or []
+            elif isinstance(side_data, list):
+                players = side_data
+            else:
+                players = []
+            team_name = str(fixture.get(side) or "")
+            for player_item in players:
+                if isinstance(player_item, dict):
+                    nested_player = player_item.get("player") if isinstance(player_item.get("player"), dict) else {}
+                    player_name = (
+                        player_item.get("name") or player_item.get("playerName")
+                        or player_item.get("title") or nested_player.get("name")
+                    )
+                else:
+                    player_name = str(player_item or "")
+                if player_name:
+                    candidate_players.append({
+                        "player": str(player_name),
+                        "team": team_name,
+                        "league": league_name,
+                    })
+        official_rows = await injury_sources.records_for_match_candidates(candidate_players)
+        existing = {
+            (str((row.get("player") or {}).get("name") or "").casefold(),
+             str((row.get("team") or {}).get("name") or "").casefold())
+            for row in match_injuries
+        }
+        for row in official_rows:
+            identity = (
+                str((row.get("player") or {}).get("name") or "").casefold(),
+                str((row.get("team") or {}).get("name") or "").casefold(),
+            )
+            if identity not in existing:
+                match_injuries.append(row)
+                existing.add(identity)
+    except Exception:
+        logger.exception("Official league injury evidence could not be merged into the match report.")
+
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
         report_text = (
@@ -1576,7 +1622,11 @@ async def post_init(application: Application):
             first=45,
             name="basketball-injury-web-sources-every-15-minutes",
         )
-        logger.info("Basketball injury web sources scheduled every 15 minutes (5 independent sources).")
+        logger.info(
+            "Basketball injury web sources scheduled every 15 minutes (%s official league sources, %s independent sources).",
+            sum(1 for name in injury_sources._status if name.endswith("_official")),
+            sum(1 for name in injury_sources._status if not name.endswith("_official")),
+        )
     else:
         logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
