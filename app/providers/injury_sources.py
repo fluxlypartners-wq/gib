@@ -364,3 +364,15 @@ class BasketballInjurySources:
             for name, current in self._status.items()
         ]
         return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
+
+    async def articles(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(250, int(limit)))
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute("""
+                SELECT source, url, title, description, published_at, fetched_at
+                FROM injury_source_articles
+                ORDER BY COALESCE(published_at, fetched_at) DESC, fetched_at DESC
+                LIMIT ?
+            """, (limit,))).fetchall()
+        return [dict(row) for row in rows]
