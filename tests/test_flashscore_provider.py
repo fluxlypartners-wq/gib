@@ -75,52 +75,23 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
                 self.assertEqual(meta["count"], 1)
             asyncio.run(scenario())
 
-    def test_actor_input_matches_apify_schema(self):
+    def test_native_feed_parser_reads_match_rows(self):
+        rows = FlashscoreBasketballProvider._records(
+            "ZA÷USA: NBA¬ZE÷nba~AA÷game-1¬AB÷1¬AC÷1¬AD÷1796844600¬"
+            "AE÷Boston Celtics¬AF÷Miami Heat¬PX÷home-1¬PY÷away-1¬AG÷0¬AH÷0~"
+        )
+        self.assertEqual(len(rows), 2)
+        record = FlashscoreBasketballProvider._fixture_record(
+            rows[1], rows[0], "Europe/Warsaw"
+        )
+        self.assertEqual(record["matchId"], "game-1")
+        self.assertEqual(record["homeTeam"]["name"], "Boston Celtics")
+        self.assertEqual(record["awayTeam"]["name"], "Miami Heat")
+        self.assertEqual(record["competition"]["name"], "NBA")
+
+    def test_direct_provider_is_enabled_without_external_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
-        actor_input = provider._build_actor_input()
-        self.assertEqual(actor_input["sports"], ["basketball"])
-        self.assertEqual(actor_input["days"], ["0", "1"])
-        self.assertTrue(all(isinstance(day, str) for day in actor_input["days"]))
-        self.assertTrue(actor_input["includeLineups"])
-        self.assertTrue(actor_input["includeMissingPlayers"])
-
-
-    def test_async_apify_run_fetches_dataset_without_token_in_url(self):
-        class FakeResponse:
-            def __init__(self, payload, status_code=200, text=""):
-                self._payload = payload
-                self.status_code = status_code
-                self.text = text
-
-            def json(self):
-                return self._payload
-
-        class FakeClient:
-            def __init__(self):
-                self.calls = []
-
-            async def post(self, url, headers, json):
-                self.calls.append(("POST", url, headers, json))
-                return FakeResponse({"data": {"id": "run-1", "defaultDatasetId": "dataset-1"}})
-
-            async def get(self, url, headers, params=None):
-                self.calls.append(("GET", url, headers, params))
-                if "/actor-runs/" in url:
-                    return FakeResponse({"data": {"status": "SUCCEEDED", "defaultDatasetId": "dataset-1"}})
-                return FakeResponse([{"sport": "basketball", "matchId": "m1"}])
-
-        async def scenario():
-            provider = FlashscoreBasketballProvider("private-token", "/tmp/unused-flashscore.sqlite3")
-            client = FakeClient()
-            rows = await provider._run_actor_and_fetch_items(client, provider._build_actor_input())
-            self.assertEqual(rows[0]["matchId"], "m1")
-            self.assertEqual(client.calls[0][0], "POST")
-            self.assertNotIn("private-token", client.calls[0][1])
-            self.assertEqual(client.calls[0][2]["Authorization"], "Bearer private-token")
-            self.assertTrue(any("/datasets/dataset-1/items" in call[1] for call in client.calls))
-
-        asyncio.run(scenario())
-
+        self.assertTrue(provider.enabled)
 
     def test_matches_team_names_across_punctuation_and_provider_fields(self):
         fixture = {"home": "Olimpia Milano", "away": "Real Madrid", "league": "EuroLeague"}
@@ -136,9 +107,9 @@ class FlashscoreBasketballProviderTests(unittest.TestCase):
         self.assertEqual(rows[0]["player"]["name"], "Test Player")
         self.assertEqual(rows[0]["team"]["name"], "Olimpia-Milano")
 
-    def test_disabled_without_apify_token(self):
+    def test_direct_provider_is_enabled_without_apify_token(self):
         provider = FlashscoreBasketballProvider("", "/tmp/unused-flashscore.sqlite3")
-        self.assertFalse(provider.enabled)
+        self.assertTrue(provider.enabled)
 
 
 if __name__ == "__main__":

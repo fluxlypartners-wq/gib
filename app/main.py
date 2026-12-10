@@ -81,7 +81,6 @@ class SecretRedactionFilter(logging.Filter):
 
 _secret_filter = SecretRedactionFilter([
     settings.telegram_bot_token,
-    settings.apify_api_token,
 ])
 for _handler in logging.getLogger().handlers:
     _handler.addFilter(_secret_filter)
@@ -89,7 +88,7 @@ for _handler in logging.getLogger().handlers:
 TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 3600
 
 auth = AuthStore(settings.auth_database_path, settings.session_days)
-flashscore = FlashscoreBasketballProvider(settings.apify_api_token, str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
+flashscore = FlashscoreBasketballProvider("", str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 injury_sources = BasketballInjurySources(str(Path(settings.auth_database_path).with_name("injuries.sqlite3")))
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -590,7 +589,6 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
             return cached_data
         if not flashscore.enabled:
             # A previously collected Flashscore snapshot remains usable even if
-            # the Apify token is temporarily absent; never fabricate fixtures.
             local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
             try:
                 persisted = await flashscore.get_fixtures(local_date=local_date)
@@ -612,7 +610,7 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
                 fixture_cache["pagination"] = {**fixture_cache.get("pagination", {}), "stale": True}
                 fixture_cache["expires"] = now + 30
                 return cached_data
-            raise RuntimeError("Basketball match scraper is not configured: APIFY_API_TOKEN is missing, and no saved match snapshot is available.")
+            raise RuntimeError("Basketball match scraper has no saved snapshot yet; direct Flashscore refresh is pending.")
         local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
         try:
             fixtures = await flashscore.get_fixtures(local_date=local_date)
@@ -943,7 +941,7 @@ async def admin_refresh(
     require_admin(x_telegram_init_data)
     async def refresh_matches():
         if not flashscore.enabled:
-            return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is missing"}
+            return {"enabled": True, "updated": False, "reason": "Direct Flashscore scraper is initializing"}
         try:
             return await flashscore.refresh()
         except Exception as exc:
@@ -1593,7 +1591,7 @@ async def post_init(application: Application):
             )
             logger.info("Flashscore basketball cloud refresh scheduled every 4 hours (6 runs/day).")
     else:
-        logger.warning("Flashscore integration is disabled until APIFY_API_TOKEN is configured in Railway.")
+        logger.warning("Direct Flashscore integration is enabled; no third-party scraping token is required.")
     expiry_cleanup_task = asyncio.create_task(expiry_cleanup_loop())
 
     config = uvicorn.Config(

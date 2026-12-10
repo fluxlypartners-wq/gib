@@ -19,7 +19,6 @@ class Settings:
     telegram_bot_token: str
     telegram_admin_ids: frozenset[int]
     webapp_url: str
-    apify_api_token: str
     auth_database_path: str
     timezone: str
     session_days: int
@@ -70,7 +69,6 @@ def load_settings() -> Settings:
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
         telegram_admin_ids=admin_ids,
         webapp_url=webapp_url,
-        apify_api_token=os.getenv("APIFY_API_TOKEN", "").strip(),
         auth_database_path=os.getenv("AUTH_DATABASE_PATH", "/data/auth.sqlite3"),
         timezone=timezone_name,
         session_days=_int_setting("SESSION_DAYS", 7, 1, 30),
