@@ -786,6 +786,48 @@ async def build_report(
         ) or flashscore_name_match:
             match_injuries.append(row)
 
+    # Enrich the report only when an official page contains an exact Flashscore
+    # player + team match and a nearby availability signal. No names are guessed.
+    try:
+        candidate_players = []
+        lineups = flashscore_details.get("lineups") or {}
+        for side in ("home", "away"):
+            side_data = lineups.get(side) if isinstance(lineups, dict) else None
+            if isinstance(side_data, dict):
+                players = side_data.get("players") or side_data.get("lineup") or []
+            elif isinstance(side_data, list):
+                players = side_data
+            else:
+                players = []
+            team_name = str(fixture.get(side) or "")
+            for player_item in players:
+                if isinstance(player_item, dict):
+                    player_name = player_item.get("name") or player_item.get("playerName") or player_item.get("title")
+                else:
+                    player_name = str(player_item or "")
+                if player_name:
+                    candidate_players.append({
+                        "player": str(player_name),
+                        "team": team_name,
+                        "league": league_name,
+                    })
+        official_rows = await injury_sources.records_for_match_candidates(candidate_players)
+        existing = {
+            (str((row.get("player") or {}).get("name") or "").casefold(),
+             str((row.get("team") or {}).get("name") or "").casefold())
+            for row in match_injuries
+        }
+        for row in official_rows:
+            identity = (
+                str((row.get("player") or {}).get("name") or "").casefold(),
+                str((row.get("team") or {}).get("name") or "").casefold(),
+            )
+            if identity not in existing:
+                match_injuries.append(row)
+                existing.add(identity)
+    except Exception:
+        logger.exception("Official league injury evidence could not be merged into the match report.")
+
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
         report_text = (
