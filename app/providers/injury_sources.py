@@ -15,7 +15,6 @@ logger = logging.getLogger("sports-intelligence.injury-sources")
 
 SOURCES = {
     # Official league injury / availability pages and newsrooms.
-    "nba_official": "https://www.nba.com/players/injury-report",
     "acb_official": "https://acb.com/es/liga/noticias",
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
