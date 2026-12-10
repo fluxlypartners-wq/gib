@@ -191,8 +191,20 @@ window.openMatch=async function(id){
 };
 async function adminUsers(){
  if(!admin)return;
- try{const d=await api("/api/admin/users");$("adminUsers").innerHTML=(d.users||[]).map(u=>'<div class="user-row"><div><b>'+esc(u.username)+'</b><div class="source-meta">'+esc(u.status||"active")+' · '+esc(u.expires_at?new Date(u.expires_at*1000).toLocaleDateString():"—")+'</div></div><span class="tag">'+esc(u.account_id||"ACCOUNT")+'</span></div>').join("")||'<div class="empty">No accounts.</div>'}
- catch(e){$("adminUsers").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+ try{
+  const d=await api("/api/admin/users");
+  $("adminUsers").innerHTML=(d.users||[]).map(u=>'<div class="user-row"><div><b>'+esc(u.username)+'</b><div class="source-meta">'+esc(u.status||"active")+' · expires '+esc(u.expires_at?new Date(u.expires_at*1000).toLocaleDateString():"—")+'</div></div><div class="detail-actions"><button class="secondary" data-action="extend" data-user="'+esc(u.username)+'">+30D</button><button class="secondary" data-action="reset" data-user="'+esc(u.username)+'">RESET</button><button class="secondary" data-action="revoke" data-user="'+esc(u.username)+'">REVOKE</button></div></div>').join("")||'<div class="empty">No accounts.</div>';
+  $("adminUsers").querySelectorAll("button[data-action]").forEach(b=>b.addEventListener("click",async()=>{
+   const u=b.dataset.user,act=b.dataset.action;
+   if(act==="revoke"&&!confirm("Revoke access for "+u+"?"))return;
+   try{
+    if(act==="extend")await api("/api/admin/users/"+encodeURIComponent(u)+"/extend",{method:"POST",body:JSON.stringify({days:30})});
+    if(act==="revoke")await api("/api/admin/users/"+encodeURIComponent(u)+"/revoke",{method:"POST"});
+    if(act==="reset"){const r=await api("/api/admin/users/"+encodeURIComponent(u)+"/reset-password",{method:"POST"});const c=r.credentials;alert("Username: "+c.username+"\\nPassword: "+c.password+(c.user_id_key?"\\nUser ID key: "+c.user_id_key:""))}
+    await adminUsers();
+   }catch(e){alert(e.message)}
+  }));
+ }catch(e){$("adminUsers").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
 }
 window.loadAdminUsers=adminUsers;
 $("refreshUsers")?.addEventListener("click",adminUsers);
