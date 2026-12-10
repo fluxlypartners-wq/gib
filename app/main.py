@@ -938,6 +938,30 @@ async def admin_refresh(
     return {"matches": matches, "articles": articles}
 
 
+@api.get("/api/admin/injuries")
+async def admin_injuries(
+    x_telegram_init_data: str | None = Header(default=None),
+    refresh: bool = Query(default=False),
+):
+    require_admin(x_telegram_init_data)
+    cached = injury_index_cache.get("data")
+    if refresh or cached is None or injury_index_cache.get("expires", 0) <= time.time():
+        await _refresh_injury_index_data()
+    return injury_index_cache.get("data") or {
+        "injuries": [], "partial": True, "loading": False,
+        "errors": ["No availability data is available yet."],
+    }
+
+
+@api.get("/api/admin/articles")
+async def admin_articles(
+    x_telegram_init_data: str | None = Header(default=None),
+    limit: int = Query(default=100, ge=1, le=250),
+):
+    require_admin(x_telegram_init_data)
+    return {"articles": await injury_sources.articles(limit)}
+
+
 # --------------------------------------------------
 # MEMBER LOGIN
 # --------------------------------------------------
