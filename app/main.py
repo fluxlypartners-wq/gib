@@ -1654,6 +1654,20 @@ async def flashscore_refresh_job(context: ContextTypes.DEFAULT_TYPE):
         logger.exception("Scheduled Flashscore basketball refresh failed; cached cloud snapshot remains available.")
 
 
+async def flashscore_lineup_refresh_job(context: ContextTypes.DEFAULT_TYPE):
+    if not flashscore.enabled:
+        return
+    try:
+        result = await flashscore.refresh_near_term_lineups()
+        logger.info(
+            "Scheduled near-term Flashscore lineup refresh complete: checked %s, updated %s, lineups %s.",
+            result.get("checked", 0), result.get("updated", 0), result.get("lineups", 0),
+        )
+        injury_index_cache["expires"] = 0
+    except Exception:
+        logger.exception("Scheduled near-term Flashscore lineup refresh failed.")
+
+
 async def injury_sources_refresh_job(context: ContextTypes.DEFAULT_TYPE):
     try:
         result = await injury_sources.refresh()
@@ -1679,6 +1693,12 @@ async def post_init(application: Application):
             interval=15 * 60,
             first=45,
             name="basketball-injury-web-sources-every-15-minutes",
+        )
+        job_queue.run_repeating(
+            flashscore_lineup_refresh_job,
+            interval=15 * 60,
+            first=90,
+            name="flashscore-basketball-lineups-every-15-minutes",
         )
         logger.info(
             "Basketball injury web sources scheduled every 15 minutes (%s official league sources, %s independent sources).",
