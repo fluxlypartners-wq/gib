@@ -802,7 +802,11 @@ async def build_report(
             team_name = str(fixture.get(side) or "")
             for player_item in players:
                 if isinstance(player_item, dict):
-                    player_name = player_item.get("name") or player_item.get("playerName") or player_item.get("title")
+                    nested_player = player_item.get("player") if isinstance(player_item.get("player"), dict) else {}
+                    player_name = (
+                        player_item.get("name") or player_item.get("playerName")
+                        or player_item.get("title") or nested_player.get("name")
+                    )
                 else:
                     player_name = str(player_item or "")
                 if player_name:
@@ -1618,7 +1622,11 @@ async def post_init(application: Application):
             first=45,
             name="basketball-injury-web-sources-every-15-minutes",
         )
-        logger.info("Basketball injury web sources scheduled every 15 minutes (5 independent sources).")
+        logger.info(
+            "Basketball injury web sources scheduled every 15 minutes (%s official league sources, %s independent sources).",
+            sum(1 for name in injury_sources._status if name.endswith("_official")),
+            sum(1 for name in injury_sources._status if not name.endswith("_official")),
+        )
     else:
         logger.error("Injury web-source scheduler unavailable: install python-telegram-bot[job-queue].")
     if flashscore.enabled:
