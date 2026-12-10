@@ -3,7 +3,7 @@ import unittest
 from app.providers.injury_sources import SOURCES, BasketballInjurySources
 
 
-class OfficialLeagueInjurySourceTests(unittest.TestCase):
+class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
     def test_official_league_sources_are_registered(self):
         expected = {
             "nba_official",
