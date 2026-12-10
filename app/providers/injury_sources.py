@@ -407,7 +407,7 @@ class BasketballInjurySources:
         pos = normalized_text.find(normalized_player)
         if pos < 0:
             return None
-        snippet = normalized_text[max(0, pos - 180):pos + len(normalized_player) + 220]
+        snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
         patterns = (
             (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir)\b", "Out"),
             (r"\b(doubtful|unlikely to play)\b", "Doubtful"),
@@ -457,13 +457,14 @@ class BasketballInjurySources:
                     continue
                 text = f'{article["title"] or ""}. {article["content_text"] or ""}'
                 normalized = self._normalized_match_text(text)
-                # Require both exact normalized entities in the same official article.
-                if team_key not in normalized:
-                    continue
                 found = self._status_near_player(text, player)
                 if not found:
                     continue
                 status, snippet = found
+                # Require the team name near the player's own status line,
+                # not merely somewhere else in a multi-team injury article.
+                if team_key not in self._normalized_match_text(snippet):
+                    continue
                 reason = re.sub(r"\s+", " ", snippet).strip()[:320]
                 source = str(article["source"])
                 url = str(article["url"])
