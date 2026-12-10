@@ -1,141 +1,172 @@
-import asyncio
-import json
-import logging
-import os
-import time
-from datetime import datetime, timezone
-from pathlib import Path
-
-import aiosqlite
-import httpx
-
-
-logger = logging.getLogger("injury-bot.flashscore")
-
-
 class FlashscoreBasketballProvider:
-    """Apify-backed Flashscore basketball snapshot with durable SQLite storage."""
+    """Direct Flashscore basketball collector. No third-party scraping service."""
 
-    def __init__(self, token: str, database_path: str, actor_id: str = "panix~flashscore-scraper"):
-        self.token = (token or "").strip()
-        self.actor_id = actor_id.strip() or "panix~flashscore-scraper"
+    SITE = "https://www.flashscore.com"
+    FEED = "https://global.flashscore.ninja/2/x/feed/"
+    GRAPHQL = "https://2.ds.lsapp.eu/pq_graphql"
+    SPORT_ID = 3
+    STAGES = {1:"Scheduled",2:"Live",3:"Finished",4:"Postponed",5:"Cancelled",
+              6:"Extra Time",22:"1st Quarter",23:"2nd Quarter",24:"3rd Quarter",
+              25:"4th Quarter",36:"Interrupted",37:"Abandoned",43:"Delayed"}
+
+    def __init__(self, token: str = "", database_path: str = ""):
         self.database_path = database_path
         self._lock = asyncio.Lock()
         self._last_run = None
         self._last_error = None
         self._last_count = 0
+        self._client = httpx.AsyncClient(
+            timeout=httpx.Timeout(35.0, connect=15.0),
+            headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+                     "Referer": self.SITE + "/", "Origin": self.SITE,
+                     "Accept-Language":"en-US,en;q=0.9"}
+        )
 
     @property
     def enabled(self) -> bool:
-        return bool(self.token)
+        return True
 
     async def init(self):
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self.database_path, timeout=30) as db:
             await db.execute("PRAGMA journal_mode=WAL")
             await db.execute("PRAGMA busy_timeout=30000")
-            await db.execute("""
-                CREATE TABLE IF NOT EXISTS flashscore_basketball_snapshot (
-                    snapshot_key TEXT PRIMARY KEY,
-                    payload TEXT NOT NULL,
-                    fetched_at TEXT NOT NULL,
-                    item_count INTEGER NOT NULL
-                )
-            """)
+            await db.execute("""CREATE TABLE IF NOT EXISTS flashscore_basketball_snapshot (
+                snapshot_key TEXT PRIMARY KEY, payload TEXT NOT NULL,
+                fetched_at TEXT NOT NULL, item_count INTEGER NOT NULL)""")
             await db.commit()
 
     async def close(self):
-        return None
+        await self._client.aclose()
 
-    def _build_actor_input(self, match_ids: list[str] | None = None) -> dict:
-        # A dedicated match-ID pass retrieves detail packs after the fixture feed.
-        if match_ids is not None:
-            return {
-                "matchIds": [str(match_id) for match_id in match_ids if str(match_id).strip()],
-                "includeLineups": True,
-                "includeMissingPlayers": True,
-                "includeStatistics": True,
-                "maxItems": 1000,
-                "maxConcurrency": 3,
-                "maxRetries": 2,
-            }
+    async def _feed_sign(self) -> str:
+        response = await self._client.get(self.SITE + "/")
+        response.raise_for_status()
+        match = __import__("re").search(r"feed_sign\\s*[:=]\\s*['\\"]([A-Za-z0-9_-]{4,32})['\\"]", response.text)
+        if not match:
+            raise RuntimeError("Flashscore feed signature was not found on homepage")
+        return match.group(1)
+
+    async def _get_feed(self, name: str, sign: str) -> str:
+        response = await self._client.get(self.FEED + name, headers={"x-fsign":sign})
+        if response.status_code == 404:
+            return ""
+        response.raise_for_status()
+        body = (response.text or "").strip()
+        return "" if body in {"", "0", "A1÷¬~"} else body
+
+    async def _graphql(self, query_hash: str, event_id: str) -> dict:
+        response = await self._client.get(self.GRAPHQL, params={"_hash":query_hash,"eventId":event_id,"projectId":"2"})
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload,dict) or payload.get("errors") and not payload.get("data"):
+            raise RuntimeError(f"Flashscore query {query_hash} returned an invalid response")
+        return payload.get("data") or {}
+
+    @staticmethod
+    def _records(text: str) -> list[dict]:
+        output=[]
+        for chunk in (text or "").split("~"):
+            row={}
+            for pair in chunk.split("¬"):
+                key,sep,value=pair.partition("÷")
+                if sep and key not in row: row[key]=value
+            if row: output.append(row)
+        return output
+
+    @staticmethod
+    def _timestamp(value):
+        try:
+            return datetime.fromtimestamp(int(value),tz=timezone.utc).isoformat()
+        except (TypeError,ValueError,OSError,OverflowError):
+            return None
+
+    @classmethod
+    def _fixture_record(cls, row: dict, header: dict, timezone_name: str) -> dict | None:
+        match_id=str(row.get("AA") or "").strip()
+        home=str(row.get("AE") or "").strip()
+        away=str(row.get("AF") or "").strip()
+        if not match_id or not home or not away: return None
+        try:
+            from zoneinfo import ZoneInfo
+            start=datetime.fromtimestamp(int(row.get("AD") or 0),tz=timezone.utc)
+            local=start.astimezone(ZoneInfo(timezone_name))
+            local_date=local.date().isoformat()
+            local_time=local.strftime("%H:%M")
+        except Exception:
+            start=None; local_date=None; local_time=None
+        bucket=int(row.get("AB") or 1) if str(row.get("AB") or "1").isdigit() else 1
+        stage=int(row.get("AC") or bucket) if str(row.get("AC") or str(bucket)).isdigit() else bucket
+        competition=str(header.get("ZA") or "Basketball").split(":")[-1].strip()
+        league_id=str(header.get("ZE") or header.get("ZC") or competition)
         return {
-            "sports": ["basketball"],
-            # Apify actor schema declares days as string[], not integer[].
-            "days": ["0", "1"],
-            "timezone": os.getenv("DISPLAY_TIMEZONE", "Europe/Warsaw"),
-            "includeLineups": True,
-            "includeMissingPlayers": True,
-            "includeIncidents": False,
-            "includeStatistics": False,
-            "includeOdds": False,
-            "includeH2H": False,
-            "includeStandings": False,
-            "includeMarkdown": False,
-            "onlyChanged": False,
-            "maxItems": 1000,
-            "maxConcurrency": 3,
-            "maxRetries": 2,
+            "sport":"basketball","matchId":match_id,"id":match_id,
+            "localDate":local_date,"localStartTime":local_time,
+            "startTime":cls._timestamp(row.get("AD")),
+            "status":cls.STAGES.get(stage,cls.STAGES.get(bucket,"Scheduled")),
+            "statusBucket":bucket,"homeTeam":{"id":row.get("PX"),"name":home},
+            "awayTeam":{"id":row.get("PY"),"name":away},
+            "competition":{"id":league_id,"name":competition},
+            "competitionId":league_id,
+            "homeScore":row.get("AG"),"awayScore":row.get("AH"),
+            "periods":[{"home":row.get(k),"away":row.get(v)} for k,v in
+                       (("BA","BB"),("BC","BD"),("BE","BF"),("BG","BH")) if row.get(k) is not None or row.get(v) is not None],
+            "url":f"{cls.SITE}/match/{match_id}/",
+            "lineups":None,"predictedLineups":None,"missingPlayers":{"home":[],"away":[]},
+            "detailsStatus":{"lineups":"pending","missingPlayers":"pending"}
         }
 
     @staticmethod
-    def _response_error(response: httpx.Response, token: str) -> RuntimeError:
-        detail = (response.text or "").replace(token, "[REDACTED]")[:500]
-        suffix = f": {detail}" if detail else ""
-        return RuntimeError(f"Apify API returned HTTP {response.status_code}{suffix}")
+    def _player_name(player: dict) -> str:
+        return str(player.get("listName") or player.get("name") or
+                   (player.get("participant") or {}).get("name") or "").strip()
 
-    async def _run_actor_and_fetch_items(self, client: httpx.AsyncClient, actor_input: dict) -> list:
-        # Use the asynchronous Runs API: the synchronous endpoint can time out
-        # while collecting lineups and missing-player details for a full slate.
-        headers = {"Authorization": f"Bearer {self.token}"}
-        actor_url = f"https://api.apify.com/v2/acts/{self.actor_id}/runs"
-        response = await client.post(actor_url, headers=headers, json=actor_input)
-        if response.status_code >= 400:
-            raise self._response_error(response, self.token)
-        body = response.json()
-        run = body.get("data") if isinstance(body, dict) else None
-        run_id = run.get("id") if isinstance(run, dict) else None
-        dataset_id = run.get("defaultDatasetId") if isinstance(run, dict) else None
-        if not run_id:
-            raise RuntimeError("Apify did not return a run ID")
+    @classmethod
+    def _lineups_from_graphql(cls, data: dict) -> dict | None:
+        event=(data or {}).get("findEventById") or {}
+        participants=event.get("eventParticipants") or []
+        result={"home":{"formation":None,"groups":[]},"away":{"formation":None,"groups":[]}}
+        for participant in participants:
+            side=((participant.get("type") or {}).get("side") or "").lower()
+            if side not in result: continue
+            lineup=participant.get("lineup") or {}
+            result[side]["formation"]=(lineup.get("formation") or {}).get("name")
+            players={str(p.get("id")):p for p in lineup.get("players") or [] if p.get("id") is not None}
+            placed=set()
+            for group in sorted(lineup.get("groups") or [],key=lambda g:g.get("sortKey") or 0):
+                members=[]
+                for pid in group.get("playerIds") or []:
+                    p=players.get(str(pid))
+                    if not p: continue
+                    placed.add(str(pid))
+                    members.append({"id":p.get("id"),"name":cls._player_name(p),
+                                    "number":p.get("number"),"position":", ".join(
+                                        x.get("title","") for x in p.get("playerRoles") or [] if x.get("title")) or None})
+                if members: result[side]["groups"].append({"name":group.get("name"),"players":members})
+            remaining=[{"id":p.get("id"),"name":cls._player_name(p),"number":p.get("number")}
+                       for pid,p in players.items() if pid not in placed and cls._player_name(p)]
+            if remaining: result[side]["groups"].append({"name":"Other","players":remaining})
+        return result if any(v["groups"] for v in result.values()) else None
 
-        deadline = time.monotonic() + 900
-        terminal_failures = {"FAILED", "ABORTED", "TIMED-OUT"}
-        while time.monotonic() < deadline:
-            status_response = await client.get(
-                f"https://api.apify.com/v2/actor-runs/{run_id}",
-                headers=headers,
-            )
-            if status_response.status_code >= 400:
-                raise self._response_error(status_response, self.token)
-            status_body = status_response.json()
-            run_data = status_body.get("data") if isinstance(status_body, dict) else None
-            if not isinstance(run_data, dict):
-                raise RuntimeError("Apify returned an invalid actor-run status")
-            status = str(run_data.get("status") or "").upper()
-            dataset_id = run_data.get("defaultDatasetId") or dataset_id
-            if status == "SUCCEEDED":
-                break
-            if status in terminal_failures:
-                message = str(run_data.get("statusMessage") or status)[:300]
-                raise RuntimeError(f"Apify actor run {status}: {message}")
-            await asyncio.sleep(5)
-        else:
-            raise RuntimeError("Apify basketball scrape exceeded the 15-minute run limit")
-
-        if not dataset_id:
-            raise RuntimeError("Apify completed the run without a dataset ID")
-        items_response = await client.get(
-            f"https://api.apify.com/v2/datasets/{dataset_id}/items",
-            headers=headers,
-            params={"clean": "true", "format": "json", "limit": 1000},
-        )
-        if items_response.status_code >= 400:
-            raise self._response_error(items_response, self.token)
-        payload = items_response.json()
-        if not isinstance(payload, list):
-            raise RuntimeError("Apify returned an unexpected dataset response")
-        return payload
+    @classmethod
+    def _missing_from_graphql(cls, data: dict) -> dict:
+        sides={"home":[],"away":[]}
+        event=(data or {}).get("findEventById") or {}
+        for participant in event.get("eventParticipants") or []:
+            side=((participant.get("type") or {}).get("side") or "").lower()
+            if side not in sides: continue
+            lineup=participant.get("lineup") or {}
+            for questionable,key in ((False,"missingPlayers"),(True,"unsureMissingPlayers")):
+                for item in lineup.get(key) or []:
+                    player=item.get("player") or {}
+                    name=cls._player_name(player)
+                    if not name: continue
+                    sides[side].append({"player":{"id":player.get("participantId") or player.get("id"),"name":name},
+                        "status":"Questionable" if questionable else "Out",
+                        "availability":"Questionable" if questionable else "Out",
+                        "reason":item.get("reason") or "",
+                        "team": {"name":participant.get("name") or ""}})
+        return sides
 
     @staticmethod
     def _has_lineup_data(record: dict) -> bool:
@@ -185,88 +216,68 @@ class FlashscoreBasketballProvider:
         return merged
 
     async def refresh(self) -> dict:
-        if not self.enabled:
-            return {"enabled": False, "updated": False, "reason": "APIFY_API_TOKEN is not configured"}
         async with self._lock:
-            actor_input = self._build_actor_input()
             try:
-                timeout = httpx.Timeout(30.0, connect=15.0)
-                async with httpx.AsyncClient(timeout=timeout) as client:
-                    payload = await self._run_actor_and_fetch_items(client, actor_input)
-                records = [row for row in payload if isinstance(row, dict)]
+                from zoneinfo import ZoneInfo
+                now=datetime.now(ZoneInfo(os.getenv("DISPLAY_TIMEZONE","Europe/Warsaw")))
+                offset=int((now.utcoffset() or __import__("datetime").timedelta()).total_seconds()/3600)
+                sign=await self._feed_sign()
+                records=[]
+                # Flashscore's native basketball feed exposes a rolling day window.
+                for day_offset in (0,1):
+                    feed=await self._get_feed(f"f_{self.SPORT_ID}_{day_offset}_{offset}_en_1",sign)
+                    header={}
+                    for row in self._records(feed):
+                        if "ZA" in row:
+                            header=row
+                        elif "AA" in row:
+                            record=self._fixture_record(row,header,os.getenv("DISPLAY_TIMEZONE","Europe/Warsaw"))
+                            if record: records.append(record)
                 if not records:
-                    raise RuntimeError("Flashscore returned zero basketball records; previous snapshot preserved")
-                # Reject a mixed-sport response rather than storing unrelated data.
-                records = [
-                    row for row in records
-                    if str(row.get("sport") or "basketball").casefold() in {"basketball", "basket"}
-                ]
-                if not records:
-                    raise RuntimeError("Flashscore response contained no basketball events")
-
-                # Re-query every match missing lineup or absence data by its
-                # Flashscore ID. Source-unavailable sections remain explicitly
-                # unavailable; no synthetic lineup or healthy status is created.
-                match_ids = [
-                    str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
-                    for row in records
-                    if self._needs_detail_backfill(row)
-                    and str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
-                ]
-                backfill_count = 0
-                if match_ids:
-                    try:
-                        detail_input = self._build_actor_input(match_ids)
-                        async with httpx.AsyncClient(timeout=timeout) as client:
-                            detail_records = await self._run_actor_and_fetch_items(client, detail_input)
-                        by_id = {
-                            str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip(): row
-                            for row in detail_records if isinstance(row, dict)
-                        }
-                        for index, row in enumerate(records):
-                            match_id = str(row.get("matchId") or row.get("id") or row.get("eventId") or "").strip()
-                            detail_row = by_id.get(match_id)
-                            if detail_row:
-                                records[index] = self._merge_match_details(row, detail_row)
-                                backfill_count += 1
-                    except Exception as detail_exc:
-                        logger.warning(
-                            "Flashscore detail backfill failed for %s matches; initial snapshot retained: %s",
-                            len(match_ids), str(detail_exc)[:180],
-                        )
-
-                lineup_count = sum(1 for row in records if self._has_lineup_data(row))
-                absence_count = sum(1 for row in records if self._has_missing_player_data(row))
-                fetched_at = datetime.now(timezone.utc).isoformat()
-                encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":"))
-                async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                    raise RuntimeError("Flashscore returned no basketball fixtures; previous snapshot preserved")
+                semaphore=asyncio.Semaphore(5)
+                async def enrich(record):
+                    async with semaphore:
+                        event_id=record["matchId"]
+                        try:
+                            lineup_data,missing_data=await asyncio.gather(
+                                self._graphql("dlie2",event_id),self._graphql("dmpe2",event_id),
+                                return_exceptions=True)
+                            if not isinstance(lineup_data,Exception):
+                                lineups=self._lineups_from_graphql(lineup_data)
+                                if lineups: record["lineups"]=lineups
+                                record["detailsStatus"]["lineups"]="ok" if lineups else "unavailable"
+                            else:
+                                record["detailsStatus"]["lineups"]="error"
+                            if not isinstance(missing_data,Exception):
+                                record["missingPlayers"]=self._missing_from_graphql(missing_data)
+                                record["detailsStatus"]["missingPlayers"]="ok"
+                            else:
+                                record["detailsStatus"]["missingPlayers"]="error"
+                        except Exception as exc:
+                            logger.debug("Flashscore detail enrichment failed for %s: %s",event_id,str(exc)[:120])
+                    return record
+                records=await asyncio.gather(*(enrich(r) for r in records))
+                fetched_at=datetime.now(timezone.utc).isoformat()
+                encoded=json.dumps(records,ensure_ascii=False,separators=(",",":"))
+                async with aiosqlite.connect(self.database_path,timeout=30) as db:
                     await db.execute("PRAGMA busy_timeout=30000")
-                    await db.execute("""
-                        INSERT INTO flashscore_basketball_snapshot
-                            (snapshot_key, payload, fetched_at, item_count)
-                        VALUES ('latest', ?, ?, ?)
-                        ON CONFLICT(snapshot_key) DO UPDATE SET
-                            payload=excluded.payload,
-                            fetched_at=excluded.fetched_at,
-                            item_count=excluded.item_count
-                    """, (encoded, fetched_at, len(records)))
+                    await db.execute("""INSERT INTO flashscore_basketball_snapshot
+                        (snapshot_key,payload,fetched_at,item_count) VALUES ('latest',?,?,?)
+                        ON CONFLICT(snapshot_key) DO UPDATE SET payload=excluded.payload,
+                        fetched_at=excluded.fetched_at,item_count=excluded.item_count""",
+                        (encoded,fetched_at,len(records)))
                     await db.commit()
-                self._last_run = fetched_at
-                self._last_error = None
-                self._last_count = len(records)
-                logger.info(
-                    "Flashscore basketball snapshot saved: %s events; detail backfill matched %s; lineups %s; missing-player reports %s.",
-                    len(records), backfill_count, lineup_count, absence_count,
-                )
-                return {
-                    "enabled": True, "updated": True, "count": len(records),
-                    "detail_backfill_matched": backfill_count,
-                    "lineups": lineup_count, "missing_player_reports": absence_count,
-                    "fetched_at": fetched_at,
-                }
+                self._last_run=fetched_at; self._last_error=None; self._last_count=len(records)
+                lineup_count=sum(1 for r in records if r.get("lineups"))
+                absence_count=sum(len(r.get("missingPlayers",{}).get(s,[])) for r in records for s in ("home","away"))
+                logger.info("Direct Flashscore basketball snapshot saved: %s events; lineups %s; absence rows %s",
+                            len(records),lineup_count,absence_count)
+                return {"enabled":True,"updated":True,"count":len(records),"lineups":lineup_count,
+                        "missing_player_reports":absence_count,"fetched_at":fetched_at}
             except Exception as exc:
-                self._last_error = str(exc)[:240]
-                logger.warning("Flashscore basketball refresh failed; retaining last snapshot: %s", self._last_error)
+                self._last_error=str(exc)[:240]
+                logger.warning("Direct Flashscore refresh failed; retaining last snapshot: %s",self._last_error)
                 raise
 
     async def get_snapshot(self) -> tuple[list[dict], dict]:
