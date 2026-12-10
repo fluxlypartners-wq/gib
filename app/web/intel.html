@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<title>Sports Intelligence</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#11151d;--panel2:#171d27;--line:#252d3a;--text:#f4f6fa;--muted:#8d98a9;--green:#42d392;--red:#ff6b72;--amber:#e8b65c;--blue:#8daeff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(16px + env(safe-area-inset-top)) 15px calc(24px + env(safe-area-inset-bottom));}
+.wrap{max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 0 23px}
+.brand{display:flex;align-items:center;gap:11px}.mark{width:36px;height:36px;border-radius:11px;background:#eaf0ff;color:#111827;display:grid;place-items:center;font-weight:900;font-size:17px}
+.brand-name{font-size:13px;font-weight:850;letter-spacing:1.7px}.brand-sub{font-size:10px;color:var(--muted);margin-top:3px;letter-spacing:1px}
+.live{display:flex;align-items:center;gap:7px;border:1px solid #244638;background:#10241d;color:var(--green);border-radius:30px;padding:7px 10px;font-size:10px;font-weight:800;letter-spacing:.7px}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+h1{font-size:25px;letter-spacing:-.8px;margin:0 0 6px}.subtitle{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 20px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 12px;min-width:0}
+.stat-label{font-size:9px;color:var(--muted);font-weight:800;letter-spacing:1px;text-transform:uppercase}
+.stat-value{font-size:24px;font-weight:800;letter-spacing:-.8px;margin-top:8px;font-variant-numeric:tabular-nums}
+.stat-note{font-size:10px;color:var(--muted);margin-top:3px}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:23px 1px 11px}
+.section-head h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;margin:0}
+.muted{color:var(--muted);font-size:10px}
+button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:9px 12px;font-size:10px;font-weight:800;letter-spacing:.4px}
+button:active{transform:scale(.98)}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.source{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}
+.source-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.source-name{font-size:12px;font-weight:800;letter-spacing:.2px}
+.pill{font-size:8px;font-weight:900;letter-spacing:.7px;border-radius:30px;padding:5px 7px;text-transform:uppercase;white-space:nowrap}
+.pill.ok{background:#10281f;color:var(--green)}.pill.fail{background:#30181c;color:var(--red)}.pill.wait{background:#302817;color:var(--amber)}
+.source-count{font-size:23px;font-weight:850;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.source-caption{font-size:9px;color:var(--muted);margin-top:2px}
+.metrics{display:flex;gap:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.metric{min-width:0}.metric strong{display:block;font-size:12px;font-variant-numeric:tabular-nums}.metric span{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.source-error{font-size:10px;line-height:1.45;color:var(--red);margin-top:10px;overflow-wrap:anywhere}
+.source-time{font-size:9px;color:var(--muted);margin-top:10px}
+.footer{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:flex;justify-content:space-between;gap:10px;align-items:center}
+.footer strong{font-size:10px}.footer span{font-size:9px;color:var(--muted);text-align:right}
+.notice{display:none;border:1px solid #633238;background:#281519;color:#ff9aa0;padding:13px;border-radius:10px;font-size:11px;line-height:1.5;margin:15px 0}
+.loading{grid-column:1/-1;color:var(--muted);font-size:12px;padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+@media(max-width:390px){.grid{grid-template-columns:1fr}.stat{padding:12px 9px}.stat-value{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><div class="mark">SI</div><div><div class="brand-name">SPORTS INTELLIGENCE</div><div class="brand-sub">ADMIN CONSOLE</div></div></div>
+ <div class="live"><span class="dot"></span> PRIVATE</div>
+</header>
+<main>
+ <h1>Injury intelligence</h1>
+ <p class="subtitle">Live diagnostics for the authorized basketball injury research sources. Data refreshes automatically every 15 minutes.</p>
+ <div class="stats">
+  <div class="stat"><div class="stat-label">Stored articles</div><div class="stat-value" id="totalArticles">—</div><div class="stat-note">Persistent database</div></div>
+  <div class="stat"><div class="stat-label">Sources online</div><div class="stat-value" id="onlineSources">—</div><div class="stat-note">Of 5 configured</div></div>
+  <div class="stat"><div class="stat-label">Injury matches</div><div class="stat-value" id="injuryMatches">—</div><div class="stat-note">Latest crawl totals</div></div>
+ </div>
+ <div id="notice" class="notice"></div>
+ <div class="section-head"><h2>Source monitor</h2><button id="refresh" type="button">↻ &nbsp; REFRESH VIEW</button></div>
+ <div class="muted" id="updated" style="margin:0 1px 11px">Waiting for first response…</div>
+ <div class="grid" id="sources"><div class="loading">Connecting to secure admin API…</div></div>
+ <div class="footer"><strong>CRAWL INTERVAL · 15 MIN</strong><span id="nextInfo">Automatic background refresh</span></div>
+</main>
+</div>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#090b10");tg.setBackgroundColor("#090b10")}catch(e){}}
+const initData=tg?.initData||"";
+const $=id=>document.getElementById(id);
+const fmt=value=>{if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})};
+const nice=name=>({proballers:"Proballers",realgm:"RealGM",basketnews:"BasketNews",basketballsphere:"Basketball Sphere",dailyil:"DailyIL"}[name]||name);
+function showError(message){$("notice").style.display="block";$("notice").textContent=message}
+function hideError(){$("notice").style.display="none";$("notice").textContent=""}
+async function api(path){const response=await fetch(path,{headers:{"X-Telegram-Init-Data":initData},cache:"no-store"});let body={};try{body=await response.json()}catch{}if(!response.ok)throw new Error(body.detail||("Request failed ("+response.status+")"));return body}
+function render(data){
+ const sources=Array.isArray(data.sources)?data.sources:[];
+ const online=sources.filter(s=>!s.error&&s.last_success_at).length;
+ const failures=sources.filter(s=>s.error);
+ $("totalArticles").textContent=Number(data.total_stored_articles||0).toLocaleString();
+ $("onlineSources").textContent=online+"/5";
+ $("injuryMatches").textContent=sources.reduce((n,s)=>n+Number(s.injury_articles||0),0).toLocaleString();
+ $("updated").textContent="STATUS CHECKED · "+new Date().toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ $("nextInfo").textContent=failures.length?failures.length+" source issue(s) detected":"All sources monitored";
+ const root=$("sources");root.replaceChildren();
+ if(!sources.length){root.innerHTML='<div class="loading">No source status returned by the API.</div>';return}
+ for(const s of sources){
+  const ok=!s.error&&!!s.last_success_at;
+  const card=document.createElement("article");card.className="source";
+  const top=document.createElement("div");top.className="source-top";
+  const name=document.createElement("div");name.className="source-name";name.textContent=nice(s.source);
+  const pill=document.createElement("span");pill.className="pill "+(s.error?"fail":ok?"ok":"wait");pill.textContent=s.error?"ERROR":ok?"ONLINE":"WAITING";
+  top.append(name,pill);
+  const count=document.createElement("div");count.className="source-count";count.textContent=Number(s.stored_articles||0).toLocaleString();
+  const caption=document.createElement("div");caption.className="source-caption";caption.textContent="ARTICLES STORED";
+  const metrics=document.createElement("div");metrics.className="metrics";
+  for(const [label,value] of [["Pages",s.pages_checked],["Injury hits",s.injury_articles],["Found URLs",s.discovered_urls]]){
+   const box=document.createElement("div");box.className="metric";const strong=document.createElement("strong");strong.textContent=Number(value||0).toLocaleString();const span=document.createElement("span");span.textContent=label;box.append(strong,span);metrics.append(box)
+  }
+  card.append(top,count,caption,metrics);
+  if(s.error){const error=document.createElement("div");error.className="source-error";error.textContent=String(s.error);card.append(error)}
+  const time=document.createElement("div");time.className="source-time";time.textContent="Last success · "+fmt(s.last_success_at);card.append(time);
+  root.append(card)
+ }
+}
+let busy=false;
+async function load(){
+ if(busy)return;busy=true;$("refresh").disabled=true;
+ try{if(!initData)throw new Error("Open this app from the Telegram bot. Telegram authorization data is missing.");const session=await api("/api/admin/session");if(!session.is_admin)throw new Error("Administrator access required.");const data=await api("/api/admin/injury-sources");hideError();render(data)}
+ catch(error){showError(error.message);$("sources").innerHTML='<div class="loading">Unable to load source diagnostics.</div>'}
+ finally{busy=false;$("refresh").disabled=false}
+}
+$("refresh").addEventListener("click",load);
+load();
+setInterval(load,60000);
+</script>
+</body>
+</html>

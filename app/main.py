@@ -806,6 +806,11 @@ async def admin_page():
     return FileResponse(WEB_DIR / "admin.html")
 
 
+@api.get("/intel")
+async def intel_mini_app():
+    return FileResponse(WEB_DIR / "intel.html")
+
+
 @api.get("/healthz")
 async def health():
     return {"status": "ok"}
@@ -1362,7 +1367,7 @@ async def start_command(
     keyboard = InlineKeyboardMarkup([
         [
             InlineKeyboardButton(
-                "Open Injury Dashboard",
+                "Open Sports Intelligence",
                 web_app=WebAppInfo(url=settings.webapp_url),
             )
         ]
