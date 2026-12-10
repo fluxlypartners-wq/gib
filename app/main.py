@@ -81,7 +81,6 @@ class SecretRedactionFilter(logging.Filter):
 
 _secret_filter = SecretRedactionFilter([
     settings.telegram_bot_token,
-    settings.apify_api_token,
 ])
 for _handler in logging.getLogger().handlers:
     _handler.addFilter(_secret_filter)
@@ -590,7 +589,6 @@ async def get_today_fixtures(force_refresh: bool = False) -> list[dict]:
             return cached_data
         if not flashscore.enabled:
             # A previously collected Flashscore snapshot remains usable even if
-            # the Apify token is temporarily absent; never fabricate fixtures.
             local_date = datetime.now(ZoneInfo(settings.timezone)).date().isoformat()
             try:
                 persisted = await flashscore.get_fixtures(local_date=local_date)
