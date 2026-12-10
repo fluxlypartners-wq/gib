@@ -121,6 +121,26 @@ class BasketballInjurySources:
                 CREATE INDEX IF NOT EXISTS idx_injury_source_articles_source
                 ON injury_source_articles(source, fetched_at)
             """)
+
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS injury_player_evidence (
+                    evidence_key TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    team_name TEXT NOT NULL,
+                    league_name TEXT,
+                    status TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    published_at TEXT,
+                    fetched_at TEXT NOT NULL,
+                    confidence REAL NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_injury_player_evidence_team
+                ON injury_player_evidence(team_name, fetched_at)
+            """)
             await db.commit()
 
     @staticmethod
@@ -365,6 +385,96 @@ class BasketballInjurySources:
                 "sources": results,
                 "articles_stored": await self.article_count(),
             }
+
+    @staticmethod
+    def _normalized_match_text(value: str) -> str:
+        import unicodedata
+        value = unicodedata.normalize("NFKD", str(value or ""))
+        value = "".join(ch for ch in value if not unicodedata.combining(ch))
+        return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
+
+    @classmethod
+    def _status_near_player(cls, text: str, player_name: str) -> tuple[str, str] | None:
+        normalized_text = cls._normalized_match_text(text)
+        normalized_player = cls._normalized_match_text(player_name)
+        if not normalized_player or len(normalized_player) < 5:
+            return None
+        pos = normalized_text.find(normalized_player)
+        if pos < 0:
+            return None
+        snippet = normalized_text[max(0, pos - 180):pos + len(normalized_player) + 220]
+        patterns = (
+            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir)\b", "Out"),
+            (r"\b(doubtful|unlikely to play)\b", "Doubtful"),
+            (r"\b(questionable|game time decision|game time call|gtd)\b", "Questionable"),
+            (r"\b(day to day|daytoday)\b", "Day-to-day"),
+            (r"\b(probable|expected to play|available)\b", "Probable"),
+            (r"\b(return(?:ed|ing)?|back in action|cleared to play)\b", "Available"),
+        )
+        for pattern, status in patterns:
+            if re.search(pattern, snippet, re.I):
+                return status, snippet
+        if INJURY.search(snippet):
+            return "Injury reported", snippet
+        return None
+
+    async def records_for_match_candidates(self, candidates: list[dict]) -> list[dict]:
+        """Conservative official-source extraction; only emits exact player/team matches."""
+        if not candidates:
+            return []
+        cutoff = datetime.now(timezone.utc).timestamp() - 45 * 24 * 60 * 60
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute("""
+                SELECT source, url, title, content_text, published_at, fetched_at
+                FROM injury_source_articles
+                WHERE source LIKE '%_official'
+                ORDER BY fetched_at DESC
+                LIMIT 1200
+            """)).fetchall()
+        output = {}
+        for candidate in candidates:
+            player = str(candidate.get("player") or "").strip()
+            team = str(candidate.get("team") or "").strip()
+            if len(player) < 5 or len(team) < 3:
+                continue
+            player_key = self._normalized_match_text(player)
+            team_key = self._normalized_match_text(team)
+            if not player_key or not team_key:
+                continue
+            for article in rows:
+                published = str(article["published_at"] or article["fetched_at"] or "")
+                try:
+                    article_time = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    article_time = None
+                if article_time is not None and article_time < cutoff:
+                    continue
+                text = f'{article["title"] or ""}. {article["content_text"] or ""}'
+                normalized = self._normalized_match_text(text)
+                # Require both exact normalized entities in the same official article.
+                if team_key not in normalized:
+                    continue
+                found = self._status_near_player(text, player)
+                if not found:
+                    continue
+                status, snippet = found
+                reason = re.sub(r"\s+", " ", snippet).strip()[:320]
+                source = str(article["source"])
+                url = str(article["url"])
+                key = hashlib.sha256(f"{source}|{url}|{player_key}|{team_key}|{status}".encode()).hexdigest()
+                output[key] = {
+                    "player": {"name": player},
+                    "team": {"name": team},
+                    "status": status,
+                    "reason": reason,
+                    "_league_name": str(candidate.get("league") or "Unknown league"),
+                    "_source": source,
+                    "_source_url": url,
+                    "_source_published_at": article["published_at"],
+                    "_evidence_confidence": 0.82,
+                }
+        return list(output.values())
 
     async def article_count(self) -> int:
         async with aiosqlite.connect(self.database_path, timeout=30) as db:
