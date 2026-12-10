@@ -293,6 +293,103 @@ class FlashscoreBasketballProvider:
                 logger.warning("Direct Flashscore refresh failed; retaining last snapshot: %s",self._last_error)
                 raise
 
+    async def refresh_near_term_lineups(self, horizon_hours: int = 10, max_events: int = 120) -> dict:
+        """Recheck unpublished lineups for matches approaching tip-off."""
+        async with self._lock:
+            records, meta = await self.get_snapshot()
+            if not records:
+                return {"checked": 0, "updated": 0, "lineups": 0, "absence_rows": 0}
+            now = datetime.now(timezone.utc)
+            selected = []
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                try:
+                    start = datetime.fromisoformat(str(record.get("startTime") or "").replace("Z", "+00:00"))
+                    if start.tzinfo is None:
+                        start = start.replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    continue
+                if start < now.replace(microsecond=0) - __import__("datetime").timedelta(hours=2):
+                    continue
+                if start > now + __import__("datetime").timedelta(hours=horizon_hours):
+                    continue
+                if self._has_lineup_data(record):
+                    continue
+                selected.append((start, record))
+            selected.sort(key=lambda item: item[0])
+            selected = [record for _start, record in selected[:max_events]]
+            if not selected:
+                return {"checked": 0, "updated": 0, "lineups": 0, "absence_rows": 0}
+            semaphore = asyncio.Semaphore(6)
+            async def enrich(record):
+                async with semaphore:
+                    event_id = str(record.get("matchId") or record.get("id") or "")
+                    if not event_id:
+                        return False
+                    try:
+                        lineup_data, missing_data = await asyncio.gather(
+                            self._graphql("dlie2", event_id),
+                            self._graphql("dmpe2", event_id),
+                            return_exceptions=True,
+                        )
+                        changed = False
+                        if not isinstance(lineup_data, Exception):
+                            lineups = self._lineups_from_graphql(lineup_data)
+                            if lineups:
+                                record["lineups"] = lineups
+                                record["detailsStatus"]["lineups"] = "ok"
+                                changed = True
+                            else:
+                                record["detailsStatus"]["lineups"] = "unavailable"
+                        else:
+                            record["detailsStatus"]["lineups"] = "error"
+                        if not isinstance(missing_data, Exception):
+                            missing = self._missing_from_graphql(missing_data)
+                            if any(missing.values()):
+                                record["missingPlayers"] = missing
+                                changed = True
+                            record["detailsStatus"]["missingPlayers"] = "ok"
+                        else:
+                            record["detailsStatus"]["missingPlayers"] = "error"
+                        record["detailsFetchedAt"] = datetime.now(timezone.utc).isoformat()
+                        return changed
+                    except Exception as exc:
+                        logger.debug("Near-term Flashscore lineup refresh failed for %s: %s", event_id, str(exc)[:120])
+                        return False
+            results = await asyncio.gather(*(enrich(record) for record in selected))
+            updated = sum(1 for value in results if value)
+            if updated:
+                fetched_at = meta.get("fetched_at") or datetime.now(timezone.utc).isoformat()
+                encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":"))
+                async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                    await db.execute("PRAGMA busy_timeout=30000")
+                    await db.execute(
+                        """INSERT INTO flashscore_basketball_snapshot
+                        (snapshot_key,payload,fetched_at,item_count) VALUES ('latest',?,?,?)
+                        ON CONFLICT(snapshot_key) DO UPDATE SET payload=excluded.payload,
+                        item_count=excluded.item_count""",
+                        (encoded, fetched_at, len(records)),
+                    )
+                    await db.commit()
+            lineup_count = sum(1 for record in selected if self._has_lineup_data(record))
+            absence_count = sum(
+                len(record.get("missingPlayers", {}).get(side, []))
+                for record in selected
+                for side in ("home", "away")
+                if isinstance(record.get("missingPlayers"), dict)
+            )
+            result = {
+                "checked": len(selected), "updated": updated,
+                "lineups": lineup_count, "absence_rows": absence_count,
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+            }
+            logger.info(
+                "Near-term Flashscore lineup refresh: checked %s matches; updated %s; lineups %s; absence rows %s.",
+                result["checked"], result["updated"], result["lineups"], result["absence_rows"],
+            )
+            return result
+
     async def get_snapshot(self) -> tuple[list[dict], dict]:
         if not self.database_path or not os.path.exists(self.database_path):
             return [], {"fetched_at": None, "count": 0, "stale": True}
