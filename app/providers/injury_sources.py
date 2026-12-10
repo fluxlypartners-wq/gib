@@ -36,6 +36,9 @@ SOURCES = {
     "nbb_brazil_official": "https://lnb.com.br/",
     "pba_philippines_official": "https://pba.ph/",
     "winner_league_israel_official": "https://basket.co.il/",
+    "plk_poland_official": "https://plk.pl/aktualnosci",
+    "estlatbl_official": "https://www.estlatbl.com/en/press-releases-and-news",
+    "fpb_portugal_official": "https://www.fpb.pt/",
     # Independent basketball reporting used as corroboration / fallback.
     "proballers": "https://www.proballers.com/",
     "realgm": "https://basketball.realgm.com/",
@@ -57,7 +60,7 @@ INJURY = re.compile(
 )
 ARTICLE_PATH = re.compile(
     r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague|"
-    r"lba-gallery|liga/noticias|parte-medico|parte-m[eé]dico|lesion|bajas|absent)",
+    r"lba-gallery|liga/noticias|parte-medico|parte-m[eé]dico|lesion|bajas|absent|aktualnosci|noticia|les[aã]o|desfalque)",
     re.I,
 )
 MAX_URLS = 160
@@ -729,7 +732,7 @@ class BasketballInjurySources:
         snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
         patterns = (
             (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir|ausfaellt|fehlt|"
-             r"indisponible|indisponibile|infortunato|infortunata|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
+             r"indisponible|indisponibile|indisponivel|infortunato|infortunata|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
              r"ne zais|nezaidzia|absent)\b", "Out"),
             (r"\b(doubtful|unlikely to play|fraglich|dudoso|duda|incertain)\b", "Doubtful"),
             (r"\b(questionable|game time decision|game time call|gtd|uncertain)\b", "Questionable"),
