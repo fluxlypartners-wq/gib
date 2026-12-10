@@ -33,6 +33,28 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Official player availability", article["description"])
         self.assertIn("Player status: Out", article["content_text"])
 
+    def test_nba_pdf_parser_preserves_team_player_status_and_reason(self):
+        sample = """
+        Injury Report: 12/10/2026 07:00 ET
+        CHI@ORL
+        Chicago Bulls
+        Giddey, Josh
+        Probable
+        Injury/Illness - Right Hamstring Tightness
+        Orlando Magic
+        Banchero, Paolo
+        Out
+        Injury/Illness - Right High Ankle Sprain
+        """
+        rows = BasketballInjurySources._parse_nba_pdf_text(sample, "2026-12-10")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["player"], "Josh Giddey")
+        self.assertEqual(rows[0]["team"], "Chicago Bulls")
+        self.assertEqual(rows[0]["status"], "Probable")
+        self.assertIn("Hamstring", rows[0]["reason"])
+        self.assertEqual(rows[1]["player"], "Paolo Banchero")
+        self.assertEqual(rows[1]["status"], "Out")
+
     async def test_official_article_extracts_only_exact_player_team_and_status(self):
         import tempfile
         from pathlib import Path
