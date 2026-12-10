@@ -885,6 +885,13 @@ async def admin_injury_sources(
     require_admin(x_telegram_init_data)
     return await injury_sources.status()
 
+@api.get("/api/admin/scraper-status")
+async def admin_scraper_status(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    require_admin(x_telegram_init_data)
+    return {"matches": await flashscore.status(), "articles": await injury_sources.status()}
+
 
 @api.get("/api/admin/matches")
 async def admin_matches(
