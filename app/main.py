@@ -475,7 +475,7 @@ def verify_telegram_init_data(init_data: str) -> dict:
             detail="Invalid Telegram user.",
         )
 
-    if user_id != settings.telegram_admin_id:
+    if user_id not in settings.telegram_admin_ids:
         logger.warning(
             "Admin access denied. Telegram ID: %s",
             user_id,
@@ -1412,8 +1412,12 @@ async def start_command(
         ]
     ])
 
+    if not update.effective_user or update.effective_user.id not in settings.telegram_admin_ids:
+        await update.message.reply_text("This bot is restricted to authorized administrators.")
+        return
+
     await update.message.reply_text(
-        "Welcome! Open the dashboard to access basketball fixtures and injury reports.",
+        "Sports Intelligence admin panel. Open the Web App to view basketball data and diagnostics.",
         reply_markup=keyboard,
     )
 
@@ -1533,8 +1537,8 @@ async def post_init(application: Application):
     startup_ready = True
     logger.info("Bot and web server initialized.")
     logger.info(
-        "Configured admin Telegram ID: %s",
-        settings.telegram_admin_id,
+        "Configured administrator Telegram IDs: %s",
+        sorted(settings.telegram_admin_ids),
     )
 
 
