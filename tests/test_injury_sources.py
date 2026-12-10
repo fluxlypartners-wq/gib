@@ -11,6 +11,9 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
             "nbl_official",
             "lba_official",
             "euroleague_official",
+            "plk_poland_official",
+            "estlatbl_official",
+            "fpb_portugal_official",
         }
         self.assertTrue(expected.issubset(SOURCES))
         for name in expected:
