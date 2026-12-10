@@ -14,7 +14,7 @@ A Telegram Mini App and web dashboard for basketball fixtures, lineups, player a
 
 ## Official source registry
 
-The initial official-source registry covers NBA, WNBA, EuroLeague, FIBA, NCAA Division I, Spain ACB, Australia NBL, Italy LBA, Germany BBL, France LNB, Turkey BSL, Greece GBL, Lithuania LKL, Japan B.League, Korea KBL, BNXT, ABA League, Puerto Rico BSN, Brazil NBB, Philippines PBA and Israel Winner League.
+The official-source registry covers NBA, WNBA, EuroLeague, FIBA, NCAA Division I, Spain ACB, Australia NBL, Italy LBA, Germany BBL, France LNB, Turkey BSL, Greece GBL, Lithuania LKL, Japan B.League, Korea KBL, BNXT, ABA League, Puerto Rico BSN, Brazil NBB, Philippines PBA, Israel Winner League, Poland PLK, the Latvian-Estonian league and Portugal FPB.
 
 This registry is a growing directory, not a claim that every competition has a central injury report. Many domestic leagues publish availability only in club announcements, match previews or local-language news. Flashscore competition coverage can therefore be broader than verified official injury-report coverage. A league with no extracted report is not confirmed injury-free.
 

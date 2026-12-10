@@ -11,6 +11,9 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
             "nbl_official",
             "lba_official",
             "euroleague_official",
+            "plk_poland_official",
+            "estlatbl_official",
+            "fpb_portugal_official",
         }
         self.assertTrue(expected.issubset(SOURCES))
         for name in expected:
@@ -32,6 +35,28 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(article["title"], "NBA Injury Report")
         self.assertIn("Official player availability", article["description"])
         self.assertIn("Player status: Out", article["content_text"])
+
+    def test_localized_status_detection_covers_major_european_languages(self):
+        spanish = BasketballInjurySources._status_near_player(
+            "El entrenador confirmó que Luka Doncic está lesionado y no jugará esta noche.",
+            "Luka Doncic",
+        )
+        italian = BasketballInjurySources._status_near_player(
+            "Il club comunica che Marco Rossi è indisponibile per infortunio.",
+            "Marco Rossi",
+        )
+        german = BasketballInjurySources._status_near_player(
+            "Franz Wagner fehlt verletzt im nächsten Spiel.",
+            "Franz Wagner",
+        )
+        italian_absent = BasketballInjurySources._status_near_player(
+            "Il club ha comunicato che Mario Rossi è tra gli assenti per infortunio.",
+            "Mario Rossi",
+        )
+        self.assertEqual(spanish[0], "Out")
+        self.assertEqual(italian[0], "Out")
+        self.assertEqual(italian_absent[0], "Out")
+        self.assertEqual(german[0], "Out")
 
     def test_nba_pdf_parser_preserves_team_player_status_and_reason(self):
         sample = """

@@ -36,6 +36,9 @@ SOURCES = {
     "nbb_brazil_official": "https://lnb.com.br/",
     "pba_philippines_official": "https://pba.ph/",
     "winner_league_israel_official": "https://basket.co.il/",
+    "plk_poland_official": "https://plk.pl/aktualnosci",
+    "estlatbl_official": "https://www.estlatbl.com/en/press-releases-and-news",
+    "fpb_portugal_official": "https://www.fpb.pt/",
     # Independent basketball reporting used as corroboration / fallback.
     "proballers": "https://www.proballers.com/",
     "realgm": "https://basketball.realgm.com/",
@@ -50,12 +53,14 @@ BASKETBALL = re.compile(
 INJURY = re.compile(
     r"\b(injur(?:y|ies|ed)|ruled out|will miss|misses|questionable|doubtful|day.to.day|"
     r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|\bout\b|"
-    r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
+    r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry|"
+    r"infortun|indisponib|assent|bless|forfait|verletzt|verletzung|fehlt|fraglich|sakat|"
+    r"lesi[oó]n|lesionad|baja|ausente|desfalque|les[aã]o|fora|traum|ne[zž]ais|praleis|susi[zž]eid)\b",
     re.I,
 )
 ARTICLE_PATH = re.compile(
     r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague|"
-    r"lba-gallery|liga/noticias|parte-medico|parte-m[eé]dico|lesion|bajas|absent)",
+    r"lba-gallery|liga/noticias|parte-medico|parte-m[eé]dico|lesion|bajas|absent|aktualnosci|noticia|les[aã]o|desfalque)",
     re.I,
 )
 MAX_URLS = 160
@@ -418,7 +423,8 @@ class BasketballInjurySources:
         status.update({
             "last_attempt_at": datetime.now(timezone.utc).isoformat(),
             "discovered_urls": 0, "pages_checked": 0,
-            "basketball_pages": 0, "injury_articles": 0, "error": None,
+            "basketball_pages": 0, "injury_articles": 0,
+            "parsed_player_rows": 0, "error": None,
         })
         try:
             page_response = await self._get(client, root)
@@ -435,59 +441,102 @@ class BasketballInjurySources:
                     and url not in pdf_urls
                 ):
                     pdf_urls.append(url)
-            pdf_urls = pdf_urls[:8]
+            def pdf_report_timestamp(url: str) -> float:
+                filename = urlparse(url).path.rsplit("/", 1)[-1]
+                match = re.search(
+                    r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)",
+                    filename, re.I,
+                )
+                if not match:
+                    return 0.0
+                try:
+                    return datetime.strptime(
+                        f"{match.group(1)}{match.group(2)}{match.group(3).upper()}",
+                        "%Y-%m-%d%I_%M%p",
+                    ).replace(tzinfo=timezone.utc).timestamp()
+                except ValueError:
+                    return 0.0
+
+            # NBA page lists many reports oldest-first within a date; fetch
+            # only the newest two so the latest status wins and refresh stays fast.
+            pdf_urls.sort(key=pdf_report_timestamp, reverse=True)
+            pdf_urls = pdf_urls[:2]
             status["discovered_urls"] = len(pdf_urls)
+            logger.info("Official NBA injury page exposed %s PDF report links.", len(pdf_urls))
             now = datetime.now(timezone.utc).isoformat()
             stored_rows = 0
+            errors = []
             async with aiosqlite.connect(self.database_path, timeout=30) as db:
                 await db.execute("PRAGMA busy_timeout=30000")
                 for url in pdf_urls:
-                    response = await client.get(url, headers={"User-Agent": USER_AGENT})
-                    response.raise_for_status()
-                    from io import BytesIO
-                    from pypdf import PdfReader
-                    reader = PdfReader(BytesIO(response.content))
-                    pdf_text = "\n".join(pdf_page.extract_text() or "" for pdf_page in reader.pages)
                     filename = urlparse(url).path.rsplit("/", 1)[-1]
-                    match = re.search(r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)", filename, re.I)
-                    report_date = None
-                    if match:
-                        report_date = f"{match.group(1)}T{match.group(2).replace('_', ':')} {match.group(3).upper()}"
-                    parsed_rows = self._parse_nba_pdf_text(pdf_text, report_date)
-                    digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
-                    title = f"NBA Official Injury Report {filename}"
-                    await db.execute("""
-                        INSERT INTO injury_source_articles
-                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
-                        VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(url_hash) DO UPDATE SET
-                            title=excluded.title, description=excluded.description,
-                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
-                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
-                    """, (digest, url, title, "Official NBA player availability report", report_date, now, pdf_text[:20000]))
-                    for row in parsed_rows:
-                        key = hashlib.sha256(
-                            f"{url}|{row['team']}|{row['player']}".encode("utf-8")
-                        ).hexdigest()
+                    try:
+                        logger.info("Fetching official NBA injury report PDF: %s", url)
+                        response = await client.get(url, headers={"User-Agent": USER_AGENT})
+                        response.raise_for_status()
+                        from io import BytesIO
+                        from pypdf import PdfReader
+                        reader = PdfReader(BytesIO(response.content))
+                        pdf_text = "\n".join(pdf_page.extract_text() or "" for pdf_page in reader.pages)
+                        match = re.search(
+                            r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)",
+                            filename, re.I,
+                        )
+                        report_date = None
+                        if match:
+                            try:
+                                report_date = datetime.strptime(
+                                    f"{match.group(1)}{match.group(2)}{match.group(3).upper()}",
+                                    "%Y-%m-%d%I_%M%p",
+                                ).isoformat()
+                            except ValueError:
+                                report_date = None
+                        parsed_rows = self._parse_nba_pdf_text(pdf_text, report_date)
+                        digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
+                        title = f"NBA Official Injury Report {filename}"
                         await db.execute("""
-                            INSERT INTO injury_player_reports
-                                (evidence_key, source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at)
-                            VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?, ?, ?)
-                            ON CONFLICT(evidence_key) DO UPDATE SET
-                                status=excluded.status, reason=excluded.reason,
-                                report_date=excluded.report_date, fetched_at=excluded.fetched_at
-                        """, (key, url, row["team"], row["player"], row["status"], row["reason"],
-                              row["matchup"], row["report_date"], now))
-                    stored_rows += len(parsed_rows)
-                    status["pages_checked"] += 1
-                    status["basketball_pages"] += 1
-                    status["injury_articles"] += 1
+                            INSERT INTO injury_source_articles
+                                (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                            VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(url_hash) DO UPDATE SET
+                                title=excluded.title, description=excluded.description,
+                                published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                                fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                        """, (digest, url, title, "Official NBA player availability report",
+                              report_date, now, pdf_text[:20000]))
+                        for row in parsed_rows:
+                            key = hashlib.sha256(
+                                f"{url}|{row['team']}|{row['player']}".encode("utf-8")
+                            ).hexdigest()
+                            await db.execute("""
+                                INSERT INTO injury_player_reports
+                                    (evidence_key, source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at)
+                                VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?, ?, ?)
+                                ON CONFLICT(evidence_key) DO UPDATE SET
+                                    status=excluded.status, reason=excluded.reason,
+                                    report_date=excluded.report_date, fetched_at=excluded.fetched_at
+                            """, (key, url, row["team"], row["player"], row["status"],
+                                  row["reason"], row["matchup"], row["report_date"], now))
+                        stored_rows += len(parsed_rows)
+                        status["pages_checked"] += 1
+                        status["basketball_pages"] += 1
+                        status["injury_articles"] += 1
+                    except Exception as exc:
+                        error = f"{filename}: {type(exc).__name__}: {exc}"
+                        errors.append(error)
+                        logger.exception("Skipping failed NBA injury PDF (%s): %r", filename, exc)
+                        continue
                 await db.commit()
-            status["last_success_at"] = now
             status["parsed_player_rows"] = stored_rows
+            if status["pages_checked"]:
+                status["last_success_at"] = now
+            if errors:
+                status["error"] = "; ".join(errors)[:300]
+            elif not pdf_urls:
+                status["error"] = "No official NBA PDF report links found on the league page."
         except Exception as exc:
-            status["error"] = str(exc)[:300]
-            logger.warning("Official NBA injury PDF scrape failed: %s", status["error"])
+            status["error"] = f"{type(exc).__name__}: {exc}"[:300]
+            logger.exception("Official NBA injury PDF scrape failed (%s): %r", type(exc).__name__, exc)
         return dict(status)
 
     async def structured_records_for_teams(self, team_names: list[str]) -> list[dict]:
@@ -500,7 +549,7 @@ class BasketballInjurySources:
             rows = await (await db.execute("""
                 SELECT source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at
                 FROM injury_player_reports
-                ORDER BY fetched_at DESC
+                ORDER BY report_date DESC, fetched_at DESC
                 LIMIT 2000
             """)).fetchall()
         output = {}
@@ -666,10 +715,21 @@ class BasketballInjurySources:
                 results = await asyncio.gather(*(
                     scrape_limited(name, root) for name, root in SOURCES.items()
                 ))
+            articles_stored = await self.article_count()
+            failed_sources = [
+                f"{item.get('source') or item.get('name')}: {item.get('error')}"
+                for item in results if item.get("error")
+            ]
+            logger.info(
+                "Basketball injury source refresh complete: %s sources, %s stored articles, %s source failures.",
+                len(results), articles_stored, len(failed_sources),
+            )
+            if failed_sources:
+                logger.warning("Injury source failures: %s", "; ".join(failed_sources[:12]))
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "sources": results,
-                "articles_stored": await self.article_count(),
+                "articles_stored": articles_stored,
             }
 
     @staticmethod
@@ -690,16 +750,24 @@ class BasketballInjurySources:
             return None
         snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
         patterns = (
-            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir)\b", "Out"),
-            (r"\b(doubtful|unlikely to play)\b", "Doubtful"),
-            (r"\b(questionable|game time decision|game time call|gtd)\b", "Questionable"),
+            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir|ausfaellt|fehlt|"
+             r"indisponible|indisponibile|indisponivel|infortunato|infortunata|assente|assenti|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
+             r"ne zais|nezaidzia|absent)\b", "Out"),
+            (r"\b(doubtful|unlikely to play|fraglich|dudoso|duda|incertain)\b", "Doubtful"),
+            (r"\b(questionable|game time decision|game time call|gtd|uncertain)\b", "Questionable"),
             (r"\b(day to day|daytoday)\b", "Day-to-day"),
-            (r"\b(probable|expected to play|available)\b", "Probable"),
+            (r"\b(probable|expected to play|available|disponible|apto|recuperado)\b", "Probable"),
             (r"\b(return(?:ed|ing)?|back in action|cleared to play)\b", "Available"),
         )
         for pattern, status in patterns:
             if re.search(pattern, snippet, re.I):
                 return status, snippet
+        raw_pos = text.casefold().find(player_name.casefold())
+        raw_snippet = text[max(0, raw_pos - 250):raw_pos + len(player_name) + 250] if raw_pos >= 0 else ""
+        if re.search(r"欠場|負傷|出場できない", raw_snippet):
+            return "Out", snippet
+        if re.search(r"결장|부상|출전 불투명", raw_snippet):
+            return "Out", snippet
         if INJURY.search(snippet):
             return "Injury reported", snippet
         return None
@@ -774,8 +842,17 @@ class BasketballInjurySources:
                 FROM injury_source_articles GROUP BY source
             """)).fetchall()
         stored = {row[0]: {"stored_articles": row[1], "latest_article_fetch": row[2]} for row in rows}
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            player_rows = await (await db.execute("""
+                SELECT source, COUNT(*) FROM injury_player_reports GROUP BY source
+            """)).fetchall()
+        structured = {row[0]: row[1] for row in player_rows}
         sources = [
-            {**current, **stored.get(name, {"stored_articles": 0, "latest_article_fetch": None})}
+            {
+                **current,
+                **stored.get(name, {"stored_articles": 0, "latest_article_fetch": None}),
+                "structured_player_rows": structured.get(name, 0),
+            }
             for name, current in self._status.items()
         ]
         return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
