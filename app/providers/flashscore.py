@@ -1,3 +1,16 @@
+import asyncio
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import aiosqlite
+import httpx
+
+logger = logging.getLogger("injury-bot.flashscore")
+
+
 class FlashscoreBasketballProvider:
     """Direct Flashscore basketball collector. No third-party scraping service."""
 
@@ -164,8 +177,7 @@ class FlashscoreBasketballProvider:
                     sides[side].append({"player":{"id":player.get("participantId") or player.get("id"),"name":name},
                         "status":"Questionable" if questionable else "Out",
                         "availability":"Questionable" if questionable else "Out",
-                        "reason":item.get("reason") or "",
-                        "team": {"name":participant.get("name") or ""}})
+                        "reason":item.get("reason") or ""})
         return sides
 
     @staticmethod
