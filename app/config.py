@@ -18,7 +18,6 @@ def _int_setting(name: str, default: int, minimum: int, maximum: int) -> int:
 class Settings:
     telegram_bot_token: str
     telegram_admin_ids: frozenset[int]
-    telegram_chat_id: str
     webapp_url: str
     apify_api_token: str
     auth_database_path: str
@@ -33,7 +32,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    required = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "WEBAPP_URL"]
+    required = ["TELEGRAM_BOT_TOKEN", "WEBAPP_URL"]
     missing = [key for key in required if not os.getenv(key)]
     if missing:
         raise RuntimeError("Missing environment variables: " + ", ".join(missing))
@@ -70,7 +69,6 @@ def load_settings() -> Settings:
     return Settings(
         telegram_bot_token=os.environ["TELEGRAM_BOT_TOKEN"],
         telegram_admin_ids=admin_ids,
-        telegram_chat_id=os.environ["TELEGRAM_CHAT_ID"],
         webapp_url=webapp_url,
         apify_api_token=os.getenv("APIFY_API_TOKEN", "").strip(),
         auth_database_path=os.getenv("AUTH_DATABASE_PATH", "/data/auth.sqlite3"),
