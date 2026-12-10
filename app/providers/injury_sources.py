@@ -43,6 +43,7 @@ ARTICLE_PATH = re.compile(
     re.I,
 )
 MAX_URLS = 160
+MAX_OFFICIAL_URLS = 60
 MAX_ARTICLES_PER_SOURCE = 50
 REALGM_RSS = "https://basketball.realgm.com/rss/wiretap/15/0.xml"
 USER_AGENT = "SportsIntelligenceInjuryResearch/1.0 (+https://gib-production.up.railway.app)"
@@ -96,6 +97,7 @@ class BasketballInjurySources:
         self._status = {
             name: {
                 "source": name, "root_url": root, "enabled": True,
+                "source_type": "official_league" if name.endswith("_official") else "independent_media",
                 "last_attempt_at": None, "last_success_at": None,
                 "discovered_urls": 0, "pages_checked": 0,
                 "basketball_pages": 0, "injury_articles": 0, "error": None,
@@ -145,9 +147,11 @@ class BasketballInjurySources:
 
     async def _discover(self, client: httpx.AsyncClient, root: str) -> list[str]:
         root = root.rstrip("/") + "/"
-        sitemap_urls = [urljoin(root, "sitemap.xml"), urljoin(root, "sitemap_index.xml")]
+        parsed_root = urlparse(root)
+        site_root = f"{parsed_root.scheme}://{parsed_root.netloc}/"
+        sitemap_urls = [urljoin(site_root, "sitemap.xml"), urljoin(site_root, "sitemap_index.xml")]
         try:
-            robots = await self._get(client, urljoin(root, "robots.txt"))
+            robots = await self._get(client, urljoin(site_root, "robots.txt"))
             sitemap_urls.extend(
                 line.split(":", 1)[1].strip()
                 for line in robots.text.splitlines()
@@ -204,7 +208,12 @@ class BasketballInjurySources:
                 unique.append(url)
         unique.sort(key=lambda x: (0 if x.rstrip("/") == root.rstrip("/") else 1,
                                    0 if ARTICLE_PATH.search(urlparse(x).path) else 1, len(x)))
-        return unique[:MAX_URLS]
+        limit = MAX_OFFICIAL_URLS if any(
+            root_name.endswith("_official") and root_name in self._status
+            and self._status[root_name]["root_url"].rstrip("/") == root.rstrip("/")
+            for root_name in self._status
+        ) else MAX_URLS
+        return unique[:limit]
 
     @staticmethod
     def _parse(url: str, html: str) -> dict:
