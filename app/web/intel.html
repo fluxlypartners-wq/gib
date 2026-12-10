@@ -160,7 +160,7 @@ window.renderAvailability=function(){
 window.loadAvailability=async function(){
  $("injuries").innerHTML='<div class="empty">'+tr("loading")+'</div>';
  try{
-  const d=await api(admin?"/api/admin/injuries?refresh=true":"/api/injuries");
+  const d=await api(admin?"/api/admin/injuries?refresh=true":"/api/injuries?refresh=true");
   injuryData=d;const rows=d.injuries||[],cov=d.league_coverage||[];
   $("availabilityStats").innerHTML='<div class="metric"><span>'+tr("players")+'</span><strong>'+rows.length+'</strong></div><div class="metric"><span>'+tr("leagues")+'</span><strong>'+cov.length+'</strong></div><div class="metric"><span>'+tr("covered")+'</span><strong>'+cov.filter(x=>x.records_count>0).length+'</strong></div>';
   $("availabilityLeague").innerHTML='<option value="">'+tr("all")+'</option>'+cov.map(x=>'<option value="'+esc(x.league_id)+'">'+esc(x.league)+' ('+(x.records_count||0)+')</option>').join("");
@@ -210,7 +210,7 @@ $("createLoginButton")?.addEventListener("click",async()=>{
  }catch(e){$("accountMessage").textContent=e.message}
  finally{b.disabled=false}
 });
-if(admin&&$("adminView"))adminUsers();
+if(admin&&$("adminView"))adminUsers();$("adminTab")?.addEventListener("click",adminUsers);
 })();
 </script></body>
 </html>
