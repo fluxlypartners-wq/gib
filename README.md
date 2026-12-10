@@ -10,7 +10,7 @@ Flashscore remains the production provider for basketball fixtures, match identi
 - The dashboard reads cached Flashscore fixtures and retains the Flashscore match ID through the match page and report endpoint. It does not join Flashscore matches to SportsAPI fixture IDs.
 - Failed or empty refreshes preserve the last successful snapshot.
 - A separate website crawler discovers same-domain pages through robots.txt, sitemap files and editorial links. It classifies basketball/injury-related article evidence and stores the source URL, title, publication metadata and a bounded text extract in the same persistent SQLite database.
-- Website sources refresh every 12 hours, independently of Flashscore. A failure at one website does not stop the other four. Administrator diagnostics are available at `/api/admin/injury-sources`.
+- Website sources refresh every 15 minutes, independently of Flashscore. A failure at one website does not stop the other four. Administrator diagnostics are available at `/api/admin/injury-sources`.
 
 ## Injury website evidence and current limitations
 - Website article discovery is not equivalent to a verified player-availability record. This first ingestion phase stores and classifies source evidence; it does not guess player names, teams, statuses or return dates from unstructured prose.
@@ -42,3 +42,10 @@ The actor is configured for up to 1,000 basketball events across today and tomor
 
 ## Dashboard
 The member dashboard supports league-grouped fixtures, client-side search and sorting, match-specific absence reports, and a top-injuries index. The app exposes `/healthz` for liveness and `/readyz` for readiness. Account expiry cleanup runs automatically.
+
+
+## Telegram admin access and Web App
+- The Telegram bot is an admin entry point only. It does not generate or send betting picks.
+- `/start` is restricted to the configured administrator IDs and opens the existing Telegram Web App.
+- Set `TELEGRAM_ADMIN_IDS` to a comma-separated list of Telegram numeric user IDs (for example: `123456789,987654321`). The legacy `TELEGRAM_ADMIN_ID` remains supported for a single administrator.
+- Set `WEBAPP_URL` to the HTTPS Railway public URL of this service. The Web App is served by the FastAPI app at `/`; the admin tools are served at `/admin`.
