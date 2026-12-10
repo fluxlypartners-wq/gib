@@ -439,11 +439,13 @@ class BasketballInjurySources:
                     pdf_urls.append(url)
             pdf_urls = pdf_urls[:8]
             status["discovered_urls"] = len(pdf_urls)
+            logger.info("Official NBA injury page exposed %s PDF report links.", len(pdf_urls))
             now = datetime.now(timezone.utc).isoformat()
             stored_rows = 0
             async with aiosqlite.connect(self.database_path, timeout=30) as db:
                 await db.execute("PRAGMA busy_timeout=30000")
                 for url in pdf_urls:
+                    logger.info("Fetching official NBA injury report PDF: %s", url)
                     response = await client.get(url, headers={"User-Agent": USER_AGENT})
                     response.raise_for_status()
                     from io import BytesIO
@@ -494,8 +496,8 @@ class BasketballInjurySources:
             status["last_success_at"] = now
             status["parsed_player_rows"] = stored_rows
         except Exception as exc:
-            status["error"] = str(exc)[:300]
-            logger.warning("Official NBA injury PDF scrape failed: %s", status["error"])
+            status["error"] = f"{type(exc).__name__}: {exc}"[:300]
+            logger.exception("Official NBA injury PDF scrape failed (%s): %r", type(exc).__name__, exc)
         return dict(status)
 
     async def structured_records_for_teams(self, team_names: list[str]) -> list[dict]:
