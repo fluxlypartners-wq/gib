@@ -533,6 +533,19 @@ def require_member(authorization: str | None) -> dict:
     return user
 
 
+def hide_source_metadata(value):
+    """Strip crawler/provider identities from every member-facing payload."""
+    if isinstance(value, dict):
+        return {
+            key: hide_source_metadata(item)
+            for key, item in value.items()
+            if key not in {"source", "_source", "root_url"}
+        }
+    if isinstance(value, list):
+        return [hide_source_metadata(item) for item in value]
+    return value
+
+
 # --------------------------------------------------
 # FIXTURE NORMALIZATION
 # --------------------------------------------------
@@ -1077,7 +1090,7 @@ async def games(
             })
             injury_index_task = asyncio.create_task(_refresh_injury_index_data())
 
-    return {"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})}
+    return hide_source_metadata({"games": fixtures, "pagination": fixture_cache.get("pagination", {"pages": 0, "complete": False})})
 
 
 # --------------------------------------------------
@@ -1225,7 +1238,7 @@ async def injuries(
     await asyncio.to_thread(require_member, authorization)
     cached = injury_index_cache.get("data")
     if cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
-        return cached
+        return hide_source_metadata(cached)
 
     global injury_index_task
     async with injury_index_task_lock:
@@ -1239,7 +1252,7 @@ async def injuries(
             injury_index_cache.update({"expires": time.time() + 30, "data": loading_result})
             injury_index_task = asyncio.create_task(_refresh_injury_index_data())
         cached = injury_index_cache.get("data") or {"injuries": [], "partial": False, "errors": []}
-        return {**cached, "loading": bool(injury_index_task is not None and not injury_index_task.done())}
+        return hide_source_metadata({**cached, "loading": bool(injury_index_task is not None and not injury_index_task.done())})
 
 
 @api.get("/api/report/{fixture_id}")
@@ -1255,10 +1268,15 @@ async def report(
         authorization,
     )
 
-    return await build_report(
+    result = await build_report(
         fixture_id,
         language,
     )
+    result["text"] = "\\n".join(
+        line for line in str(result.get("text") or "").splitlines()
+        if not line.casefold().startswith("source:")
+    )
+    return hide_source_metadata(result)
 
 
 # --------------------------------------------------
