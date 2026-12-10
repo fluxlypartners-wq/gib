@@ -28,7 +28,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
 .login-wrap{min-height:78vh;display:grid;place-items:center}.login-card{width:100%;max-width:390px;border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:22px}.login-card h1{font-size:22px;margin:0 0 6px}.login-card p{font-size:11px;color:var(--muted);line-height:1.6;margin:0 0 20px}.field{display:block;margin:13px 0}.field span{display:block;font-size:9px;color:#a8b1ba;letter-spacing:1px;margin-bottom:7px;text-transform:uppercase}.field input{width:100%;background:#090d11;border:1px solid var(--line);border-radius:8px;padding:12px;color:white;font-size:12px;outline:none}.login-card button{width:100%;margin-top:8px}.error{color:var(--red);font-size:10px;line-height:1.5;margin-top:12px}
 .foot{font-size:9px;color:#58616b;text-align:center;margin:26px 0 5px}
 @media(max-width:650px){.games{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.source-grid{grid-template-columns:1fr}.hero h1{font-size:24px}.toolbar{align-items:flex-start}}
-</style>
+:root{--shadow:0 10px 30px #0002} :root[data-theme="light"]{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--panel2:#f0f3f6;--line:#e1e6eb;--text:#171c22;--muted:#687482;--accent:#42651b;--red:#c13f4b;--amber:#91630d;--green:#21794a} @media(prefers-color-scheme:light){:root[data-theme="system"]{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--panel2:#f0f3f6;--line:#e1e6eb;--text:#171c22;--muted:#687482;--accent:#42651b;--red:#c13f4b;--amber:#91630d;--green:#21794a}} .control{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:10px;max-width:125px}.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:12px 0}.coverage{display:flex;gap:7px;overflow:auto;padding:5px 0 12px}.coverage-chip{white-space:nowrap;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:8px;padding:8px 10px;font-size:10px}.coverage-chip.active{border-color:var(--accent);color:var(--accent)}.admin-form{display:grid;grid-template-columns:1fr 130px auto;gap:8px}.admin-form input,.admin-form select{margin:0;min-width:0}.account-result{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:11px;overflow-wrap:anywhere}.user-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:11px}@media(max-width:650px){.filters{grid-template-columns:1fr 1fr}.filters .search{grid-column:1/-1}.admin-form{grid-template-columns:1fr 1fr}.admin-form button{grid-column:1/-1}.userbar{flex-wrap:wrap;justify-content:flex-end}}</style>
 </head>
 <body>
 <div class="shell">
@@ -47,7 +47,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
 <div id="appView" class="hidden">
  <div class="top">
   <div class="brand"><div class="mark">SI</div><div><strong>SPORTS INTELLIGENCE</strong><small>BASKETBALL RESEARCH</small></div></div>
-  <div class="userbar"><span id="roleBadge" class="role">MEMBER</span><button class="ghost" id="logoutButton">LOG OUT</button></div>
+  <div class="userbar"><span id="roleBadge" class="role">MEMBER</span><select id="languageSelect" class="control"><option value="en">English</option><option value="pl">Polski</option><option value="es">Español</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="ar">العربية</option><option value="fr">Français</option><option value="pt">Português</option><option value="ru">Русский</option><option value="bn">বাংলা</option><option value="ja">日本語</option><option value="de">Deutsch</option></select><select id="themeSelect" class="control"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select><button class="ghost" id="logoutButton">LOG OUT</button></div>
  </div>
  <div class="hero"><div class="eyebrow">MATCH INTELLIGENCE / DAILY</div><h1>Basketball centre.</h1><p>Fixtures, team availability and lineup information in one private workspace. No betting picks, odds or profit tracking.</p></div>
  <nav class="tabs">
@@ -62,7 +62,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
  </section>
  <section id="availabilityView" class="hidden">
   <div class="toolbar"><div><h2>Player availability</h2><p>Reported absences and status updates from the match data.</p></div><button class="secondary" id="refreshAvailability">REFRESH</button></div>
-  <div id="availabilityStats" class="cards"></div>
+  <div id="availabilityStats" class="cards"></div><div id="coverageFilters" class="coverage"></div><div class="filters"><input id="availabilitySearch" class="search" placeholder="Search player, team or match…"><select id="availabilityLeague" class="control"><option value="">All leagues</option></select><select id="availabilitySort" class="control"><option value="severity">Sort: severity</option><option value="league">League</option><option value="team">Team</option><option value="player">Player</option><option value="recent">Latest update</option></select></div>
   <div id="injuries" class="list" style="margin-top:12px"><div class="empty">Loading availability…</div></div>
  </section>
  <section id="adminView" class="hidden">
@@ -72,7 +72,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
   <div id="sources" class="source-grid"><div class="empty">Loading private diagnostics…</div></div>
   <div class="toolbar"><div><h2>Latest stored articles</h2><p>Research records collected by the injury/news crawler.</p></div></div>
   <div class="panel"><div id="articles"><div class="empty">Loading articles…</div></div></div>
-  <div class="toolbar"><div><h2>Account management</h2><p>Create and manage access credentials in the separate admin workspace.</p></div><button class="secondary" id="openAccountAdmin">OPEN ADMIN PANEL</button></div>
+  <div class="toolbar"><div><h2>Account management</h2><p>Create and manage access credentials here.</p></div></div><div class="panel"><h3>CREATE LOGIN</h3><div class="admin-form"><input id="newAccountUsername" placeholder="Username"><select id="newAccountDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option></select><button class="primary" id="createLoginButton">CREATE LOGIN</button></div><div id="newAccountResult" class="account-grid" style="margin-top:12px"></div><div id="accountMessage" class="source-error"></div></div><div class="panel"><div class="toolbar"><h3>CUSTOMERS</h3><button class="secondary" id="refreshUsers">REFRESH</button></div><div id="adminUsers"><div class="empty">Loading accounts…</div></div></div>
  </section>
  <div class="foot">SPORTS INTELLIGENCE · PRIVATE DATA WORKSPACE</div>
 </div>
