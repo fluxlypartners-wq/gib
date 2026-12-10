@@ -3,120 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090b10">
+<meta name="theme-color" content="#080a0d">
 <title>Sports Intelligence</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#090b10;--panel:#11151d;--panel2:#171d27;--line:#252d3a;--text:#f4f6fa;--muted:#8d98a9;--green:#42d392;--red:#ff6b72;--amber:#e8b65c;--blue:#8daeff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(16px + env(safe-area-inset-top)) 15px calc(24px + env(safe-area-inset-bottom));}
-.wrap{max-width:760px;margin:0 auto}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 0 23px}
-.brand{display:flex;align-items:center;gap:11px}.mark{width:36px;height:36px;border-radius:11px;background:#eaf0ff;color:#111827;display:grid;place-items:center;font-weight:900;font-size:17px}
-.brand-name{font-size:13px;font-weight:850;letter-spacing:1.7px}.brand-sub{font-size:10px;color:var(--muted);margin-top:3px;letter-spacing:1px}
-.live{display:flex;align-items:center;gap:7px;border:1px solid #244638;background:#10241d;color:var(--green);border-radius:30px;padding:7px 10px;font-size:10px;font-weight:800;letter-spacing:.7px}
-.dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
-h1{font-size:25px;letter-spacing:-.8px;margin:0 0 6px}.subtitle{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 20px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:18px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 12px;min-width:0}
-.stat-label{font-size:9px;color:var(--muted);font-weight:800;letter-spacing:1px;text-transform:uppercase}
-.stat-value{font-size:24px;font-weight:800;letter-spacing:-.8px;margin-top:8px;font-variant-numeric:tabular-nums}
-.stat-note{font-size:10px;color:var(--muted);margin-top:3px}
-.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:23px 1px 11px}
-.section-head h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;margin:0}
-.muted{color:var(--muted);font-size:10px}
-button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:9px 12px;font-size:10px;font-weight:800;letter-spacing:.4px}
-button:active{transform:scale(.98)}button:disabled{opacity:.5}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.source{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}
-.source-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
-.source-name{font-size:12px;font-weight:800;letter-spacing:.2px}
-.pill{font-size:8px;font-weight:900;letter-spacing:.7px;border-radius:30px;padding:5px 7px;text-transform:uppercase;white-space:nowrap}
-.pill.ok{background:#10281f;color:var(--green)}.pill.fail{background:#30181c;color:var(--red)}.pill.wait{background:#302817;color:var(--amber)}
-.source-count{font-size:23px;font-weight:850;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
-.source-caption{font-size:9px;color:var(--muted);margin-top:2px}
-.metrics{display:flex;gap:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
-.metric{min-width:0}.metric strong{display:block;font-size:12px;font-variant-numeric:tabular-nums}.metric span{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
-.source-error{font-size:10px;line-height:1.45;color:var(--red);margin-top:10px;overflow-wrap:anywhere}
-.source-time{font-size:9px;color:var(--muted);margin-top:10px}
-.footer{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:flex;justify-content:space-between;gap:10px;align-items:center}
-.footer strong{font-size:10px}.footer span{font-size:9px;color:var(--muted);text-align:right}
-.notice{display:none;border:1px solid #633238;background:#281519;color:#ff9aa0;padding:13px;border-radius:10px;font-size:11px;line-height:1.5;margin:15px 0}
-.loading{grid-column:1/-1;color:var(--muted);font-size:12px;padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
-@media(max-width:390px){.grid{grid-template-columns:1fr}.stat{padding:12px 9px}.stat-value{font-size:21px}}
+:root{color-scheme:dark;--bg:#080a0d;--panel:#101419;--panel2:#151b22;--line:#242c35;--text:#f3f5f7;--muted:#87919c;--accent:#c8f36a;--red:#ff737b;--amber:#e6b75f;--green:#83d7a3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(18px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0 auto}.hidden{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px}.mark{width:34px;height:34px;border:1px solid #3b4651;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:900;letter-spacing:-.5px;color:var(--accent)}.brand strong{font-size:12px;letter-spacing:1.5px}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.3px;margin-top:4px}
+.userbar{display:flex;align-items:center;gap:9px}.role{font-size:9px;letter-spacing:1px;color:var(--accent);border:1px solid #39452b;border-radius:30px;padding:7px 10px}.ghost{border:1px solid var(--line);background:transparent;color:#cbd2d9;border-radius:8px;padding:8px 11px;font-size:10px}
+.hero{padding:25px 0 18px}.eyebrow{font-size:9px;letter-spacing:1.8px;color:var(--accent);font-weight:800}.hero h1{font-size:27px;letter-spacing:-1.1px;margin:8px 0 5px}.hero p{font-size:12px;line-height:1.6;color:var(--muted);margin:0;max-width:650px}
+.tabs{display:flex;gap:7px;overflow:auto;padding:12px 0 17px;border-bottom:1px solid var(--line)}.tab{white-space:nowrap;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:10px 14px;font-size:10px;font-weight:800;letter-spacing:.8px}.tab.active{background:var(--accent);border-color:var(--accent);color:#11160b}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px}.toolbar h2{font-size:12px;letter-spacing:1.3px;margin:0;text-transform:uppercase}.toolbar p{font-size:10px;color:var(--muted);margin:5px 0 0}
+.primary{background:var(--accent);color:#12170c;border:0;border-radius:8px;padding:10px 14px;font-size:10px;font-weight:900;letter-spacing:.5px}.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 13px;font-size:10px;font-weight:800}
+.search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;color:var(--text);outline:none;font-size:12px;margin:4px 0 12px}.search:focus,input:focus{border-color:#697d43}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.game{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:14px;cursor:pointer;transition:border-color .15s}.game:hover{border-color:#687b43}.game-head{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:9px;margin-bottom:15px}.game-league{font-size:9px;color:var(--accent);letter-spacing:.6px;font-weight:800;max-width:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0;font-size:13px;font-weight:700}.team small{color:var(--muted);font-size:9px;font-weight:500}.game-foot{display:flex;gap:7px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:11px;margin-top:13px}.tag{font-size:8px;letter-spacing:.5px;border-radius:30px;padding:5px 7px;background:#1b232b;color:#b5c0ca}.tag.ok{color:var(--green);background:#17271e}.tag.warn{color:var(--amber);background:#292315}
+.empty{border:1px dashed #313b46;border-radius:11px;padding:24px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6;grid-column:1/-1}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.metric{border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:15px}.metric span{display:block;font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}.metric strong{display:block;font-size:25px;margin-top:8px;letter-spacing:-1px}.list{display:grid;gap:8px}.injury{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px;display:flex;justify-content:space-between;gap:12px}.injury strong{font-size:12px}.injury p{font-size:10px;color:var(--muted);margin:5px 0 0}.status{font-size:9px;color:var(--amber);white-space:nowrap}
+.source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.source{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px}.source-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.source-head strong{font-size:11px}.source-count{font-size:22px;font-weight:800;margin-top:12px}.source-meta{font-size:9px;color:var(--muted);margin-top:4px;line-height:1.5}.source-error{font-size:10px;color:var(--red);line-height:1.5;margin-top:9px;overflow-wrap:anywhere}
+.article{padding:12px 0;border-bottom:1px solid var(--line)}.article:last-child{border:0}.article a{font-size:11px;color:var(--text);text-decoration:none;font-weight:700}.article p{font-size:10px;line-height:1.5;color:var(--muted);margin:5px 0}.article small{font-size:9px;color:var(--accent)}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:15px;margin-top:12px}.panel h3{font-size:11px;letter-spacing:1px;margin:0 0 12px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lineup-side{background:#151b22;border-radius:9px;padding:12px}.lineup-side h4{font-size:10px;color:var(--accent);margin:0 0 8px}.player{font-size:10px;padding:6px 0;border-bottom:1px solid #252e37;color:#d6dce2}.player:last-child{border:0}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;padding:15px;z-index:10}.modal-card{background:#0e1318;border:1px solid #2d3741;border-radius:16px 16px 10px 10px;width:100%;max-width:720px;max-height:85vh;overflow:auto;padding:17px}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.modal-head h2{font-size:16px;margin:0}.notice{background:#251f13;border:1px solid #4d4025;color:#e7c77d;border-radius:9px;padding:12px;font-size:11px;line-height:1.5;margin-top:12px}
+.login-wrap{min-height:78vh;display:grid;place-items:center}.login-card{width:100%;max-width:390px;border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:22px}.login-card h1{font-size:22px;margin:0 0 6px}.login-card p{font-size:11px;color:var(--muted);line-height:1.6;margin:0 0 20px}.field{display:block;margin:13px 0}.field span{display:block;font-size:9px;color:#a8b1ba;letter-spacing:1px;margin-bottom:7px;text-transform:uppercase}.field input{width:100%;background:#090d11;border:1px solid var(--line);border-radius:8px;padding:12px;color:white;font-size:12px;outline:none}.login-card button{width:100%;margin-top:8px}.error{color:var(--red);font-size:10px;line-height:1.5;margin-top:12px}
+.foot{font-size:9px;color:#58616b;text-align:center;margin:26px 0 5px}
+@media(max-width:650px){.games{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.source-grid{grid-template-columns:1fr}.hero h1{font-size:24px}.toolbar{align-items:flex-start}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
- <div class="brand"><div class="mark">SI</div><div><div class="brand-name">SPORTS INTELLIGENCE</div><div class="brand-sub">ADMIN CONSOLE</div></div></div>
- <div class="live"><span class="dot"></span> PRIVATE</div>
-</header>
-<main>
- <h1>Injury intelligence</h1>
- <p class="subtitle">Live diagnostics for the authorized basketball injury research sources. Data refreshes automatically every 15 minutes.</p>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Stored articles</div><div class="stat-value" id="totalArticles">—</div><div class="stat-note">Persistent database</div></div>
-  <div class="stat"><div class="stat-label">Sources online</div><div class="stat-value" id="onlineSources">—</div><div class="stat-note">Of 5 configured</div></div>
-  <div class="stat"><div class="stat-label">Injury matches</div><div class="stat-value" id="injuryMatches">—</div><div class="stat-note">Latest crawl totals</div></div>
- </div>
- <div id="notice" class="notice"></div>
- <div class="section-head"><h2>Source monitor</h2><button id="refresh" type="button">↻ &nbsp; REFRESH VIEW</button></div>
- <div class="muted" id="updated" style="margin:0 1px 11px">Waiting for first response…</div>
- <div class="grid" id="sources"><div class="loading">Connecting to secure admin API…</div></div>
- <div class="footer"><strong>CRAWL INTERVAL · 15 MIN</strong><span id="nextInfo">Automatic background refresh</span></div>
-</main>
+<div class="shell">
+<div id="loginView" class="login-wrap">
+ <form id="loginForm" class="login-card">
+  <div class="brand" style="margin-bottom:24px"><div class="mark">SI</div><div><strong>SPORTS INTELLIGENCE</strong><small>PRIVATE WORKSPACE</small></div></div>
+  <h1>Sign in.</h1><p>Access the basketball match centre, availability reports and confirmed or predicted lineups.</p>
+  <label class="field"><span>Username / Account ID</span><input id="username" autocomplete="username" required></label>
+  <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+  <label class="field"><span>User ID key (if issued)</span><input id="accessKey" autocomplete="off"></label>
+  <button class="primary" id="loginButton" type="submit">SIGN IN</button>
+  <div id="loginError" class="error"></div>
+ </form>
 </div>
+<div id="appView" class="hidden">
+ <div class="top">
+  <div class="brand"><div class="mark">SI</div><div><strong>SPORTS INTELLIGENCE</strong><small>BASKETBALL RESEARCH</small></div></div>
+  <div class="userbar"><span id="roleBadge" class="role">MEMBER</span><button class="ghost" id="logoutButton">LOG OUT</button></div>
+ </div>
+ <div class="hero"><div class="eyebrow">MATCH INTELLIGENCE / DAILY</div><h1>Basketball centre.</h1><p>Fixtures, team availability and lineup information in one private workspace. No betting picks, odds or profit tracking.</p></div>
+ <nav class="tabs">
+  <button class="tab active" data-tab="matches">MATCHES</button>
+  <button class="tab" data-tab="availability">AVAILABILITY</button>
+  <button class="tab hidden" id="adminTab" data-tab="admin">ADMIN</button>
+ </nav>
+ <section id="matchesView">
+  <div class="toolbar"><div><h2>Today's fixtures</h2><p id="matchMeta">Loading match feed…</p></div><button class="secondary" id="refreshMatches">REFRESH</button></div>
+  <input id="matchSearch" class="search" placeholder="Search team or league…">
+  <div id="games" class="games"><div class="empty">Loading fixtures…</div></div>
+ </section>
+ <section id="availabilityView" class="hidden">
+  <div class="toolbar"><div><h2>Player availability</h2><p>Reported absences and status updates from the match data.</p></div><button class="secondary" id="refreshAvailability">REFRESH</button></div>
+  <div id="availabilityStats" class="cards"></div>
+  <div id="injuries" class="list" style="margin-top:12px"><div class="empty">Loading availability…</div></div>
+ </section>
+ <section id="adminView" class="hidden">
+  <div class="toolbar"><div><h2>Admin control room</h2><p>Private diagnostics, scraper operations and stored research articles.</p></div><button class="primary" id="refreshAll">RUN SCRAPERS</button></div>
+  <div id="scraperSummary" class="cards"></div>
+  <div class="toolbar"><div><h2>Source diagnostics</h2><p>Visible only to authorized Telegram administrators.</p></div><span id="sourceUpdated" class="muted"></span></div>
+  <div id="sources" class="source-grid"><div class="empty">Loading private diagnostics…</div></div>
+  <div class="toolbar"><div><h2>Latest stored articles</h2><p>Research records collected by the injury/news crawler.</p></div></div>
+  <div class="panel"><div id="articles"><div class="empty">Loading articles…</div></div></div>
+  <div class="toolbar"><div><h2>Account management</h2><p>Create and manage access credentials in the separate admin workspace.</p></div><button class="secondary" id="openAccountAdmin">OPEN ADMIN PANEL</button></div>
+ </section>
+ <div class="foot">SPORTS INTELLIGENCE · PRIVATE DATA WORKSPACE</div>
+</div>
+</div>
+<div id="matchModal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h2 id="modalTitle">Match details</h2><button class="ghost" id="closeModal">CLOSE</button></div><div id="modalBody"></div></div></div>
 <script>
 const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#090b10");tg.setBackgroundColor("#090b10")}catch(e){}}
-const initData=tg?.initData||"";
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#080a0d");tg.setBackgroundColor("#080a0d")}catch(e){}}
 const $=id=>document.getElementById(id);
-const fmt=value=>{if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})};
-const nice=name=>({proballers:"Proballers",realgm:"RealGM",basketnews:"BasketNews",basketballsphere:"Basketball Sphere",dailyil:"DailyIL"}[name]||name);
-function showError(message){$("notice").style.display="block";$("notice").textContent=message}
-function hideError(){$("notice").style.display="none";$("notice").textContent=""}
-async function api(path){const response=await fetch(path,{headers:{"X-Telegram-Init-Data":initData},cache:"no-store"});let body={};try{body=await response.json()}catch{}if(!response.ok)throw new Error(body.detail||("Request failed ("+response.status+")"));return body}
-function render(data){
- const sources=Array.isArray(data.sources)?data.sources:[];
- const online=sources.filter(s=>!s.error&&s.last_success_at).length;
- const failures=sources.filter(s=>s.error);
- $("totalArticles").textContent=Number(data.total_stored_articles||0).toLocaleString();
- $("onlineSources").textContent=online+"/5";
- $("injuryMatches").textContent=sources.reduce((n,s)=>n+Number(s.injury_articles||0),0).toLocaleString();
- $("updated").textContent="STATUS CHECKED · "+new Date().toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",second:"2-digit"});
- $("nextInfo").textContent=failures.length?failures.length+" source issue(s) detected":"All sources monitored";
- const root=$("sources");root.replaceChildren();
- if(!sources.length){root.innerHTML='<div class="loading">No source status returned by the API.</div>';return}
- for(const s of sources){
-  const ok=!s.error&&!!s.last_success_at;
-  const card=document.createElement("article");card.className="source";
-  const top=document.createElement("div");top.className="source-top";
-  const name=document.createElement("div");name.className="source-name";name.textContent=nice(s.source);
-  const pill=document.createElement("span");pill.className="pill "+(s.error?"fail":ok?"ok":"wait");pill.textContent=s.error?"ERROR":ok?"ONLINE":"WAITING";
-  top.append(name,pill);
-  const count=document.createElement("div");count.className="source-count";count.textContent=Number(s.stored_articles||0).toLocaleString();
-  const caption=document.createElement("div");caption.className="source-caption";caption.textContent="ARTICLES STORED";
-  const metrics=document.createElement("div");metrics.className="metrics";
-  for(const [label,value] of [["Pages",s.pages_checked],["Injury hits",s.injury_articles],["Found URLs",s.discovered_urls]]){
-   const box=document.createElement("div");box.className="metric";const strong=document.createElement("strong");strong.textContent=Number(value||0).toLocaleString();const span=document.createElement("span");span.textContent=label;box.append(strong,span);metrics.append(box)
-  }
-  card.append(top,count,caption,metrics);
-  if(s.error){const error=document.createElement("div");error.className="source-error";error.textContent=String(s.error);card.append(error)}
-  const time=document.createElement("div");time.className="source-time";time.textContent="Last success · "+fmt(s.last_success_at);card.append(time);
-  root.append(card)
- }
-}
-let busy=false;
-async function load(){
- if(busy)return;busy=true;$("refresh").disabled=true;
- try{if(!initData)throw new Error("Open this app from the Telegram bot. Telegram authorization data is missing.");const session=await api("/api/admin/session");if(!session.is_admin)throw new Error("Administrator access required.");const data=await api("/api/admin/injury-sources");hideError();render(data)}
- catch(error){showError(error.message);$("sources").innerHTML='<div class="loading">Unable to load source diagnostics.</div>'}
- finally{busy=false;$("refresh").disabled=false}
-}
-$("refresh").addEventListener("click",load);
-load();
-setInterval(load,60000);
+const initData=tg?.initData||"";
+let admin=false,token="",games=[],injuryData={injuries:[]};
+function headers(){return admin?{"X-Telegram-Init-Data":initData}:{"Authorization":"Bearer "+token}}
+async function api(path,opts={}){const h=Object.assign({},headers(),opts.headers||{});if(opts.body)h["Content-Type"]="application/json";const r=await fetch(path,{...opts,headers:h});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.detail||("Request failed ("+r.status+")"));return d}
+function showLogin(message=""){ $("loginView").classList.remove("hidden");$("appView").classList.add("hidden");$("loginError").textContent=message}
+function showApp(){ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("roleBadge").textContent=admin?"ADMIN":"MEMBER";$("adminTab").classList.toggle("hidden",!admin);loadGames();loadAvailability()}
+function fmtTime(value){if(!value)return"Time TBC";const d=new Date(value);return isNaN(d.getTime())?String(value):d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderGames(){const q=$("matchSearch").value.trim().toLowerCase();const rows=games.filter(g=>(g.home+" "+g.away+" "+g.league).toLowerCase().includes(q));$("matchMeta").textContent=rows.length+" fixtures · "+(games[0]?.source||"match feed");$("games").innerHTML=rows.length?rows.map(g=>{const lineup=g.lineups||g.predicted_lineups;const has=!!lineup;return '<article class="game" data-id="'+esc(g.id)+'"><div class="game-head"><span class="game-league">'+esc(g.league)+'</span><span>'+esc(fmtTime(g.start_time))+'</span></div><div class="team"><span>'+esc(g.away)+'</span><small>AWAY</small></div><div class="team"><span>'+esc(g.home)+'</span><small>HOME</small></div><div class="game-foot"><span class="tag">'+esc(g.status||"Scheduled")+'</span><span class="tag '+(has?"ok":"warn")+'">'+(has?"LINEUP AVAILABLE":"LINEUP PENDING")+'</span></div></article>'}).join(""):'<div class="empty">No fixtures found. '+(admin?"Check the Flashscore scraper status in Admin.":"Try again later or contact the administrator.")+'</div>';document.querySelectorAll(".game").forEach(el=>el.addEventListener("click",()=>openMatch(el.dataset.id)))}
+async function loadGames(){ $("games").innerHTML='<div class="empty">Loading fixtures…</div>';try{const d=admin?await api("/api/admin/matches"):await api("/api/games");games=d.games||[];renderGames();if(admin&&d.scraper){$("matchMeta").textContent=games.length+" fixtures · scraper "+(d.scraper.enabled?"enabled":"not configured")}}catch(e){games=[];$("games").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("matchMeta").textContent="Match feed unavailable"}}
+function playerList(team){if(!team)return'<div class="player">Lineup not published yet.</div>';const list=Array.isArray(team)?team:(team.players||team.lineup||[]);if(!list.length)return'<div class="player">Lineup not published yet.</div>';return list.map(p=>'<div class="player">'+esc(typeof p==="string"?p:(p.name||p.playerName||p.title||"Player"))+'</div>').join("")}
+async function openMatch(id){$("matchModal").classList.remove("hidden");$("modalTitle").textContent="Loading match…";$("modalBody").innerHTML='<div class="empty">Loading team details…</div>';try{const d=await api((admin?"/api/admin/report/":"/api/report/")+encodeURIComponent(id));const f=d.fixture||games.find(x=>x.id===id)||{};$("modalTitle").textContent=(f.away||"Away")+" @ "+(f.home||"Home");const l=d.lineups||d.predicted_lineups;const missing=d.injuries||[];let injuryHtml=missing.length?missing.map(x=>'<div class="injury"><div><strong>'+esc(x.player?.name||"Unknown player")+'</strong><p>'+esc(x.team?.name||"Team")+" · "+esc(x.reason||"Reported absence")+'</p></div><span class="status">'+esc(x.status||"Reported")+'</span></div>').join(""):'<div class="empty">No reported missing players for this match. This does not confirm that every player is available.</div>';$("modalBody").innerHTML='<div class="muted" style="margin:7px 0 14px">'+esc(f.league||"Basketball")+' · '+esc(fmtTime(f.start_time))+'</div><div class="panel"><h3>'+(d.predicted_lineups?"PREDICTED LINEUPS":"TEAM LINEUPS")+'</h3>'+(l?'<div class="split"><div class="lineup-side"><h4>'+esc(f.away||"AWAY")+'</h4>'+playerList(l.away)+'</div><div class="lineup-side"><h4>'+esc(f.home||"HOME")+'</h4>'+playerList(l.home)+'</div></div>':'<div class="notice">Lineups have not been published by the data provider yet. No players are invented or marked confirmed.</div>')+'</div><div class="panel"><h3>REPORTED ABSENCES</h3>'+injuryHtml+'</div><div class="muted" style="margin:12px 2px">Data status: '+esc(d.details_status||d.status||"not available")+'</div>'}catch(e){$("modalBody").innerHTML='<div class="notice">'+esc(e.message)+'</div>'}}
+async function loadAvailability(){ $("injuries").innerHTML='<div class="empty">Loading availability…</div>';try{const d=await api(admin?"/api/admin/injuries":"/api/injuries");injuryData=d;$("availabilityStats").innerHTML='<div class="metric"><span>Reported players</span><strong>'+((d.injuries||[]).length)+'</strong></div><div class="metric"><span>Leagues checked</span><strong>'+((d.leagues_checked)||0)+'</strong></div><div class="metric"><span>Feed status</span><strong style="font-size:15px">'+(d.partial?"PARTIAL":"CURRENT")+'</strong></div>';const rows=d.injuries||[];$("injuries").innerHTML=rows.length?rows.map(x=>'<div class="injury"><div><strong>'+esc(x.player)+'</strong><p>'+esc(x.team)+' · '+esc(x.league)+' · '+esc(x.reason||"")+'</p></div><span class="status">'+esc(x.status)+'</span></div>').join(""):'<div class="empty">No reported absences in the current feed. A league without a provider report is not confirmed injury-free.</div>'}catch(e){$("injuries").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function loadAdmin(){if(!admin)return;try{const [s,a]=await Promise.all([api("/api/admin/injury-sources"),api("/api/admin/articles?limit=100")]);const sources=s.sources||[];$("sourceUpdated").textContent="Updated "+new Date().toLocaleTimeString();$("scraperSummary").innerHTML='<div class="metric"><span>Stored articles</span><strong>'+s.total_stored_articles+'</strong></div><div class="metric"><span>Active sources</span><strong>'+sources.filter(x=>!x.error).length+'/'+sources.length+'</strong></div><div class="metric"><span>Articles shown</span><strong>'+(a.articles||[]).length+'</strong></div>';$("sources").innerHTML=sources.map(x=>'<div class="source"><div class="source-head"><strong>'+esc(x.source)+'</strong><span class="tag '+(x.error?"warn":"ok")+'">'+(x.error?"ERROR":"ONLINE")+'</span></div><div class="source-count">'+(x.stored_articles||0)+'</div><div class="source-meta">Stored articles · '+(x.pages_checked||0)+' pages checked<br>Last success: '+esc(x.last_success_at||"Not yet")+'</div>'+(x.error?'<div class="source-error">'+esc(x.error)+'</div>':'')+'</div>').join("");$("articles").innerHTML=(a.articles||[]).length?a.articles.map(x=>'<div class="article"><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a><p>'+esc(x.description||"")+'</p><small>'+esc(x.source)+' · '+esc(x.published_at||x.fetched_at||"")+'</small></div>').join(""):'<div class="empty">No articles stored yet.</div>'}catch(e){$("sources").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function startAdmin(){try{const r=await fetch("/api/admin/session",{headers:{"X-Telegram-Init-Data":initData}});if(!r.ok)return false;const d=await r.json();return !!d.is_admin}catch(e){return false}}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";$("loginButton").disabled=true;try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json","X-UI-Language":"en"},body:JSON.stringify({username:$("username").value.trim(),password:$("password").value,access_key:$("accessKey").value.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Sign in failed");token=d.token;localStorage.setItem("si_session",token);admin=false;showApp()}catch(e){$("loginError").textContent=e.message}finally{$("loginButton").disabled=false}});
+$("logoutButton").addEventListener("click",async()=>{if(token){try{await fetch("/api/logout",{method:"POST",headers:{"Authorization":"Bearer "+token}})}catch(e){}}token="";admin=false;localStorage.removeItem("si_session");showLogin()});
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["matches","availability","admin"].forEach(n=>$(n+"View").classList.toggle("hidden",b.dataset.tab!==n));if(b.dataset.tab==="admin")loadAdmin()}));
+$("matchSearch").addEventListener("input",renderGames);$("refreshMatches").addEventListener("click",loadGames);$("refreshAvailability").addEventListener("click",loadAvailability);$("closeModal").addEventListener("click",()=>$("matchModal").classList.add("hidden"));$("matchModal").addEventListener("click",e=>{if(e.target===$("matchModal"))$("matchModal").classList.add("hidden")});
+$("refreshAll").addEventListener("click",async()=>{const b=$("refreshAll");b.disabled=true;b.textContent="RUNNING…";try{const d=await api("/api/admin/refresh",{method:"POST"});await Promise.all([loadGames(),loadAvailability(),loadAdmin()]);alert("Scraper run finished. Match scraper: "+(d.matches?.updated?"updated":d.matches?.reason||d.matches?.error||"not updated")+"; article crawler: "+(d.articles?.articles_stored??"check admin diagnostics"))}catch(e){alert(e.message)}finally{b.disabled=false;b.textContent="RUN SCRAPERS"}});
+$("openAccountAdmin").addEventListener("click",()=>{if(tg?.openLink)tg.openLink(location.origin+"/admin");else window.location.href="/admin"});
+(async()=>{if(initData&&await startAdmin()){admin=true;showApp();return}const saved=localStorage.getItem("si_session");if(saved){token=saved;try{const r=await fetch("/api/me",{headers:{"Authorization":"Bearer "+token}});if(r.ok){admin=false;showApp();return}}catch(e){}localStorage.removeItem("si_session")}showLogin()})();
 </script>
 </body>
 </html>
