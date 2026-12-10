@@ -122,25 +122,6 @@ class BasketballInjurySources:
                 ON injury_source_articles(source, fetched_at)
             """)
 
-            await db.execute("""
-                CREATE TABLE IF NOT EXISTS injury_player_evidence (
-                    evidence_key TEXT PRIMARY KEY,
-                    source TEXT NOT NULL,
-                    url TEXT NOT NULL,
-                    player_name TEXT NOT NULL,
-                    team_name TEXT NOT NULL,
-                    league_name TEXT,
-                    status TEXT NOT NULL,
-                    reason TEXT NOT NULL,
-                    published_at TEXT,
-                    fetched_at TEXT NOT NULL,
-                    confidence REAL NOT NULL
-                )
-            """)
-            await db.execute("""
-                CREATE INDEX IF NOT EXISTS idx_injury_player_evidence_team
-                ON injury_player_evidence(team_name, fetched_at)
-            """)
             await db.commit()
 
     @staticmethod
@@ -470,7 +451,6 @@ class BasketballInjurySources:
                     "reason": reason,
                     "_league_name": str(candidate.get("league") or "Unknown league"),
                     "_source": source,
-                    "_source_url": url,
                     "_source_published_at": article["published_at"],
                     "_evidence_confidence": 0.82,
                 }
