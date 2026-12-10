@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import logging
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -25,13 +26,14 @@ BASKETBALL = re.compile(
 )
 INJURY = re.compile(
     r"\b(injur(?:y|ies|ed)|ruled out|will miss|misses|questionable|doubtful|day.to.day|"
-    r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|"
+    r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|\bout\b|"
     r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
     re.I,
 )
 ARTICLE_PATH = re.compile(r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague)", re.I)
-MAX_URLS = 80
-MAX_ARTICLES_PER_SOURCE = 15
+MAX_URLS = 160
+MAX_ARTICLES_PER_SOURCE = 50
+REALGM_RSS = "https://basketball.realgm.com/rss/wiretap/15/0.xml"
 USER_AGENT = "SportsIntelligenceInjuryResearch/1.0 (+https://gib-production.up.railway.app)"
 
 
@@ -212,7 +214,70 @@ class BasketballInjurySources:
             "content_text": " ".join(page.text)[:20000],
         }
 
+    async def _scrape_realgm_rss(self, client: httpx.AsyncClient) -> dict:
+        status = self._status["realgm"]
+        status.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "discovered_urls": 0, "pages_checked": 0,
+            "basketball_pages": 0, "injury_articles": 0, "error": None,
+        })
+        try:
+            # RealGM's homepage blocks the crawler with HTTP 403, while its
+            # official Wiretap RSS endpoint remains the supported public feed.
+            response = await self._get(client, REALGM_RSS)
+            root = ET.fromstring(response.text)
+            entries = root.findall(".//item")
+            status["discovered_urls"] = len(entries)
+            status["pages_checked"] = len(entries)
+            now = datetime.now(timezone.utc).isoformat()
+            articles = []
+            for item in entries:
+                title = (item.findtext("title") or "").strip()
+                description = (item.findtext("description") or "").strip()
+                url = (item.findtext("link") or "").strip()
+                published = (item.findtext("pubDate") or "").strip() or None
+                parser = _Page()
+                parser.feed(description)
+                clean_description = " ".join(parser.text)[:1500]
+                clean_content = " ".join(parser.text)[:20000]
+                sample = f"{title} {clean_description} {clean_content}"
+                if not url or not title:
+                    continue
+                status["basketball_pages"] += 1
+                if INJURY.search(sample):
+                    status["injury_articles"] += 1
+                    articles.append({
+                        "url": url, "title": title[:500],
+                        "description": clean_description,
+                        "published_at": published[:80] if published else None,
+                        "content_text": clean_content,
+                    })
+                if len(articles) >= MAX_ARTICLES_PER_SOURCE:
+                    break
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                await db.execute("PRAGMA busy_timeout=30000")
+                for article in articles:
+                    digest = hashlib.sha256(article["url"].encode("utf-8")).hexdigest()
+                    await db.execute("""
+                        INSERT INTO injury_source_articles
+                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                        VALUES (?, 'realgm', ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(url_hash) DO UPDATE SET
+                            title=excluded.title, description=excluded.description,
+                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                    """, (digest, article["url"], article["title"], article["description"],
+                          article["published_at"], now, article["content_text"]))
+                await db.commit()
+            status["last_success_at"] = now
+        except Exception as exc:
+            status["error"] = str(exc)[:300]
+            logger.warning("Basketball injury source failed (realgm RSS): %s", status["error"])
+        return dict(status)
+
     async def _scrape_one(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
+        if name == "realgm":
+            return await self._scrape_realgm_rss(client)
         status = self._status[name]
         status.update({
             "last_attempt_at": datetime.now(timezone.utc).isoformat(),
@@ -299,3 +364,15 @@ class BasketballInjurySources:
             for name, current in self._status.items()
         ]
         return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
+
+    async def articles(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(250, int(limit)))
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute("""
+                SELECT source, url, title, description, published_at, fetched_at
+                FROM injury_source_articles
+                ORDER BY COALESCE(published_at, fetched_at) DESC, fetched_at DESC
+                LIMIT ?
+            """, (limit,))).fetchall()
+        return [dict(row) for row in rows]

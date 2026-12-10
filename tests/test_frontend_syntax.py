@@ -32,7 +32,7 @@ class InlineScriptParser(HTMLParser):
 
 class FrontendSyntaxTests(unittest.TestCase):
     def test_inline_javascript_parses(self):
-        for filename in ("app/web/index.html", "app/web/admin.html"):
+        for filename in ("app/web/index.html", "app/web/admin.html", "app/web/intel.html"):
             parser = InlineScriptParser()
             parser.feed(Path(filename).read_text(encoding="utf-8"))
             self.assertTrue(parser.scripts, f"No inline script found in {filename}")
