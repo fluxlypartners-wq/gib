@@ -472,8 +472,32 @@ class BasketballInjurySources:
                     filename = urlparse(url).path.rsplit("/", 1)[-1]
                     try:
                         logger.info("Fetching official NBA injury report PDF: %s", url)
-                        response = await client.get(url, headers={"User-Agent": USER_AGENT})
-                        response.raise_for_status()
+                        # NBA's static PDF host is intermittently slow from cloud
+                        # regions. Give the PDF its own longer timeout and retry
+                        # transient transport/5xx failures without slowing other sources.
+                        response = None
+                        last_pdf_error = None
+                        for attempt in range(3):
+                            try:
+                                response = await client.get(
+                                    url,
+                                    headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"},
+                                    timeout=httpx.Timeout(75.0, connect=15.0, read=65.0),
+                                )
+                                response.raise_for_status()
+                                break
+                            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as pdf_exc:
+                                last_pdf_error = pdf_exc
+                                retryable = (
+                                    not isinstance(pdf_exc, httpx.HTTPStatusError)
+                                    or pdf_exc.response.status_code >= 500
+                                    or pdf_exc.response.status_code == 429
+                                )
+                                if attempt >= 2 or not retryable:
+                                    raise
+                                await asyncio.sleep(1.5 * (attempt + 1))
+                        if response is None:
+                            raise last_pdf_error or RuntimeError("NBA PDF download failed")
                         from io import BytesIO
                         from pypdf import PdfReader
                         reader = PdfReader(BytesIO(response.content))
