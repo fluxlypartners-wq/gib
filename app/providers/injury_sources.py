@@ -14,6 +14,13 @@ import httpx
 logger = logging.getLogger("sports-intelligence.injury-sources")
 
 SOURCES = {
+    # Official league injury / availability pages and newsrooms.
+    "nba_official": "https://www.nba.com/players/injury-report",
+    "acb_official": "https://acb.com/es/liga/noticias",
+    "nbl_official": "https://nbl.com.au/news",
+    "lba_official": "https://www.legabasket.it/",
+    "euroleague_official": "https://www.euroleaguebasketball.net/euroleague/news/",
+    # Independent basketball reporting used as corroboration / fallback.
     "proballers": "https://www.proballers.com/",
     "realgm": "https://basketball.realgm.com/",
     "basketnews": "https://basketnews.com/",
@@ -30,7 +37,11 @@ INJURY = re.compile(
     r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
     re.I,
 )
-ARTICLE_PATH = re.compile(r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague)", re.I)
+ARTICLE_PATH = re.compile(
+    r"(injur|health|availability|roster|news|report|player|basket|nba|euroleague|"
+    r"lba-gallery|liga/noticias|parte-medico|parte-m[eé]dico|lesion|bajas|absent)",
+    re.I,
+)
 MAX_URLS = 160
 MAX_ARTICLES_PER_SOURCE = 50
 REALGM_RSS = "https://basketball.realgm.com/rss/wiretap/15/0.xml"
@@ -191,7 +202,8 @@ class BasketballInjurySources:
             if url and url not in seen:
                 seen.add(url)
                 unique.append(url)
-        unique.sort(key=lambda x: (0 if ARTICLE_PATH.search(urlparse(x).path) else 1, len(x)))
+        unique.sort(key=lambda x: (0 if x.rstrip("/") == root.rstrip("/") else 1,
+                                   0 if ARTICLE_PATH.search(urlparse(x).path) else 1, len(x)))
         return unique[:MAX_URLS]
 
     @staticmethod
@@ -290,8 +302,6 @@ class BasketballInjurySources:
             now = datetime.now(timezone.utc).isoformat()
             articles = []
             for url in urls:
-                if url.rstrip("/") == root.rstrip("/"):
-                    continue
                 try:
                     response = await self._get(client, url)
                     status["pages_checked"] += 1
