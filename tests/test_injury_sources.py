@@ -19,6 +19,18 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
         for name in expected:
             self.assertTrue(SOURCES[name].startswith("https://"))
 
+    def test_worldwide_official_registry_covers_multiple_regions(self):
+        required = {
+            "feb_spain_official", "kls_serbia_official", "basketball_sweden_official",
+            "cba_china_official", "iblj_indonesia_official", "wnbl_australia_official",
+            "vba_vietnam_official", "wkbl_korea_official", "lnb_argentina_official",
+            "spb_venezuela_official", "lub_uruguay_official", "cebl_canada_official",
+            "bal_africa_official", "fiba_asia_official", "fiba_africa_official",
+        }
+        self.assertTrue(required.issubset(SOURCES))
+        official = [name for name in SOURCES if name.endswith("_official")]
+        self.assertGreaterEqual(len(official), 60)
+
     def test_official_sources_are_classified_separately_from_media(self):
         sources = BasketballInjurySources("/tmp/unused-injury-sources.sqlite3")
         self.assertEqual(sources._status["nba_official"]["source_type"], "official_league")
