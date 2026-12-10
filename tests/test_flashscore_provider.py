@@ -8,6 +8,29 @@ from app.providers.flashscore import FlashscoreBasketballProvider
 
 
 class FlashscoreBasketballProviderTests(unittest.TestCase):
+    def test_extracts_players_from_all_flashscore_lineup_groups(self):
+        lineups = {
+            "home": {
+                "formation": None,
+                "groups": [
+                    {"name": "Starting Five", "players": [
+                        {"id": "p1", "name": "Home Starter"},
+                    ]},
+                    {"name": "Bench", "players": [
+                        {"id": "p2", "listName": "Home Reserve"},
+                    ]},
+                ],
+            },
+            "away": {
+                "players": [{"id": "p3", "name": "Away Starter"}],
+            },
+        }
+        home = FlashscoreBasketballProvider.lineup_players(lineups, "home")
+        away = FlashscoreBasketballProvider.lineup_players(lineups, "away")
+        self.assertEqual([p.get("name") or p.get("listName") for p in home],
+                         ["Home Starter", "Home Reserve"])
+        self.assertEqual([p["name"] for p in away], ["Away Starter"])
+
     def test_normalizes_missing_players_from_home_away_groups(self):
         record = {
             "sport": "basketball",
