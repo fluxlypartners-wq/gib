@@ -25,7 +25,7 @@ Flashscore does not expose injury reports or lineups for every competition or ma
 Required variables:
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_ADMIN_ID`
-- `TELEGRAM_CHAT_ID`
+- 
 - `WEBAPP_URL`
 - `APIFY_API_TOKEN`
 
@@ -49,3 +49,5 @@ The member dashboard supports league-grouped fixtures, client-side search and so
 - `/start` is restricted to the configured administrator IDs and opens the existing Telegram Web App.
 - Set `TELEGRAM_ADMIN_IDS` to a comma-separated list of Telegram numeric user IDs (for example: `123456789,987654321`). The legacy `TELEGRAM_ADMIN_ID` remains supported for a single administrator.
 - Set `WEBAPP_URL` to the HTTPS Railway public URL of this service. The Web App is served by the FastAPI app at `/`; the admin tools are served at `/admin`.
+
+- No Telegram channel/chat ID is required: outbound report publishing has been removed from the bot.
