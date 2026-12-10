@@ -676,10 +676,21 @@ class BasketballInjurySources:
                 results = await asyncio.gather(*(
                     scrape_limited(name, root) for name, root in SOURCES.items()
                 ))
+            articles_stored = await self.article_count()
+            failed_sources = [
+                f"{item.get('source') or item.get('name')}: {item.get('error')}"
+                for item in results if item.get("error")
+            ]
+            logger.info(
+                "Basketball injury source refresh complete: %s sources, %s stored articles, %s source failures.",
+                len(results), articles_stored, len(failed_sources),
+            )
+            if failed_sources:
+                logger.warning("Injury source failures: %s", "; ".join(failed_sources[:12]))
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "sources": results,
-                "articles_stored": await self.article_count(),
+                "articles_stored": articles_stored,
             }
 
     @staticmethod
