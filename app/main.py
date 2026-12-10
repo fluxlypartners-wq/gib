@@ -792,23 +792,16 @@ async def build_report(
         candidate_players = []
         lineups = flashscore_details.get("lineups") or {}
         for side in ("home", "away"):
-            side_data = lineups.get(side) if isinstance(lineups, dict) else None
-            if isinstance(side_data, dict):
-                players = side_data.get("players") or side_data.get("lineup") or []
-            elif isinstance(side_data, list):
-                players = side_data
-            else:
-                players = []
             team_name = str(fixture.get(side) or "")
-            for player_item in players:
-                if isinstance(player_item, dict):
-                    nested_player = player_item.get("player") if isinstance(player_item.get("player"), dict) else {}
-                    player_name = (
-                        player_item.get("name") or player_item.get("playerName")
-                        or player_item.get("title") or nested_player.get("name")
-                    )
-                else:
-                    player_name = str(player_item or "")
+            # Flashscore returns basketball lineups grouped by starters/bench;
+            # flatten every group so official injury reports can be matched
+            # against the full available player list, not just a nonexistent
+            # top-level "players" array.
+            for player_item in flashscore.lineup_players(lineups, side):
+                player_name = (
+                    player_item.get("name") or player_item.get("listName")
+                    or player_item.get("playerName") or player_item.get("title")
+                )
                 if player_name:
                     candidate_players.append({
                         "player": str(player_name),
