@@ -49,8 +49,13 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
             "Franz Wagner fehlt verletzt im nächsten Spiel.",
             "Franz Wagner",
         )
+        italian_absent = BasketballInjurySources._status_near_player(
+            "Il club ha comunicato che Mario Rossi è tra gli assenti per infortunio.",
+            "Mario Rossi",
+        )
         self.assertEqual(spanish[0], "Out")
         self.assertEqual(italian[0], "Out")
+        self.assertEqual(italian_absent[0], "Out")
         self.assertEqual(german[0], "Out")
 
     def test_nba_pdf_parser_preserves_team_player_status_and_reason(self):
