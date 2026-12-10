@@ -1274,7 +1274,7 @@ async def report(
     )
     result["text"] = "\\n".join(
         line for line in str(result.get("text") or "").splitlines()
-        if not line.casefold().startswith("source:")
+        if not line.casefold().startswith(("source:", "źródło:", "fuente:", "fonte:", "источник:"))
     )
     return hide_source_metadata(result)
 
