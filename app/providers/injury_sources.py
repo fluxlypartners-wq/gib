@@ -26,7 +26,7 @@ BASKETBALL = re.compile(
 )
 INJURY = re.compile(
     r"\b(injur(?:y|ies|ed)|ruled out|will miss|misses|questionable|doubtful|day.to.day|"
-    r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|"
+    r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|\\bout\\b|"
     r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
     re.I,
 )
