@@ -56,9 +56,10 @@ class FlashscoreBasketballProvider:
         response = await self._client.get(self.SITE + "/")
         response.raise_for_status()
         match = __import__("re").search(r"feed_sign\s*[:=]\s*[\x27\x22]([A-Za-z0-9_-]{4,32})[\x27\x22]", response.text)
-        if not match:
-            raise RuntimeError("Flashscore feed signature was not found on homepage")
-        return match.group(1)
+        # Flashscore's current feed signature is also published as the
+        # upstream scraper's documented seed; the homepage may omit the
+        # assignment for some edge/cache variants.
+        return match.group(1) if match else os.getenv("FLASHSCORE_FEED_SIGN", "SW9D1eZo")
 
     async def _get_feed(self, name: str, sign: str) -> str:
         response = await self._client.get(self.FEED + name, headers={"x-fsign":sign})
