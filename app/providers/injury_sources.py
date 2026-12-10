@@ -441,7 +441,26 @@ class BasketballInjurySources:
                     and url not in pdf_urls
                 ):
                     pdf_urls.append(url)
-            pdf_urls = pdf_urls[:8]
+            def pdf_report_timestamp(url: str) -> float:
+                filename = urlparse(url).path.rsplit("/", 1)[-1]
+                match = re.search(
+                    r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)",
+                    filename, re.I,
+                )
+                if not match:
+                    return 0.0
+                try:
+                    return datetime.strptime(
+                        f"{match.group(1)}{match.group(2)}{match.group(3).upper()}",
+                        "%Y-%m-%d%I_%M%p",
+                    ).replace(tzinfo=timezone.utc).timestamp()
+                except ValueError:
+                    return 0.0
+
+            # NBA page lists many reports oldest-first within a date; fetch
+            # only the newest two so the latest status wins and refresh stays fast.
+            pdf_urls.sort(key=pdf_report_timestamp, reverse=True)
+            pdf_urls = pdf_urls[:2]
             status["discovered_urls"] = len(pdf_urls)
             logger.info("Official NBA injury page exposed %s PDF report links.", len(pdf_urls))
             now = datetime.now(timezone.utc).isoformat()
