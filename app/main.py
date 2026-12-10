@@ -472,7 +472,10 @@ def verify_telegram_init_data(init_data: str) -> dict:
             detail="Invalid Telegram user.",
         )
 
-    if user_id not in settings.telegram_admin_ids:
+    configured_admin_ids = getattr(settings, "telegram_admin_ids", None)
+    if configured_admin_ids is None:
+        configured_admin_ids = {getattr(settings, "telegram_admin_id", 0)}
+    if user_id not in configured_admin_ids:
         logger.warning(
             "Admin access denied. Telegram ID: %s",
             user_id,
@@ -1595,12 +1598,14 @@ async def post_init(application: Application):
     ])
 
     # Add a persistent Telegram chat-menu button that opens the Mini App.
-    await application.bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(
-            text="Sports Intel",
-            web_app=WebAppInfo(url=settings.webapp_url),
+    set_menu_button = getattr(application.bot, "set_chat_menu_button", None)
+    if set_menu_button is not None:
+        await set_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="Sports Intel",
+                web_app=WebAppInfo(url=settings.webapp_url),
+            )
         )
-    )
 
     startup_ready = True
     logger.info("Bot and web server initialized.")
