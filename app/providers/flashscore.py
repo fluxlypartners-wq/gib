@@ -494,6 +494,46 @@ class FlashscoreBasketballProvider:
                 rows.extend(self._missing_rows(record))
         return rows
 
+    @staticmethod
+    def lineup_players(lineups: dict | None, side: str) -> list[dict]:
+        """Flatten Flashscore lineup groups into player rows for injury matching."""
+        if not isinstance(lineups, dict) or side not in {"home", "away"}:
+            return []
+        side_data = lineups.get(side)
+        if isinstance(side_data, list):
+            containers = [side_data]
+        elif isinstance(side_data, dict):
+            containers = [
+                side_data.get("players"), side_data.get("lineup"),
+                side_data.get("starters"), side_data.get("substitutes"),
+            ]
+            for group in side_data.get("groups") or []:
+                if isinstance(group, dict):
+                    containers.append(group.get("players"))
+        else:
+            return []
+        output = []
+        seen = set()
+        for container in containers:
+            if not isinstance(container, list):
+                continue
+            for item in container:
+                if not isinstance(item, dict):
+                    continue
+                player = item.get("player") if isinstance(item.get("player"), dict) else item
+                name = str(
+                    player.get("name") or player.get("listName")
+                    or player.get("playerName") or player.get("title") or ""
+                ).strip()
+                if not name:
+                    continue
+                identity = str(player.get("id") or name.casefold())
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                output.append(player)
+        return output
+
     @classmethod
     def _normalize_lineups(cls, value) -> dict | None:
         if isinstance(value, dict):
