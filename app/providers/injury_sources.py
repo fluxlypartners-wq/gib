@@ -20,15 +20,15 @@ SOURCES = {
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
     "euroleague_official": "https://www.euroleaguebasketball.net/euroleague/news/",
-    "wnba_official": "https://www.wnba.com/injuryreport",
+    "wnba_official": "https://www.wnba.com/wnba-injury-report",
     "fiba_official": "https://www.fiba.basketball/news",
-    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1",
-    "bbl_germany_official": "https://www.easycredit-bbl.de/de/n/news",
+    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1/rss.xml",
+    "bbl_germany_official": "https://www.easycredit-bbl.de/",
     "lnb_france_official": "https://www.lnb.fr/fr/",
-    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/bsl",
+    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/tbsl/haberler",
     "esake_greece_official": "https://www.esake.gr/",
-    "lkl_lithuania_official": "https://lkl.lt/",
-    "bleague_japan_official": "https://www.bleague.jp/news/",
+    "lkl_lithuania_official": "https://lkl.lt/straipsniai",
+    "bleague_japan_official": "https://www.bleague.jp/en/",
     "kbl_korea_official": "https://kbl.or.kr/",
     "bnxt_official": "https://bnxtleague.com/",
     "aba_official": "https://www.aba-liga.com/",
@@ -105,7 +105,18 @@ class _Page(HTMLParser):
 
 
 class BasketballInjurySources:
-    """Independent, persistent discovery of basketball injury-related web articles."""
+    """Official league injury reports and independent basketball injury evidence."""
+
+    NBA_TEAMS = (
+        "Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets",
+        "Chicago Bulls", "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets",
+        "Detroit Pistons", "Golden State Warriors", "Houston Rockets", "Indiana Pacers",
+        "LA Clippers", "Los Angeles Clippers", "Los Angeles Lakers", "Memphis Grizzlies",
+        "Miami Heat", "Milwaukee Bucks", "Minnesota Timberwolves", "New Orleans Pelicans",
+        "New York Knicks", "Oklahoma City Thunder", "Orlando Magic", "Philadelphia 76ers",
+        "Phoenix Suns", "Portland Trail Blazers", "Sacramento Kings", "San Antonio Spurs",
+        "Toronto Raptors", "Utah Jazz", "Washington Wizards",
+    )
 
     def __init__(self, database_path: str):
         self.database_path = database_path
@@ -136,6 +147,25 @@ class BasketballInjurySources:
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_injury_source_articles_source
                 ON injury_source_articles(source, fetched_at)
+            """)
+
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS injury_player_reports (
+                    evidence_key TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    team_name TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    matchup TEXT,
+                    report_date TEXT,
+                    fetched_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_injury_player_reports_team
+                ON injury_player_reports(team_name, fetched_at)
             """)
 
             await db.commit()
@@ -252,6 +282,253 @@ class BasketballInjurySources:
             "content_text": " ".join(page.text)[:20000],
         }
 
+    @classmethod
+    def _parse_nba_pdf_text(cls, text: str, report_date: str | None = None) -> list[dict]:
+        """Parse NBA's official PDF table while preserving team/player/status association."""
+        status_values = {"out", "doubtful", "questionable", "probable", "available"}
+        team_names = sorted(cls.NBA_TEAMS, key=len, reverse=True)
+        rows = []
+        current_team = None
+        current_matchup = None
+        pending_player = None
+        pending_status = None
+
+        def save(reason: str = ""):
+            nonlocal pending_player, pending_status
+            if pending_player and pending_status and current_team:
+                last, first = [part.strip() for part in pending_player.split(",", 1)]
+                rows.append({
+                    "team": current_team,
+                    "player": f"{first} {last}".strip(),
+                    "status": pending_status,
+                    "reason": reason.strip()[:500],
+                    "matchup": current_matchup,
+                    "report_date": report_date,
+                })
+            pending_player = None
+            pending_status = None
+
+        for raw in str(text or "").splitlines():
+            line = " ".join(raw.split()).strip()
+            if not line:
+                continue
+            matchup = re.search(r"\b([A-Z]{3}@[A-Z]{3})\b", line)
+            if matchup:
+                current_matchup = matchup.group(1)
+            team_found = next((name for name in team_names if name.casefold() in line.casefold()), None)
+            tail = line
+            if team_found:
+                current_team = team_found
+                tail = line[line.casefold().find(team_found.casefold()) + len(team_found):].strip()
+            if not tail:
+                continue
+
+            combined = re.match(
+                r"^([A-Z][A-Za-zÀ-ÿ.'’\- ]+,\s*[A-Z][A-Za-zÀ-ÿ.'’\- ]+?)\s+"
+                r"(Out|Doubtful|Questionable|Probable|Available)\b\s*(.*)$",
+                tail, re.I,
+            )
+            if combined and current_team:
+                save()
+                pending_player = combined.group(1).strip()
+                pending_status = combined.group(2).title()
+                save(combined.group(3))
+                continue
+
+            player_only = re.fullmatch(
+                r"([A-Z][A-Za-zÀ-ÿ.'’\- ]+,\s*[A-Z][A-Za-zÀ-ÿ.'’\- ]+)",
+                tail,
+            )
+            if player_only:
+                save()
+                pending_player = player_only.group(1).strip()
+                continue
+            if pending_player and tail.casefold() in status_values:
+                pending_status = tail.title()
+                continue
+            if pending_player and pending_status:
+                save(tail)
+                continue
+
+        save()
+        unique = {}
+        for row in rows:
+            key = (row["team"].casefold(), row["player"].casefold())
+            unique[key] = row
+        return list(unique.values())
+
+    async def _scrape_rss_source(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
+        status = self._status[name]
+        status.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "discovered_urls": 0, "pages_checked": 0,
+            "basketball_pages": 0, "injury_articles": 0, "error": None,
+        })
+        try:
+            response = await self._get(client, root)
+            feed = ET.fromstring(response.text)
+            entries = feed.findall(".//item")
+            status["discovered_urls"] = len(entries)
+            now = datetime.now(timezone.utc).isoformat()
+            articles = []
+            for item in entries[:MAX_URLS]:
+                title = (item.findtext("title") or "").strip()
+                description = (item.findtext("description") or "").strip()
+                url = (item.findtext("link") or "").strip()
+                published = (item.findtext("pubDate") or "").strip() or None
+                parser = _Page()
+                parser.feed(description)
+                clean_description = " ".join(parser.text)[:1500]
+                sample = f"{title} {clean_description}"
+                status["pages_checked"] += 1
+                status["basketball_pages"] += 1
+                if url and title and INJURY.search(sample):
+                    articles.append({
+                        "url": url, "title": title[:500],
+                        "description": clean_description,
+                        "published_at": published[:80] if published else None,
+                        "content_text": clean_description[:20000],
+                    })
+                    status["injury_articles"] += 1
+                if len(articles) >= MAX_ARTICLES_PER_SOURCE:
+                    break
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                await db.execute("PRAGMA busy_timeout=30000")
+                for article in articles:
+                    digest = hashlib.sha256(article["url"].encode("utf-8")).hexdigest()
+                    await db.execute("""
+                        INSERT INTO injury_source_articles
+                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(url_hash) DO UPDATE SET
+                            title=excluded.title, description=excluded.description,
+                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                    """, (digest, name, article["url"], article["title"], article["description"],
+                          article["published_at"], now, article["content_text"]))
+                await db.commit()
+            status["last_success_at"] = now
+        except Exception as exc:
+            status["error"] = str(exc)[:300]
+            logger.warning("Basketball injury RSS source failed (%s): %s", name, status["error"])
+        return dict(status)
+
+    async def _scrape_nba_official(self, client: httpx.AsyncClient, root: str) -> dict:
+        status = self._status["nba_official"]
+        status.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "discovered_urls": 0, "pages_checked": 0,
+            "basketball_pages": 0, "injury_articles": 0, "error": None,
+        })
+        try:
+            page_response = await self._get(client, root)
+            page = _Page()
+            page.feed(page_response.text)
+            pdf_urls = []
+            for href in page.links:
+                url = urljoin(root, href)
+                parsed = urlparse(url)
+                if (
+                    parsed.netloc.casefold().endswith("ak-static.cms.nba.com")
+                    and "injury-report_" in parsed.path.casefold()
+                    and parsed.path.casefold().endswith(".pdf")
+                    and url not in pdf_urls
+                ):
+                    pdf_urls.append(url)
+            pdf_urls = pdf_urls[:8]
+            status["discovered_urls"] = len(pdf_urls)
+            now = datetime.now(timezone.utc).isoformat()
+            stored_rows = 0
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                await db.execute("PRAGMA busy_timeout=30000")
+                for url in pdf_urls:
+                    response = await client.get(url, headers={"User-Agent": USER_AGENT})
+                    response.raise_for_status()
+                    from io import BytesIO
+                    from pypdf import PdfReader
+                    reader = PdfReader(BytesIO(response.content))
+                    pdf_text = "\n".join(pdf_page.extract_text() or "" for pdf_page in reader.pages)
+                    filename = urlparse(url).path.rsplit("/", 1)[-1]
+                    match = re.search(r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)", filename, re.I)
+                    report_date = None
+                    if match:
+                        report_date = f"{match.group(1)}T{match.group(2).replace('_', ':')} {match.group(3).upper()}"
+                    parsed_rows = self._parse_nba_pdf_text(pdf_text, report_date)
+                    digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
+                    title = f"NBA Official Injury Report {filename}"
+                    await db.execute("""
+                        INSERT INTO injury_source_articles
+                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                        VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(url_hash) DO UPDATE SET
+                            title=excluded.title, description=excluded.description,
+                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                    """, (digest, url, title, "Official NBA player availability report", report_date, now, pdf_text[:20000]))
+                    for row in parsed_rows:
+                        key = hashlib.sha256(
+                            f"{url}|{row['team']}|{row['player']}".encode("utf-8")
+                        ).hexdigest()
+                        await db.execute("""
+                            INSERT INTO injury_player_reports
+                                (evidence_key, source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at)
+                            VALUES (?, 'nba_official', ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(evidence_key) DO UPDATE SET
+                                status=excluded.status, reason=excluded.reason,
+                                report_date=excluded.report_date, fetched_at=excluded.fetched_at
+                        """, (key, url, row["team"], row["player"], row["status"], row["reason"],
+                              row["matchup"], row["report_date"], now))
+                    stored_rows += len(parsed_rows)
+                    status["pages_checked"] += 1
+                    status["basketball_pages"] += 1
+                    status["injury_articles"] += 1
+                await db.commit()
+            status["last_success_at"] = now
+            status["parsed_player_rows"] = stored_rows
+        except Exception as exc:
+            status["error"] = str(exc)[:300]
+            logger.warning("Official NBA injury PDF scrape failed: %s", status["error"])
+        return dict(status)
+
+    async def structured_records_for_teams(self, team_names: list[str]) -> list[dict]:
+        if not team_names:
+            return []
+        wanted = {self._normalized_match_text(name) for name in team_names if name}
+        cutoff = datetime.now(timezone.utc).timestamp() - 48 * 60 * 60
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute("""
+                SELECT source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at
+                FROM injury_player_reports
+                ORDER BY fetched_at DESC
+                LIMIT 2000
+            """)).fetchall()
+        output = {}
+        for row in rows:
+            if self._normalized_match_text(row["team_name"]) not in wanted:
+                continue
+            try:
+                fetched = datetime.fromisoformat(str(row["fetched_at"]).replace("Z", "+00:00")).timestamp()
+                if fetched < cutoff:
+                    continue
+            except Exception:
+                pass
+            key = (self._normalized_match_text(row["team_name"]), self._normalized_match_text(row["player_name"]))
+            if key in output:
+                continue
+            output[key] = {
+                "player": {"name": row["player_name"]},
+                "team": {"name": row["team_name"]},
+                "status": row["status"],
+                "reason": row["reason"],
+                "_league_name": "NBA",
+                "_source": row["source"],
+                "_source_published_at": row["report_date"],
+                "_source_matchup": row["matchup"],
+                "_evidence_confidence": 1.0,
+            }
+        return list(output.values())
+
     async def _scrape_realgm_rss(self, client: httpx.AsyncClient) -> dict:
         status = self._status["realgm"]
         status.update({
@@ -314,6 +591,10 @@ class BasketballInjurySources:
         return dict(status)
 
     async def _scrape_one(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
+        if name == "nba_official":
+            return await self._scrape_nba_official(client, root)
+        if name == "ncaa_official":
+            return await self._scrape_rss_source(client, name, root)
         if name == "realgm":
             return await self._scrape_realgm_rss(client)
         status = self._status[name]

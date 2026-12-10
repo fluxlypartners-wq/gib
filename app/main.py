@@ -816,6 +816,9 @@ async def build_report(
                         "league": league_name,
                     })
         official_rows = await injury_sources.records_for_match_candidates(candidate_players)
+        official_rows.extend(await injury_sources.structured_records_for_teams([
+            str(fixture.get("home") or ""), str(fixture.get("away") or ""),
+        ]))
         existing = {
             (str((row.get("player") or {}).get("name") or "").casefold(),
              str((row.get("team") or {}).get("name") or "").casefold())
