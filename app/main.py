@@ -1618,7 +1618,7 @@ async def post_init(application: Application):
         raise RuntimeError("HTTP server did not become ready within 10 seconds.")
 
     await application.bot.set_my_commands([
-        BotCommand("start", "Open the injury dashboard"),
+        BotCommand("start", "Open Sports Intelligence"),
         BotCommand("myid", "Show your Telegram ID"),
     ])
 
