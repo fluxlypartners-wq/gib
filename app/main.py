@@ -1336,11 +1336,17 @@ async def _refresh_injury_index_data() -> None:
 async def injuries(
     authorization: str | None = Header(default=None),
     x_ui_language: str = Header(default="en"),
+    refresh: bool = Query(default=False),
 ):
     await asyncio.to_thread(require_member, authorization)
     cached = injury_index_cache.get("data")
-    if cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
+    if not refresh and cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
         return hide_source_metadata(cached)
+    if refresh:
+        await _refresh_injury_index_data()
+        cached = injury_index_cache.get("data")
+        if cached is not None:
+            return hide_source_metadata(cached)
 
     global injury_index_task
     async with injury_index_task_lock:
