@@ -19,11 +19,6 @@ class Settings:
     telegram_bot_token: str
     telegram_admin_ids: frozenset[int]
     telegram_chat_id: str
-
-    @property
-    def telegram_admin_id(self) -> int:
-        # Backwards-compatible primary ID for legacy log statements.
-        return min(self.telegram_admin_ids)
     webapp_url: str
     apify_api_token: str
     auth_database_path: str
@@ -31,17 +26,19 @@ class Settings:
     session_days: int
     contact_username: str
 
+    @property
+    def telegram_admin_id(self) -> int:
+        # Backwards-compatible primary ID for legacy log statements.
+        return min(self.telegram_admin_ids)
+
 
 def load_settings() -> Settings:
-    required = [
-        "TELEGRAM_BOT_TOKEN",
-        "TELEGRAM_ADMIN_IDS or TELEGRAM_ADMIN_ID",
-        "TELEGRAM_CHAT_ID",
-        "WEBAPP_URL",
-    ]
+    required = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "WEBAPP_URL"]
     missing = [key for key in required if not os.getenv(key)]
     if missing:
         raise RuntimeError("Missing environment variables: " + ", ".join(missing))
+    if not os.getenv("TELEGRAM_ADMIN_IDS", "").strip() and not os.getenv("TELEGRAM_ADMIN_ID", "").strip():
+        raise RuntimeError("Set TELEGRAM_ADMIN_IDS (comma-separated) or TELEGRAM_ADMIN_ID.")
 
     raw_admin_ids = os.getenv("TELEGRAM_ADMIN_IDS", "").strip()
     if not raw_admin_ids:
