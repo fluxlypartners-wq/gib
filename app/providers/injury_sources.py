@@ -20,15 +20,15 @@ SOURCES = {
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
     "euroleague_official": "https://www.euroleaguebasketball.net/euroleague/news/",
-    "wnba_official": "https://www.wnba.com/injuryreport",
+    "wnba_official": "https://www.wnba.com/wnba-injury-report",
     "fiba_official": "https://www.fiba.basketball/news",
-    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1",
-    "bbl_germany_official": "https://www.easycredit-bbl.de/de/n/news",
+    "ncaa_official": "https://www.ncaa.com/news/basketball-men/d1/rss.xml",
+    "bbl_germany_official": "https://www.easycredit-bbl.de/",
     "lnb_france_official": "https://www.lnb.fr/fr/",
-    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/bsl",
+    "tbf_turkey_official": "https://www.tbf.org.tr/ligler/tbsl/haberler",
     "esake_greece_official": "https://www.esake.gr/",
-    "lkl_lithuania_official": "https://lkl.lt/",
-    "bleague_japan_official": "https://www.bleague.jp/news/",
+    "lkl_lithuania_official": "https://lkl.lt/straipsniai",
+    "bleague_japan_official": "https://www.bleague.jp/en/",
     "kbl_korea_official": "https://kbl.or.kr/",
     "bnxt_official": "https://bnxtleague.com/",
     "aba_official": "https://www.aba-liga.com/",
@@ -357,6 +357,62 @@ class BasketballInjurySources:
             unique[key] = row
         return list(unique.values())
 
+    async def _scrape_rss_source(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
+        status = self._status[name]
+        status.update({
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            "discovered_urls": 0, "pages_checked": 0,
+            "basketball_pages": 0, "injury_articles": 0, "error": None,
+        })
+        try:
+            response = await self._get(client, root)
+            feed = ET.fromstring(response.text)
+            entries = feed.findall(".//item")
+            status["discovered_urls"] = len(entries)
+            now = datetime.now(timezone.utc).isoformat()
+            articles = []
+            for item in entries[:MAX_URLS]:
+                title = (item.findtext("title") or "").strip()
+                description = (item.findtext("description") or "").strip()
+                url = (item.findtext("link") or "").strip()
+                published = (item.findtext("pubDate") or "").strip() or None
+                parser = _Page()
+                parser.feed(description)
+                clean_description = " ".join(parser.text)[:1500]
+                sample = f"{title} {clean_description}"
+                status["pages_checked"] += 1
+                status["basketball_pages"] += 1
+                if url and title and INJURY.search(sample):
+                    articles.append({
+                        "url": url, "title": title[:500],
+                        "description": clean_description,
+                        "published_at": published[:80] if published else None,
+                        "content_text": clean_description[:20000],
+                    })
+                    status["injury_articles"] += 1
+                if len(articles) >= MAX_ARTICLES_PER_SOURCE:
+                    break
+            async with aiosqlite.connect(self.database_path, timeout=30) as db:
+                await db.execute("PRAGMA busy_timeout=30000")
+                for article in articles:
+                    digest = hashlib.sha256(article["url"].encode("utf-8")).hexdigest()
+                    await db.execute("""
+                        INSERT INTO injury_source_articles
+                            (url_hash, source, url, title, description, published_at, fetched_at, content_text)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(url_hash) DO UPDATE SET
+                            title=excluded.title, description=excluded.description,
+                            published_at=COALESCE(excluded.published_at, injury_source_articles.published_at),
+                            fetched_at=excluded.fetched_at, content_text=excluded.content_text
+                    """, (digest, name, article["url"], article["title"], article["description"],
+                          article["published_at"], now, article["content_text"]))
+                await db.commit()
+            status["last_success_at"] = now
+        except Exception as exc:
+            status["error"] = str(exc)[:300]
+            logger.warning("Basketball injury RSS source failed (%s): %s", name, status["error"])
+        return dict(status)
+
     async def _scrape_nba_official(self, client: httpx.AsyncClient, root: str) -> dict:
         status = self._status["nba_official"]
         status.update({
@@ -537,6 +593,8 @@ class BasketballInjurySources:
     async def _scrape_one(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
         if name == "nba_official":
             return await self._scrape_nba_official(client, root)
+        if name == "ncaa_official":
+            return await self._scrape_rss_source(client, name, root)
         if name == "realgm":
             return await self._scrape_realgm_rss(client)
         status = self._status[name]
