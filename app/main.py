@@ -786,47 +786,21 @@ async def build_report(
         ) or flashscore_name_match:
             match_injuries.append(row)
 
-    # Enrich the report only when an official page contains an exact Flashscore
-    # player + team match and a nearby availability signal. No names are guessed.
-    try:
-        candidate_players = []
-        lineups = flashscore_details.get("lineups") or {}
-        for side in ("home", "away"):
-            team_name = str(fixture.get(side) or "")
-            # Flashscore returns basketball lineups grouped by starters/bench;
-            # flatten every group so official injury reports can be matched
-            # against the full available player list, not just a nonexistent
-            # top-level "players" array.
-            for player_item in flashscore.lineup_players(lineups, side):
-                player_name = (
-                    player_item.get("name") or player_item.get("listName")
-                    or player_item.get("playerName") or player_item.get("title")
-                )
-                if player_name:
-                    candidate_players.append({
-                        "player": str(player_name),
-                        "team": team_name,
-                        "league": league_name,
-                    })
-        official_rows = await injury_sources.records_for_match_candidates(candidate_players)
-        official_rows.extend(await injury_sources.structured_records_for_teams([
-            str(fixture.get("home") or ""), str(fixture.get("away") or ""),
-        ]))
-        existing = {
-            (str((row.get("player") or {}).get("name") or "").casefold(),
-             str((row.get("team") or {}).get("name") or "").casefold())
-            for row in match_injuries
-        }
-        for row in official_rows:
-            identity = (
-                str((row.get("player") or {}).get("name") or "").casefold(),
-                str((row.get("team") or {}).get("name") or "").casefold(),
-            )
-            if identity not in existing:
-                match_injuries.append(row)
-                existing.add(identity)
-    except Exception:
-        logger.exception("Official league injury evidence could not be merged into the match report.")
+    # Use the same official-source matching path as the global injuries tab.
+    official_rows = await collect_official_injury_rows([fixture])
+    existing = {
+        (flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
+         flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""))
+        for row in match_injuries
+    }
+    for row in official_rows:
+        identity = (
+            flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
+            flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""),
+        )
+        if identity not in existing:
+            match_injuries.append(row)
+            existing.add(identity)
 
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
@@ -1137,6 +1111,68 @@ async def games(
 # SELECTED MATCH REPORT
 # --------------------------------------------------
 
+async def collect_official_injury_rows(fixtures: list[dict]) -> list[dict]:
+    """Join official league availability evidence to Flashscore player/team identities."""
+    if not fixtures:
+        return []
+    try:
+        snapshot, _meta = await flashscore.get_snapshot()
+        records_by_id = {
+            str(record.get("matchId") or record.get("id") or record.get("eventId")): record
+            for record in snapshot
+            if isinstance(record, dict)
+            and (record.get("matchId") or record.get("id") or record.get("eventId"))
+        }
+        candidates = []
+        team_names = set()
+        for fixture in fixtures:
+            for side in ("home", "away"):
+                team_name = str(fixture.get(side) or "").strip()
+                if team_name:
+                    team_names.add(team_name)
+            match_id = str(fixture.get("flashscore_match_id") or fixture.get("id") or "")
+            record = records_by_id.get(match_id)
+            if not record:
+                record = await flashscore.match_record_for_fixture(fixture)
+            if not record:
+                continue
+            details = record.get("details") if isinstance(record.get("details"), dict) else {}
+            raw_lineups = (
+                record.get("lineups") or record.get("lineup")
+                or record.get("confirmedLineups") or details.get("lineups")
+            )
+            lineups = flashscore._normalize_lineups(raw_lineups)
+            league = str(fixture.get("league") or "Unknown league")
+            for side in ("home", "away"):
+                team_name = str(fixture.get(side) or "").strip()
+                for player in flashscore.lineup_players(lineups, side):
+                    player_name = (
+                        player.get("name") or player.get("listName")
+                        or player.get("playerName") or player.get("title")
+                    )
+                    if player_name and team_name:
+                        candidates.append({
+                            "player": str(player_name),
+                            "team": team_name,
+                            "league": league,
+                        })
+        official = await injury_sources.records_for_match_candidates(candidates)
+        official.extend(await injury_sources.structured_records_for_teams(sorted(team_names)))
+        merged = {}
+        for row in official:
+            player = row.get("player") if isinstance(row.get("player"), dict) else {}
+            team = row.get("team") if isinstance(row.get("team"), dict) else {}
+            player_key = flashscore._normalize_team_name(player.get("name") or "")
+            team_key = flashscore._normalize_team_name(team.get("name") or "")
+            if not player_key or not team_key:
+                continue
+            merged[(team_key, player_key)] = row
+        return list(merged.values())
+    except Exception:
+        logger.exception("Official league injury evidence could not be collected for the fixture index.")
+        return []
+
+
 async def _refresh_injury_index_data() -> None:
     global injury_index_task
     try:
@@ -1158,6 +1194,23 @@ async def _refresh_injury_index_data() -> None:
                 return
 
             rows = await flashscore.injuries_for_fixtures(fixtures)
+            # Include official league reports in the global injuries tab, not only
+            # in an individually opened match. Candidate names come from every
+            # available Flashscore lineup group; unknown players are never guessed.
+            official_rows = await collect_official_injury_rows(fixtures)
+            existing_rows = {
+                (flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""),
+                 flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""))
+                for row in rows if isinstance(row, dict)
+            }
+            for row in official_rows:
+                team = row.get("team") if isinstance(row.get("team"), dict) else {}
+                player = row.get("player") if isinstance(row.get("player"), dict) else {}
+                identity = (flashscore._normalize_team_name(team.get("name") or ""),
+                            flashscore._normalize_team_name(player.get("name") or ""))
+                if identity not in existing_rows:
+                    rows.append(row)
+                    existing_rows.add(identity)
             league_count = len({str(game.get("league_id") or "") for game in fixtures})
             errors = []
 
