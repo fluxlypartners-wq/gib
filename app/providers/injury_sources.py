@@ -50,7 +50,9 @@ BASKETBALL = re.compile(
 INJURY = re.compile(
     r"\b(injur(?:y|ies|ed)|ruled out|will miss|misses|questionable|doubtful|day.to.day|"
     r"availability|sidelined|return(?:s|ing)? from|medical|illness|suspension|ankle|\bout\b|"
-    r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry)\b",
+    r"knee|hamstring|concussion|fracture|strain|surgery|kontuzj|uraz|absenc|powr[oó]t do gry|"
+    r"infortun|indisponib|assent|bless|forfait|verletzt|verletzung|fehlt|fraglich|sakat|"
+    r"lesi[oó]n|lesionad|baja|ausente|desfalque|les[aã]o|fora|traum|ne[zž]ais|praleis|susi[zž]eid)\b",
     re.I,
 )
 ARTICLE_PATH = re.compile(
@@ -452,7 +454,13 @@ class BasketballInjurySources:
                     match = re.search(r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2}_\d{2})(AM|PM)", filename, re.I)
                     report_date = None
                     if match:
-                        report_date = f"{match.group(1)}T{match.group(2).replace('_', ':')} {match.group(3).upper()}"
+                        try:
+                            report_date = datetime.strptime(
+                                f"{match.group(1)}{match.group(2)}{match.group(3).upper()}",
+                                "%Y-%m-%d%I_%M%p",
+                            ).isoformat()
+                        except ValueError:
+                            report_date = f"{match.group(1)}T{match.group(2).replace('_', ':')} {match.group(3).upper()}"
                     parsed_rows = self._parse_nba_pdf_text(pdf_text, report_date)
                     digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
                     title = f"NBA Official Injury Report {filename}"
@@ -500,7 +508,7 @@ class BasketballInjurySources:
             rows = await (await db.execute("""
                 SELECT source, url, team_name, player_name, status, reason, matchup, report_date, fetched_at
                 FROM injury_player_reports
-                ORDER BY fetched_at DESC
+                ORDER BY report_date DESC, fetched_at DESC
                 LIMIT 2000
             """)).fetchall()
         output = {}
@@ -690,16 +698,24 @@ class BasketballInjurySources:
             return None
         snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
         patterns = (
-            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir)\b", "Out"),
-            (r"\b(doubtful|unlikely to play)\b", "Doubtful"),
-            (r"\b(questionable|game time decision|game time call|gtd)\b", "Questionable"),
+            (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir|ausfaellt|fehlt|"
+             r"indisponible|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
+             r"ne zais|nezaidzia|absent)\b", "Out"),
+            (r"\b(doubtful|unlikely to play|fraglich|dudoso|duda|incertain)\b", "Doubtful"),
+            (r"\b(questionable|game time decision|game time call|gtd|uncertain)\b", "Questionable"),
             (r"\b(day to day|daytoday)\b", "Day-to-day"),
-            (r"\b(probable|expected to play|available)\b", "Probable"),
+            (r"\b(probable|expected to play|available|disponible|apto|recuperado)\b", "Probable"),
             (r"\b(return(?:ed|ing)?|back in action|cleared to play)\b", "Available"),
         )
         for pattern, status in patterns:
             if re.search(pattern, snippet, re.I):
                 return status, snippet
+        raw_pos = text.casefold().find(player_name.casefold())
+        raw_snippet = text[max(0, raw_pos - 250):raw_pos + len(player_name) + 250] if raw_pos >= 0 else ""
+        if re.search(r"欠場|負傷|出場できない", raw_snippet):
+            return "Out", snippet
+        if re.search(r"결장|부상|출전 불투명", raw_snippet):
+            return "Out", snippet
         if INJURY.search(snippet):
             return "Injury reported", snippet
         return None
@@ -774,8 +790,17 @@ class BasketballInjurySources:
                 FROM injury_source_articles GROUP BY source
             """)).fetchall()
         stored = {row[0]: {"stored_articles": row[1], "latest_article_fetch": row[2]} for row in rows}
+        async with aiosqlite.connect(self.database_path, timeout=30) as db:
+            player_rows = await (await db.execute("""
+                SELECT source, COUNT(*) FROM injury_player_reports GROUP BY source
+            """)).fetchall()
+        structured = {row[0]: row[1] for row in player_rows}
         sources = [
-            {**current, **stored.get(name, {"stored_articles": 0, "latest_article_fetch": None})}
+            {
+                **current,
+                **stored.get(name, {"stored_articles": 0, "latest_article_fetch": None}),
+                "structured_player_rows": structured.get(name, 0),
+            }
             for name, current in self._status.items()
         ]
         return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
