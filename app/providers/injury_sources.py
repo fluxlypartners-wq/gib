@@ -751,7 +751,7 @@ class BasketballInjurySources:
         snippet = normalized_text[max(0, pos - 320):pos + len(normalized_player) + 180]
         patterns = (
             (r"\b(out|ruled out|will miss|unavailable|sidelined|injured reserve|ir|ausfaellt|fehlt|"
-             r"indisponible|indisponibile|indisponivel|infortunato|infortunata|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
+             r"indisponible|indisponibile|indisponivel|infortunato|infortunata|assente|assenti|forfait|lesionado|baja|ausente|sakat|no jugara|fora|desfalque|"
              r"ne zais|nezaidzia|absent)\b", "Out"),
             (r"\b(doubtful|unlikely to play|fraglich|dudoso|duda|incertain)\b", "Doubtful"),
             (r"\b(questionable|game time decision|game time call|gtd|uncertain)\b", "Questionable"),
