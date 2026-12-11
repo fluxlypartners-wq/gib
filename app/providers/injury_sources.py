@@ -747,7 +747,11 @@ class BasketballInjurySources:
                         response = await self._get(client, url)
                         page = self._parse(url, response.text)
                         sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
-                        has_basketball = bool(BASKETBALL.search(sample)) or name.endswith("_official")
+                        # Every registered domain is a curated basketball
+                        # league, federation, or basketball newsroom. Do not
+                        # require generic basketball keywords in player-specific
+                        # injury stories; many headlines contain only names/status.
+                        has_basketball = True
                         has_injury = bool(INJURY.search(sample))
                         return page, has_basketball, has_injury, None
                     except Exception as exc:
