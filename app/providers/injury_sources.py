@@ -866,7 +866,7 @@ class BasketballInjurySources:
         return None
 
     async def records_for_match_candidates(self, candidates: list[dict]) -> list[dict]:
-        """Conservative official-source extraction; only emits exact player/team matches."""
+        """Join injury evidence to fixture teams, with a no-lineup article fallback."""
         if not candidates:
             return []
         cutoff = datetime.now(timezone.utc).timestamp() - 45 * 24 * 60 * 60
@@ -875,11 +875,23 @@ class BasketballInjurySources:
             rows = await (await db.execute("""
                 SELECT source, url, title, content_text, published_at, fetched_at
                 FROM injury_source_articles
-                WHERE source LIKE '%_official'
                 ORDER BY fetched_at DESC
-                LIMIT 1200
+                LIMIT 3000
             """)).fetchall()
+
+        team_leagues = {}
+        for candidate in candidates:
+            team = str(candidate.get("team") or "").strip()
+            if team:
+                team_leagues[self._normalized_match_text(team)] = {
+                    "name": team,
+                    "league": str(candidate.get("league") or "Unknown league"),
+                }
+
         output = {}
+        # First use exact player identities where lineups are available.
+        # Independent media are valid evidence too; official-only filtering
+        # previously discarded most of the alternate-source coverage.
         for candidate in candidates:
             player = str(candidate.get("player") or "").strip()
             team = str(candidate.get("team") or "").strip()
@@ -899,28 +911,100 @@ class BasketballInjurySources:
                     continue
                 text = f'{article["title"] or ""}. {article["content_text"] or ""}'
                 normalized = self._normalized_match_text(text)
+                if team_key not in normalized:
+                    continue
                 found = self._status_near_player(text, player)
                 if not found:
                     continue
                 status, snippet = found
-                # Require the team name near the player's own status line,
-                # not merely somewhere else in a multi-team injury article.
-                if team_key not in self._normalized_match_text(snippet):
+                mentioned_teams = [key for key in team_leagues if key and key in normalized]
+                if len(mentioned_teams) > 1 and team_key not in self._normalized_match_text(snippet):
                     continue
-                reason = re.sub(r"\s+", " ", snippet).strip()[:320]
                 source = str(article["source"])
                 url = str(article["url"])
-                key = hashlib.sha256(f"{source}|{url}|{player_key}|{team_key}|{status}".encode()).hexdigest()
+                key = hashlib.sha256(
+                    f"{source}|{url}|{player_key}|{team_key}|{status}".encode()
+                ).hexdigest()
                 output[key] = {
                     "player": {"name": player},
                     "team": {"name": team},
                     "status": status,
-                    "reason": reason,
+                    "reason": re.sub(r"\\s+", " ", snippet).strip()[:320],
                     "_league_name": str(candidate.get("league") or "Unknown league"),
                     "_source": source,
                     "_source_published_at": article["published_at"],
-                    "_evidence_confidence": 0.82,
+                    "_evidence_confidence": 0.82 if source.endswith("_official") else 0.68,
                 }
+
+        # Fallback for fixtures without lineups. A report must mention exactly
+        # one team from the current fixture set and contain a named player next
+        # to an explicit availability phrase. No player is guessed from a team.
+        name_before = re.compile(
+            r"\\b([A-Z][A-Za-zÀ-ÿ.'’\\-]+(?:\\s+[A-Z][A-Za-zÀ-ÿ.'’\\-]+){1,3})"
+            r"\\s+(?:is\\s+|has been\\s+|was\\s+|remains\\s+)?"
+            r"(ruled out|will miss|out|questionable|doubtful|sidelined|injured|day[- ]to[- ]day)\\b",
+            re.I,
+        )
+        name_after = re.compile(
+            r"\\b(?:ruled out|will miss|without|lost)\\s+"
+            r"([A-Z][A-Za-zÀ-ÿ.'’\\-]+(?:\\s+[A-Z][A-Za-zÀ-ÿ.'’\\-]+){1,3})",
+            re.I,
+        )
+        excluded = {
+            "the team", "the game", "the season", "the league", "head coach",
+            "medical staff", "injury report", "game time", "day to day",
+            "the player", "the club", "the match",
+        }
+        for article in rows:
+            published = str(article["published_at"] or article["fetched_at"] or "")
+            try:
+                article_time = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+            except Exception:
+                article_time = None
+            if article_time is not None and article_time < cutoff:
+                continue
+            source = str(article["source"])
+            text = f'{article["title"] or ""}. {article["content_text"] or ""}'
+            normalized = self._normalized_match_text(text)
+            mentioned = [value for key, value in team_leagues.items() if key and key in normalized]
+            if len(mentioned) != 1:
+                continue
+            team_info = mentioned[0]
+            team_key = self._normalized_match_text(team_info["name"])
+            for pattern in (name_before, name_after):
+                for match in pattern.finditer(text):
+                    player = re.sub(r"\\s+", " ", match.group(1)).strip(" .,:;")
+                    player_key = self._normalized_match_text(player)
+                    if player_key in excluded or len(player.split()) < 2:
+                        continue
+                    if pattern is name_before:
+                        status_word = match.group(2).casefold()
+                    else:
+                        status_word = match.group(0).split()[0].casefold()
+                    if status_word in {"ruled out", "will miss", "out", "without", "lost"}:
+                        status = "Out"
+                    elif status_word == "questionable":
+                        status = "Questionable"
+                    elif status_word == "doubtful":
+                        status = "Doubtful"
+                    elif status_word.startswith("day"):
+                        status = "Day-to-day"
+                    else:
+                        status = "Injury reported"
+                    snippet = text[max(0, match.start() - 180):min(len(text), match.end() + 180)]
+                    key = hashlib.sha256(
+                        f"{source}|{article['url']}|{player_key}|{team_key}|{status}".encode()
+                    ).hexdigest()
+                    output.setdefault(key, {
+                        "player": {"name": player},
+                        "team": {"name": team_info["name"]},
+                        "status": status,
+                        "reason": re.sub(r"\\s+", " ", snippet).strip()[:320],
+                        "_league_name": team_info["league"],
+                        "_source": source,
+                        "_source_published_at": article["published_at"],
+                        "_evidence_confidence": 0.55 if source.endswith("_official") else 0.45,
+                    })
         return list(output.values())
 
     async def article_count(self) -> int:
