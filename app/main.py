@@ -1813,6 +1813,9 @@ async def post_init(application: Application):
     await auth.init()
     await flashscore.init()
     await injury_sources.init()
+    cache_restored = await restore_injury_index_cache()
+    if not cache_restored:
+        asyncio.create_task(schedule_injury_index_refresh())
     job_queue = getattr(application, "job_queue", None)
     if job_queue is not None:
         job_queue.run_repeating(
