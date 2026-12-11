@@ -941,12 +941,14 @@ class BasketballInjurySources:
         # to an explicit availability phrase. No player is guessed from a team.
         name_before = re.compile(
             r"\b([A-Z][A-Za-zÀ-ÿ.'’\-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'’\-]+){1,3})"
-            r"\s+(?:is\s+|has been\s+|was\s+|remains\s+)?"
-            r"(ruled out|will miss|out|questionable|doubtful|sidelined|injured|day[- ]to[- ]day)\b",
+            r"\s+(?:is\s+|has been\s+|was\s+|remains\s+|will be\s+)?"
+            r"(ruled out|will miss|out|questionable|doubtful|sidelined|injured|day[- ]to[- ]day|"
+            r"unavailable|no jugar[aá]|lesionado|lesionada|baja|indisponible|fora|desfalque|"
+            r"assente|out for|fällt aus|fehlt|forfait|infortunato|infortunata)\b",
             re.I,
         )
         name_after = re.compile(
-            r"\b(?:ruled out|will miss|without|lost)\s+"
+            r"\b(?:ruled out|will miss|without|lost|no jugar[aá]|out for)\s+"
             r"([A-Z][A-Za-zÀ-ÿ.'’\-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'’\-]+){1,3})",
             re.I,
         )
@@ -975,19 +977,20 @@ class BasketballInjurySources:
                 for match in pattern.finditer(text):
                     player = re.sub(r"\s+", " ", match.group(1)).strip(" .,:;")
                     player_key = self._normalized_match_text(player)
-                    if player_key in excluded or len(player.split()) < 2:
+                    if player_key in excluded or player_key in team_leagues or len(player.split()) < 2:
                         continue
-                    if pattern is name_before:
-                        status_word = match.group(2).casefold()
-                    else:
-                        status_word = match.group(0).split()[0].casefold()
-                    if status_word in {"ruled out", "will miss", "out", "without", "lost"}:
+                    phrase = (
+                        match.group(2).casefold()
+                        if pattern is name_before
+                        else match.group(0).casefold().split(player.casefold(), 1)[0].strip()
+                    )
+                    if any(term in phrase for term in ("ruled out", "will miss", "out", "without", "lost", "no jugar", "baja", "fora", "desfalque", "assente", "fehlt", "fällt aus", "forfait")):
                         status = "Out"
-                    elif status_word == "questionable":
+                    elif "questionable" in phrase:
                         status = "Questionable"
-                    elif status_word == "doubtful":
+                    elif "doubtful" in phrase:
                         status = "Doubtful"
-                    elif status_word.startswith("day"):
+                    elif "day" in phrase:
                         status = "Day-to-day"
                     else:
                         status = "Injury reported"
