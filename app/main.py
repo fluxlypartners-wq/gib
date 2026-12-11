@@ -1801,6 +1801,7 @@ async def flashscore_lineup_refresh_job(context: ContextTypes.DEFAULT_TYPE):
             result.get("checked", 0), result.get("updated", 0), result.get("lineups", 0),
         )
         injury_index_cache["expires"] = 0
+        await schedule_injury_index_refresh()
     except Exception:
         logger.exception("Scheduled near-term Flashscore lineup refresh failed.")
 
