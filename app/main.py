@@ -1319,6 +1319,8 @@ async def _refresh_injury_index_data() -> None:
                     "expected_return": row.get("until"),
                     "games": games_by_team.get(team_name.casefold(), []),
                     "source": str(row.get("_source") or "Flashscore"),
+                    "evidence_confidence": row.get("_evidence_confidence"),
+                    "source_published_at": row.get("_source_published_at"),
                 })
             ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
             records_by_league = {}
