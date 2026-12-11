@@ -1039,10 +1039,13 @@ async def admin_injuries(
 @api.get("/api/admin/articles")
 async def admin_articles(
     x_telegram_init_data: str | None = Header(default=None),
-    limit: int = Query(default=100, ge=1, le=250),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    q: str = Query(default="", max_length=160),
+    source: str = Query(default="", max_length=160),
 ):
     require_admin(x_telegram_init_data)
-    return {"articles": await injury_sources.articles(limit)}
+    return await injury_sources.articles(limit, offset, q, source)
 
 
 # --------------------------------------------------
