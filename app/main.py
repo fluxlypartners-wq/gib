@@ -1172,10 +1172,18 @@ async def collect_official_injury_rows(fixtures: list[dict]) -> list[dict]:
         candidates = []
         team_names = set()
         for fixture in fixtures:
+            league = str(fixture.get("league") or "Unknown league")
             for side in ("home", "away"):
                 team_name = str(fixture.get(side) or "").strip()
                 if team_name:
                     team_names.add(team_name)
+                    # Register fixture teams independently of Flashscore lineup
+                    # or match-detail availability.
+                    candidates.append({
+                        "player": "",
+                        "team": team_name,
+                        "league": league,
+                    })
             match_id = str(fixture.get("flashscore_match_id") or fixture.get("id") or "")
             record = records_by_id.get(match_id)
             if not record:
@@ -1193,7 +1201,6 @@ async def collect_official_injury_rows(fixtures: list[dict]) -> list[dict]:
                 flashscore._normalize_lineups(payload)
                 for payload in lineup_payloads if payload
             ]
-            league = str(fixture.get("league") or "Unknown league")
             for side in ("home", "away"):
                 team_name = str(fixture.get(side) or "").strip()
                 seen_players = set()
@@ -1312,6 +1319,8 @@ async def _refresh_injury_index_data() -> None:
                     "expected_return": row.get("until"),
                     "games": games_by_team.get(team_name.casefold(), []),
                     "source": str(row.get("_source") or "Flashscore"),
+                    "evidence_confidence": row.get("_evidence_confidence"),
+                    "source_published_at": row.get("_source_published_at"),
                 })
             ranked.sort(key=lambda item: (-item["impact_score"], item["league"], item["team"], item["player"]))
             records_by_league = {}
