@@ -52,7 +52,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
  <div class="hero"><div class="eyebrow">MATCH INTELLIGENCE / DAILY</div><h1 data-i18n="hero">Basketball centre.</h1><p>Fixtures, team availability and lineup information in one private workspace. No betting picks, odds or profit tracking.</p></div>
  <nav class="tabs">
   <button class="tab active" data-tab="matches" data-i18n="matches">MATCHES</button>
-  <button class="tab" data-tab="availability">AVAILABILITY</button>
+  <button class="tab" data-tab="availability" data-i18n="availability">AVAILABILITY</button>
   <button class="tab hidden" id="adminTab" data-tab="admin">ADMIN</button>
  </nav>
  <section id="matchesView">
@@ -61,7 +61,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1080px;margin:0
   <div id="games" class="games"><div class="empty">Loading fixtures…</div></div>
  </section>
  <section id="availabilityView" class="hidden">
-  <div class="toolbar"><div><h2>Player availability</h2><p>Reported absences and status updates from the match data.</p></div><button class="secondary" id="refreshAvailability">REFRESH</button></div>
+  <div class="toolbar"><div><h2 data-i18n="availability">Player availability</h2><p>Reported absences and status updates from the match data.</p></div><button class="secondary" id="refreshAvailability">REFRESH</button></div>
   <div id="availabilityStats" class="cards"></div><div id="coverageFilters" class="coverage"></div><div class="filters"><input id="availabilitySearch" class="search" placeholder="Search player, team or match…"><select id="availabilityLeague" class="control"><option value="">All leagues</option></select><select id="availabilitySort" class="control"><option value="severity">Sort: severity</option><option value="league">League</option><option value="team">Team</option><option value="player">Player</option><option value="recent">Latest update</option></select></div>
   <div id="injuries" class="list" style="margin-top:12px"><div class="empty">Loading availability…</div></div>
  </section>
@@ -151,7 +151,7 @@ window.renderAvailability=function(){
  const box=$("injuries");if(!box)return;
  const q=($("availabilitySearch")?.value||"").trim().toLowerCase(),league=chosenLeague||$("availabilityLeague")?.value||"",sort=$("availabilitySort")?.value||"severity";
  const all=injuryData.injuries||[];
- const rows=all.filter(x=>(!league||String(x.league_id||"")===league)&&[x.player,x.team,x.league,x.reason,x.status].join(" ").toLowerCase().includes(q));
+ const rows=all.filter(x=>(!league||String(x.league_id||"")===league)&&[x.player,x.team,x.league,x.reason,x.status,...(x.games||[]).flatMap(g=>[g.home,g.away])].join(" ").toLowerCase().includes(q));
  rows.sort((a,b)=>sort==="league"?String(a.league).localeCompare(String(b.league)):sort==="team"?String(a.team).localeCompare(String(b.team)):sort==="player"?String(a.player).localeCompare(String(b.player)):sort==="recent"?Number(b.updated_at||b.reported_at||0)-Number(a.updated_at||a.reported_at||0):Number(b.impact_score||0)-Number(a.impact_score||0));
  const cov=(injuryData.league_coverage||[]);
  const selected=cov.find(x=>String(x.league_id)===league);
