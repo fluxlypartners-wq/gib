@@ -844,21 +844,31 @@ async def build_report(
         ) or flashscore_name_match:
             match_injuries.append(row)
 
-    # Use the same official-source matching path as the global injuries tab.
-    official_rows = await collect_official_injury_rows([fixture])
+    # Reuse the precomputed cloud injury index. Never rescan thousands of
+    # articles synchronously when a member opens an individual match.
+    indexed = injury_index_cache.get("data") or {}
     existing = {
         (flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
          flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""))
         for row in match_injuries
     }
-    for row in official_rows:
-        identity = (
-            flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
-            flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""),
-        )
-        if identity not in existing:
-            match_injuries.append(row)
-            existing.add(identity)
+    for item in indexed.get("injuries", []):
+        team_name = str(item.get("team") or "")
+        if team_name.casefold() not in participating_team_names:
+            continue
+        player_name = str(item.get("player") or "")
+        identity = (flashscore._normalize_team_name(player_name),
+                    flashscore._normalize_team_name(team_name))
+        if not player_name or identity in existing:
+            continue
+        match_injuries.append({
+            "player": {"name": player_name},
+            "team": {"name": team_name},
+            "status": item.get("status") or "Injury reported",
+            "reason": item.get("reason") or "",
+            "_source": "Cloud injury index",
+        })
+        existing.add(identity)
 
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
