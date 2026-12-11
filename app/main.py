@@ -1329,6 +1329,7 @@ async def _refresh_injury_index_data() -> None:
                 }
                 empty_ttl = min(CACHE_SECONDS, 60) if result["partial"] else CACHE_SECONDS
                 injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
+                await persist_injury_index_cache(result)
                 return
 
             rows = await flashscore.injuries_for_fixtures(fixtures)
@@ -1452,8 +1453,9 @@ async def _refresh_injury_index_data() -> None:
                 "last_updated": checked_at,
                 "flashscore": await flashscore.status(),
             }
-            cache_ttl = min(CACHE_SECONDS, 60) if partial else CACHE_SECONDS
+            cache_ttl = min(CACHE_SECONDS, 60) if partial else INJURY_INDEX_CACHE_SECONDS
             injury_index_cache.update({"expires": time.time() + cache_ttl, "data": result})
+            await persist_injury_index_cache(result)
     except Exception:
         logger.exception("Injury-index refresh failed.")
         previous = injury_index_cache.get("data") or {"injuries": [], "partial": True, "errors": []}
