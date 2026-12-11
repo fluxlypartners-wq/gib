@@ -884,61 +884,73 @@ class BasketballInjurySources:
             """)).fetchall()
 
         team_leagues = {}
+        players_by_team = {}
         for candidate in candidates:
             team = str(candidate.get("team") or "").strip()
-            if team:
-                team_leagues[self._normalized_match_text(team)] = {
-                    "name": team,
-                    "league": str(candidate.get("league") or "Unknown league"),
+            if not team:
+                continue
+            team_key = self._normalized_match_text(team)
+            if not team_key:
+                continue
+            team_leagues[team_key] = {
+                "name": team, "league": str(candidate.get("league") or "Unknown league"),
+            }
+            player = str(candidate.get("player") or "").strip()
+            if len(player) >= 5:
+                players_by_team.setdefault(team_key, {})[self._normalized_match_text(player)] = {
+                    "name": player, "league": str(candidate.get("league") or "Unknown league"),
                 }
 
+        # Normalize each stored article once, then match it against the teams
+        # and their known lineup players. The old implementation re-normalized
+        # up to 3,000 full article bodies once per player (often tens of millions
+        # of repeated operations on a cold cache).
+        prepared = []
+        for article in rows:
+            published = str(article["published_at"] or article["fetched_at"] or "")
+            try:
+                article_time = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+            except Exception:
+                article_time = None
+            if article_time is not None and article_time < cutoff:
+                continue
+            text = f'{article["title"] or ""}. {article["content_text"] or ""}'
+            normalized = self._normalized_match_text(text)
+            if not normalized:
+                continue
+            mentioned = [key for key in team_leagues if key in normalized]
+            prepared.append((article, text, normalized, mentioned))
+
         output = {}
-        # First use exact player identities where lineups are available.
-        # Independent media are valid evidence too; official-only filtering
-        # previously discarded most of the alternate-source coverage.
-        for candidate in candidates:
-            player = str(candidate.get("player") or "").strip()
-            team = str(candidate.get("team") or "").strip()
-            if len(player) < 5 or len(team) < 3:
+        for article, text, normalized, mentioned in prepared:
+            if not mentioned:
                 continue
-            player_key = self._normalized_match_text(player)
-            team_key = self._normalized_match_text(team)
-            if not player_key or not team_key:
-                continue
-            for article in rows:
-                published = str(article["published_at"] or article["fetched_at"] or "")
-                try:
-                    article_time = datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
-                except Exception:
-                    article_time = None
-                if article_time is not None and article_time < cutoff:
-                    continue
-                text = f'{article["title"] or ""}. {article["content_text"] or ""}'
-                normalized = self._normalized_match_text(text)
-                if team_key not in normalized:
-                    continue
-                found = self._status_near_player(text, player)
-                if not found:
-                    continue
-                status, snippet = found
-                mentioned_teams = [key for key in team_leagues if key and key in normalized]
-                if len(mentioned_teams) > 1 and team_key not in self._normalized_match_text(snippet):
-                    continue
-                source = str(article["source"])
-                url = str(article["url"])
-                key = hashlib.sha256(
-                    f"{source}|{url}|{player_key}|{team_key}|{status}".encode()
-                ).hexdigest()
-                output[key] = {
-                    "player": {"name": player},
-                    "team": {"name": team},
-                    "status": status,
-                    "reason": re.sub(r"\s+", " ", snippet).strip()[:320],
-                    "_league_name": str(candidate.get("league") or "Unknown league"),
-                    "_source": source,
-                    "_source_published_at": article["published_at"],
-                    "_evidence_confidence": 0.82 if source.endswith("_official") else 0.68,
-                }
+            source = str(article["source"])
+            url = str(article["url"])
+            for team_key in mentioned:
+                team_info = team_leagues[team_key]
+                for player_key, player_info in players_by_team.get(team_key, {}).items():
+                    if player_key not in normalized:
+                        continue
+                    found = self._status_near_player(text, player_info["name"])
+                    if not found:
+                        continue
+                    status, snippet = found
+                    if len(mentioned) > 1 and team_key not in self._normalized_match_text(snippet):
+                        continue
+                    key = hashlib.sha256(
+                        f"{source}|{url}|{player_key}|{team_key}|{status}".encode()
+                    ).hexdigest()
+                    output[key] = {
+                        "player": {"name": player_info["name"]},
+                        "team": {"name": team_info["name"]},
+                        "status": status,
+                        "reason": re.sub(r"\s+", " ", snippet).strip()[:320],
+                        "_league_name": player_info["league"],
+                        "_source": source,
+                        "_source_published_at": article["published_at"],
+                        "_evidence_confidence": 0.82 if source.endswith("_official") else 0.68,
+                    }
 
         # Fallback for fixtures without lineups. A report must mention exactly
         # one team from the current fixture set and contain a named player next

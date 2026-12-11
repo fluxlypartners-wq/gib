@@ -30,6 +30,7 @@ from telegram.ext import (
     ContextTypes,
 )
 
+import aiosqlite
 import uvicorn
 
 from app.auth_store import AuthStore
@@ -338,6 +339,8 @@ match_injury_refresh_tasks: dict[int, asyncio.Task] = {}
 match_injury_refresh_failures: dict[int, float] = {}
 
 CACHE_SECONDS = 300
+INJURY_INDEX_CACHE_SECONDS = 900
+INJURY_INDEX_DB_PATH = str(Path(settings.auth_database_path).with_name('injuries.sqlite3'))
 
 
 # --------------------------------------------------
@@ -535,6 +538,56 @@ def require_member(authorization: str | None) -> dict:
         )
 
     return user
+
+
+async def persist_injury_index_cache(data: dict) -> None:
+    Path(INJURY_INDEX_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(INJURY_INDEX_DB_PATH, timeout=30) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute("""CREATE TABLE IF NOT EXISTS injury_index_cache (
+            cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at INTEGER NOT NULL
+        )""")
+        await db.execute("""INSERT INTO injury_index_cache(cache_key,payload,updated_at)
+            VALUES('latest',?,?) ON CONFLICT(cache_key) DO UPDATE SET
+            payload=excluded.payload,updated_at=excluded.updated_at""",
+            (json.dumps(data, ensure_ascii=False, separators=(",", ":")), int(data.get("last_updated") or time.time())))
+        await db.commit()
+
+
+async def restore_injury_index_cache() -> bool:
+    try:
+        async with aiosqlite.connect(INJURY_INDEX_DB_PATH, timeout=10) as db:
+            row = await (await db.execute(
+                "SELECT payload,updated_at FROM injury_index_cache WHERE cache_key='latest'"
+            )).fetchone()
+        if not row:
+            return False
+        data = json.loads(row[0])
+        if not isinstance(data, dict) or not isinstance(data.get("injuries"), list):
+            return False
+        updated = int(row[1] or data.get("last_updated") or 0)
+        age = max(0, int(time.time()) - updated)
+        injury_index_cache.update({
+            "data": {**data, "loading": False, "cache_age_seconds": age},
+            "expires": time.time() + max(0, INJURY_INDEX_CACHE_SECONDS - age),
+        })
+        logger.info("Restored cloud injury index: %s records, cache age %ss.", len(data["injuries"]), age)
+        return True
+    except Exception:
+        logger.exception("Could not restore persisted injury index cache.")
+        return False
+
+
+async def schedule_injury_index_refresh() -> bool:
+    global injury_index_task
+    async with injury_index_task_lock:
+        if injury_index_task is not None and not injury_index_task.done():
+            return False
+        cached = injury_index_cache.get("data")
+        if cached is not None:
+            injury_index_cache["data"] = {**cached, "loading": True}
+        injury_index_task = asyncio.create_task(_refresh_injury_index_data())
+        return True
 
 
 def hide_source_metadata(value):
@@ -791,21 +844,31 @@ async def build_report(
         ) or flashscore_name_match:
             match_injuries.append(row)
 
-    # Use the same official-source matching path as the global injuries tab.
-    official_rows = await collect_official_injury_rows([fixture])
+    # Reuse the precomputed cloud injury index. Never rescan thousands of
+    # articles synchronously when a member opens an individual match.
+    indexed = injury_index_cache.get("data") or {}
     existing = {
         (flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
          flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""))
         for row in match_injuries
     }
-    for row in official_rows:
-        identity = (
-            flashscore._normalize_team_name((row.get("player") or {}).get("name") or ""),
-            flashscore._normalize_team_name((row.get("team") or {}).get("name") or ""),
-        )
-        if identity not in existing:
-            match_injuries.append(row)
-            existing.add(identity)
+    for item in indexed.get("injuries", []):
+        team_name = str(item.get("team") or "")
+        if team_name.casefold() not in participating_team_names:
+            continue
+        player_name = str(item.get("player") or "")
+        identity = (flashscore._normalize_team_name(player_name),
+                    flashscore._normalize_team_name(team_name))
+        if not player_name or identity in existing:
+            continue
+        match_injuries.append({
+            "player": {"name": player_name},
+            "team": {"name": team_name},
+            "status": item.get("status") or "Injury reported",
+            "reason": item.get("reason") or "",
+            "_source": "Cloud injury index",
+        })
+        existing.add(identity)
 
     report_text = format_injury_report(fixture, match_injuries, language)
     if loading:
@@ -1049,11 +1112,12 @@ async def admin_injuries(
     require_admin(x_telegram_init_data)
     cached = injury_index_cache.get("data")
     if refresh or cached is None or injury_index_cache.get("expires", 0) <= time.time():
-        await _refresh_injury_index_data()
-    return injury_index_cache.get("data") or {
-        "injuries": [], "partial": True, "loading": False,
-        "errors": ["No availability data is available yet."],
+        await schedule_injury_index_refresh()
+    cached = injury_index_cache.get("data") or {
+        "injuries": [], "partial": True, "loading": True, "errors": [], "last_updated": None,
     }
+    task_running = injury_index_task is not None and not injury_index_task.done()
+    return {**cached, "loading": task_running}
 
 
 @api.get("/api/admin/articles")
@@ -1276,6 +1340,7 @@ async def _refresh_injury_index_data() -> None:
                 }
                 empty_ttl = min(CACHE_SECONDS, 60) if result["partial"] else CACHE_SECONDS
                 injury_index_cache.update({"expires": time.time() + empty_ttl, "data": result})
+                await persist_injury_index_cache(result)
                 return
 
             rows = await flashscore.injuries_for_fixtures(fixtures)
@@ -1399,8 +1464,9 @@ async def _refresh_injury_index_data() -> None:
                 "last_updated": checked_at,
                 "flashscore": await flashscore.status(),
             }
-            cache_ttl = min(CACHE_SECONDS, 60) if partial else CACHE_SECONDS
+            cache_ttl = min(CACHE_SECONDS, 60) if partial else INJURY_INDEX_CACHE_SECONDS
             injury_index_cache.update({"expires": time.time() + cache_ttl, "data": result})
+            await persist_injury_index_cache(result)
     except Exception:
         logger.exception("Injury-index refresh failed.")
         previous = injury_index_cache.get("data") or {"injuries": [], "partial": True, "errors": []}
@@ -1418,27 +1484,14 @@ async def injuries(
 ):
     await asyncio.to_thread(require_member, authorization)
     cached = injury_index_cache.get("data")
-    if not refresh and cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
-        return hide_source_metadata(cached)
-    if refresh:
-        await _refresh_injury_index_data()
-        cached = injury_index_cache.get("data")
-        if cached is not None:
-            return hide_source_metadata(cached)
-
-    global injury_index_task
-    async with injury_index_task_lock:
-        cached = injury_index_cache.get("data")
-        task_running = injury_index_task is not None and not injury_index_task.done()
-        if not task_running and (cached is None or injury_index_cache.get("expires", 0) <= time.time() or not cached.get("loading")):
-            loading_result = {
-                **(cached or {"injuries": [], "partial": False, "errors": []}),
-                "loading": True,
-            }
-            injury_index_cache.update({"expires": time.time() + 30, "data": loading_result})
-            injury_index_task = asyncio.create_task(_refresh_injury_index_data())
-        cached = injury_index_cache.get("data") or {"injuries": [], "partial": False, "errors": []}
-        return hide_source_metadata({**cached, "loading": bool(injury_index_task is not None and not injury_index_task.done())})
+    if refresh or cached is None or injury_index_cache.get("expires", 0) <= time.time():
+        await schedule_injury_index_refresh()
+    cached = injury_index_cache.get("data") or {
+        "injuries": [], "partial": True, "errors": [], "last_updated": None,
+    }
+    task_running = injury_index_task is not None and not injury_index_task.done()
+    # Serve last known cloud snapshot immediately; refresh never blocks the request.
+    return hide_source_metadata({**cached, "loading": task_running})
 
 
 @api.get("/api/report/{fixture_id}")
@@ -1748,6 +1801,7 @@ async def flashscore_lineup_refresh_job(context: ContextTypes.DEFAULT_TYPE):
             result.get("checked", 0), result.get("updated", 0), result.get("lineups", 0),
         )
         injury_index_cache["expires"] = 0
+        await schedule_injury_index_refresh()
     except Exception:
         logger.exception("Scheduled near-term Flashscore lineup refresh failed.")
 
@@ -1759,6 +1813,7 @@ async def injury_sources_refresh_job(context: ContextTypes.DEFAULT_TYPE):
             "Basketball injury-source refresh complete: %s stored article records across %s sources.",
             result.get("articles_stored", 0), len(result.get("sources", [])),
         )
+        await schedule_injury_index_refresh()
     except Exception:
         logger.exception("Basketball injury-source refresh failed.")
 
@@ -1770,6 +1825,9 @@ async def post_init(application: Application):
     await auth.init()
     await flashscore.init()
     await injury_sources.init()
+    cache_restored = await restore_injury_index_cache()
+    if not cache_restored:
+        asyncio.create_task(schedule_injury_index_refresh())
     job_queue = getattr(application, "job_queue", None)
     if job_queue is not None:
         job_queue.run_repeating(
