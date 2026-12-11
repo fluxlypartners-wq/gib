@@ -1196,6 +1196,14 @@ async def collect_official_injury_rows(fixtures: list[dict]) -> list[dict]:
             league = str(fixture.get("league") or "Unknown league")
             for side in ("home", "away"):
                 team_name = str(fixture.get(side) or "").strip()
+                if team_name:
+                    # Register fixture teams even when Flashscore has no lineup.
+                    # Independent article reports can then be matched by team.
+                    candidates.append({
+                        "player": "",
+                        "team": team_name,
+                        "league": league,
+                    })
                 seen_players = set()
                 for lineups in lineups_to_check:
                     for player in flashscore.lineup_players(lineups, side):
