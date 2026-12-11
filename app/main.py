@@ -955,9 +955,9 @@ async def admin_matches(
                 "predicted_lineups": flashscore._normalize_lineups(
                     record.get("predictedLineups") or record.get("predicted_lineups")
                 ),
-                "details_status": record.get("detailsStatus") or (
+                "details_status": str(record.get("detailsStatus") or (
                     "ok" if record.get("lineups") or record.get("predictedLineups") else "pending"
-                ),
+                )),
                 "flashscore_match_id": record.get("matchId") or record.get("id") or record.get("eventId"),
             }
         else:
