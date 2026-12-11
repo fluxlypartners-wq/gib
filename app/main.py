@@ -30,6 +30,7 @@ from telegram.ext import (
     ContextTypes,
 )
 
+import aiosqlite
 import uvicorn
 
 from app.auth_store import AuthStore
@@ -338,6 +339,8 @@ match_injury_refresh_tasks: dict[int, asyncio.Task] = {}
 match_injury_refresh_failures: dict[int, float] = {}
 
 CACHE_SECONDS = 300
+INJURY_INDEX_CACHE_SECONDS = 900
+INJURY_INDEX_DB_PATH = str(Path(settings.auth_database_path).with_name('injuries.sqlite3'))
 
 
 # --------------------------------------------------
@@ -535,6 +538,56 @@ def require_member(authorization: str | None) -> dict:
         )
 
     return user
+
+
+async def persist_injury_index_cache(data: dict) -> None:
+    Path(INJURY_INDEX_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(INJURY_INDEX_DB_PATH, timeout=30) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute("""CREATE TABLE IF NOT EXISTS injury_index_cache (
+            cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at INTEGER NOT NULL
+        )""")
+        await db.execute("""INSERT INTO injury_index_cache(cache_key,payload,updated_at)
+            VALUES('latest',?,?) ON CONFLICT(cache_key) DO UPDATE SET
+            payload=excluded.payload,updated_at=excluded.updated_at""",
+            (json.dumps(data, ensure_ascii=False, separators=(",", ":")), int(data.get("last_updated") or time.time())))
+        await db.commit()
+
+
+async def restore_injury_index_cache() -> bool:
+    try:
+        async with aiosqlite.connect(INJURY_INDEX_DB_PATH, timeout=10) as db:
+            row = await (await db.execute(
+                "SELECT payload,updated_at FROM injury_index_cache WHERE cache_key='latest'"
+            )).fetchone()
+        if not row:
+            return False
+        data = json.loads(row[0])
+        if not isinstance(data, dict) or not isinstance(data.get("injuries"), list):
+            return False
+        updated = int(row[1] or data.get("last_updated") or 0)
+        age = max(0, int(time.time()) - updated)
+        injury_index_cache.update({
+            "data": {**data, "loading": False, "cache_age_seconds": age},
+            "expires": time.time() + max(0, INJURY_INDEX_CACHE_SECONDS - age),
+        })
+        logger.info("Restored cloud injury index: %s records, cache age %ss.", len(data["injuries"]), age)
+        return True
+    except Exception:
+        logger.exception("Could not restore persisted injury index cache.")
+        return False
+
+
+async def schedule_injury_index_refresh() -> bool:
+    global injury_index_task
+    async with injury_index_task_lock:
+        if injury_index_task is not None and not injury_index_task.done():
+            return False
+        cached = injury_index_cache.get("data")
+        if cached is not None:
+            injury_index_cache["data"] = {**cached, "loading": True}
+        injury_index_task = asyncio.create_task(_refresh_injury_index_data())
+        return True
 
 
 def hide_source_metadata(value):
