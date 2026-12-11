@@ -1102,11 +1102,12 @@ async def admin_injuries(
     require_admin(x_telegram_init_data)
     cached = injury_index_cache.get("data")
     if refresh or cached is None or injury_index_cache.get("expires", 0) <= time.time():
-        await _refresh_injury_index_data()
-    return injury_index_cache.get("data") or {
-        "injuries": [], "partial": True, "loading": False,
-        "errors": ["No availability data is available yet."],
+        await schedule_injury_index_refresh()
+    cached = injury_index_cache.get("data") or {
+        "injuries": [], "partial": True, "loading": True, "errors": [], "last_updated": None,
     }
+    task_running = injury_index_task is not None and not injury_index_task.done()
+    return {**cached, "loading": task_running}
 
 
 @api.get("/api/admin/articles")
@@ -1473,27 +1474,14 @@ async def injuries(
 ):
     await asyncio.to_thread(require_member, authorization)
     cached = injury_index_cache.get("data")
-    if not refresh and cached is not None and injury_index_cache.get("expires", 0) > time.time() and not cached.get("loading"):
-        return hide_source_metadata(cached)
-    if refresh:
-        await _refresh_injury_index_data()
-        cached = injury_index_cache.get("data")
-        if cached is not None:
-            return hide_source_metadata(cached)
-
-    global injury_index_task
-    async with injury_index_task_lock:
-        cached = injury_index_cache.get("data")
-        task_running = injury_index_task is not None and not injury_index_task.done()
-        if not task_running and (cached is None or injury_index_cache.get("expires", 0) <= time.time() or not cached.get("loading")):
-            loading_result = {
-                **(cached or {"injuries": [], "partial": False, "errors": []}),
-                "loading": True,
-            }
-            injury_index_cache.update({"expires": time.time() + 30, "data": loading_result})
-            injury_index_task = asyncio.create_task(_refresh_injury_index_data())
-        cached = injury_index_cache.get("data") or {"injuries": [], "partial": False, "errors": []}
-        return hide_source_metadata({**cached, "loading": bool(injury_index_task is not None and not injury_index_task.done())})
+    if refresh or cached is None or injury_index_cache.get("expires", 0) <= time.time():
+        await schedule_injury_index_refresh()
+    cached = injury_index_cache.get("data") or {
+        "injuries": [], "partial": True, "errors": [], "last_updated": None,
+    }
+    task_running = injury_index_task is not None and not injury_index_task.done()
+    # Serve last known cloud snapshot immediately; refresh never blocks the request.
+    return hide_source_metadata({**cached, "loading": task_running})
 
 
 @api.get("/api/report/{fixture_id}")
