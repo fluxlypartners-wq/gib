@@ -41,11 +41,13 @@ class FrontendSyntaxTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, f"{filename}: {result.stderr}")
 
     def test_html_ids_are_unique_and_admin_legacy_field_is_guarded(self):
-        for filename in ("app/web/index.html", "app/web/admin.html"):
+        for filename in ("app/web/index.html", "app/web/admin.html", "app/web/intel.html"):
             parser = InlineScriptParser()
             parser.feed(Path(filename).read_text(encoding="utf-8"))
             duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
             self.assertFalse(duplicates, f"Duplicate IDs in {filename}: {duplicates}")
+        intel = Path("app/web/intel.html").read_text(encoding="utf-8")
+        self.assertEqual(intel.count("const $=id=>document.getElementById(id);"), 1)
         admin = Path("app/web/admin.html").read_text(encoding="utf-8")
         self.assertIn('if (legacyPasswordInput) legacyPasswordInput.placeholder', admin)
 
