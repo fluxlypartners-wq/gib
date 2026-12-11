@@ -1043,14 +1043,31 @@ class BasketballInjurySources:
         ]
         return {"sources": sources, "total_stored_articles": sum(x["stored_articles"] for x in sources)}
 
-    async def articles(self, limit: int = 100) -> list[dict]:
-        limit = max(1, min(250, int(limit)))
+    async def articles(self, limit: int = 20, offset: int = 0, query: str = "", source: str = "") -> dict:
+        limit = max(1, min(100, int(limit)))
+        offset = max(0, int(offset))
+        query = str(query or "").strip()[:160]
+        source = str(source or "").strip()[:160]
         async with aiosqlite.connect(self.database_path, timeout=30) as db:
             db.row_factory = aiosqlite.Row
+            where = []
+            params = []
+            if query:
+                where.append("(title LIKE ? OR description LIKE ? OR content_text LIKE ? OR source LIKE ?)")
+                needle = f"%{query}%"
+                params.extend([needle, needle, needle, needle])
+            if source:
+                where.append("source = ?")
+                params.append(source)
+            clause = " WHERE " + " AND ".join(where) if where else ""
+            total = (await (await db.execute(
+                "SELECT COUNT(*) FROM injury_source_articles" + clause, params
+            )).fetchone())[0]
             rows = await (await db.execute("""
                 SELECT source, url, title, description, published_at, fetched_at
                 FROM injury_source_articles
+            """ + clause + """
                 ORDER BY COALESCE(published_at, fetched_at) DESC, fetched_at DESC
-                LIMIT ?
-            """, (limit,))).fetchall()
-        return [dict(row) for row in rows]
+                LIMIT ? OFFSET ?
+            """, [*params, limit, offset])).fetchall()
+        return {"articles": [dict(row) for row in rows], "total": total, "limit": limit, "offset": offset}
