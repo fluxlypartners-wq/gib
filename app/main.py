@@ -1812,6 +1812,7 @@ async def injury_sources_refresh_job(context: ContextTypes.DEFAULT_TYPE):
             "Basketball injury-source refresh complete: %s stored article records across %s sources.",
             result.get("articles_stored", 0), len(result.get("sources", [])),
         )
+        await schedule_injury_index_refresh()
     except Exception:
         logger.exception("Basketball injury-source refresh failed.")
 
