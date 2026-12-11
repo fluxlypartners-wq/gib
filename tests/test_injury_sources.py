@@ -6,7 +6,8 @@ from app.providers.injury_sources import SOURCES, BasketballInjurySources
 class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
     def test_official_league_sources_are_registered(self):
         expected = {
-            "acb_official",
+            "nba_official", "g_league_official", "eurocup_official",
+            "ncaa_women_official", "acb_official",
             "nbl_official",
             "lba_official",
             "euroleague_official",
@@ -34,6 +35,9 @@ class OfficialLeagueInjurySourceTests(unittest.IsolatedAsyncioTestCase):
         sources = BasketballInjurySources("/tmp/unused-injury-sources.sqlite3")
         self.assertEqual(sources._status["acb_official"]["source_type"], "official_league")
         self.assertEqual(sources._status["basketnews"]["source_type"], "independent_media")
+        self.assertEqual(sources._status["nba_official"]["source_type"], "official_league")
+        self.assertIn("eurohoops", sources._status)
+        self.assertIn("sportando", sources._status)
 
     def test_injury_article_parser_keeps_report_text_and_metadata(self):
         article = BasketballInjurySources._parse(
