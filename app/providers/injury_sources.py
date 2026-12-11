@@ -724,7 +724,7 @@ class BasketballInjurySources:
     async def _scrape_one(self, client: httpx.AsyncClient, name: str, root: str) -> dict:
         if name == "nba_official":
             return await self._scrape_nba_official(client, root)
-        if name == "ncaa_official":
+        if name in {"ncaa_official", "ncaa_women_official"}:
             return await self._scrape_rss_source(client, name, root)
         if name == "realgm":
             return await self._scrape_realgm_rss(client)
