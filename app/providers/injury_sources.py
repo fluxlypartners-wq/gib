@@ -15,6 +15,12 @@ logger = logging.getLogger("sports-intelligence.injury-sources")
 
 SOURCES = {
     # Official league injury / availability pages and newsrooms.
+    # NBA's official PDF feed is parsed into player/team/status rows below.
+    "nba_official": "https://www.nba.com/players/injury-report",
+    "g_league_official": "https://gleague.nba.com/news",
+    "eurocup_official": "https://www.euroleaguebasketball.net/eurocup/news/",
+    "liga_femenina_spain_official": "https://www.feb.es/",
+    "ncaa_women_official": "https://www.ncaa.com/news/basketball-women/d1/rss.xml",
     "acb_official": "https://acb.com/es/liga/noticias",
     "nbl_official": "https://nbl.com.au/news",
     "lba_official": "https://www.legabasket.it/",
@@ -94,6 +100,9 @@ SOURCES = {
     "basketnews": "https://basketnews.com/",
     "basketballsphere": "https://basketballsphere.com/",
     "dailyil": "https://dailyil.com/",
+    "eurohoops": "https://www.eurohoops.net/en/",
+    "sportando": "https://sportando.basketball/en/",
+    "basketball_com_au": "https://www.basketball.com.au/news/nbl-injury-report",
 }
 BASKETBALL = re.compile(
     r"\b(basketball|nba|wnba|euroleague|eurocup|ncaa|fiba|acb|liga endesa|nbl|cba|basket|hoops)\b",
@@ -730,24 +739,35 @@ class BasketballInjurySources:
             status["discovered_urls"] = len(urls)
             now = datetime.now(timezone.utc).isoformat()
             articles = []
-            for url in urls:
-                try:
-                    response = await self._get(client, url)
-                    status["pages_checked"] += 1
-                    page = self._parse(url, response.text)
-                    sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
-                    has_basketball = bool(BASKETBALL.search(sample)) or name.endswith("_official")
-                    has_injury = bool(INJURY.search(sample))
-                    if has_basketball:
-                        status["basketball_pages"] += 1
-                    if has_basketball and has_injury:
-                        status["injury_articles"] += 1
-                        articles.append(page)
-                except Exception as exc:
-                    logger.debug("Injury page fetch failed (%s): %s", name, str(exc)[:160])
-                await asyncio.sleep(0.35)
-                if status["injury_articles"] >= MAX_ARTICLES_PER_SOURCE:
-                    break
+            page_semaphore = asyncio.Semaphore(3)
+
+            async def fetch_article(url: str):
+                async with page_semaphore:
+                    try:
+                        response = await self._get(client, url)
+                        page = self._parse(url, response.text)
+                        sample = f"{page['title']} {page['description']} {page['content_text'][:7000]}"
+                        has_basketball = bool(BASKETBALL.search(sample)) or name.endswith("_official")
+                        has_injury = bool(INJURY.search(sample))
+                        return page, has_basketball, has_injury, None
+                    except Exception as exc:
+                        return None, False, False, exc
+
+            # Fetch a bounded set concurrently. Sequential crawling made a
+            # 70+ league registry exceed the 15-minute refresh interval.
+            page_results = await asyncio.gather(*(fetch_article(url) for url in urls))
+            for page, has_basketball, has_injury, error in page_results:
+                if error:
+                    logger.debug("Injury page fetch failed (%s): %s", name, str(error)[:160])
+                    continue
+                status["pages_checked"] += 1
+                if has_basketball:
+                    status["basketball_pages"] += 1
+                if has_basketball and has_injury:
+                    status["injury_articles"] += 1
+                    articles.append(page)
+                    if status["injury_articles"] >= MAX_ARTICLES_PER_SOURCE:
+                        break
 
             async with aiosqlite.connect(self.database_path, timeout=30) as db:
                 await db.execute("PRAGMA busy_timeout=30000")
