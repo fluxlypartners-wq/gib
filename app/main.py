@@ -312,6 +312,11 @@ web_server = None
 web_task = None
 startup_ready = False
 expiry_cleanup_task: asyncio.Task | None = None
+admin_refresh_task: asyncio.Task | None = None
+admin_refresh_status = {
+    "state": "idle", "started_at": None, "finished_at": None,
+    "matches": None, "articles": None, "error": None,
+}
 
 
 # --------------------------------------------------
@@ -917,7 +922,11 @@ async def admin_scraper_status(
     x_telegram_init_data: str | None = Header(default=None),
 ):
     require_admin(x_telegram_init_data)
-    return {"matches": await flashscore.status(), "articles": await injury_sources.status()}
+    return {
+        "matches": await flashscore.status(),
+        "articles": await injury_sources.status(),
+        "refresh": dict(admin_refresh_status),
+    }
 
 
 @api.get("/api/admin/matches")
@@ -950,11 +959,14 @@ async def admin_match_report(
     return await build_report(fixture_id, "en")
 
 
-@api.post("/api/admin/refresh")
-async def admin_refresh(
-    x_telegram_init_data: str | None = Header(default=None),
-):
-    require_admin(x_telegram_init_data)
+async def _run_admin_refresh() -> None:
+    global admin_refresh_task
+    started = datetime.now(timezone.utc).isoformat()
+    admin_refresh_status.update({
+        "state": "running", "started_at": started, "finished_at": None,
+        "matches": None, "articles": None, "error": None,
+    })
+
     async def refresh_matches():
         if not flashscore.enabled:
             return {"enabled": True, "updated": False, "reason": "Direct Flashscore scraper is initializing"}
@@ -962,17 +974,51 @@ async def admin_refresh(
             return await flashscore.refresh()
         except Exception as exc:
             return {"enabled": True, "updated": False, "error": str(exc)[:240]}
-    matches, articles = await asyncio.gather(
-        refresh_matches(),
-        injury_sources.refresh(),
-        return_exceptions=True,
-    )
-    if isinstance(matches, Exception):
-        matches = {"updated": False, "error": str(matches)[:240]}
-    if isinstance(articles, Exception):
-        articles = {"updated": False, "error": str(articles)[:240]}
-    fixture_cache.update({"expires": 0, "data": None, "pagination": {"pages": 0, "complete": False}})
-    return {"matches": matches, "articles": articles}
+
+    try:
+        matches, articles = await asyncio.gather(
+            refresh_matches(),
+            injury_sources.refresh(),
+            return_exceptions=True,
+        )
+        if isinstance(matches, Exception):
+            matches = {"updated": False, "error": str(matches)[:240]}
+        if isinstance(articles, Exception):
+            articles = {"updated": False, "error": str(articles)[:240]}
+        fixture_cache.update({"expires": 0, "data": None, "pagination": {"pages": 0, "complete": False}})
+        admin_refresh_status.update({
+            "state": "completed", "finished_at": datetime.now(timezone.utc).isoformat(),
+            "matches": matches, "articles": {
+                "articles_stored": articles.get("articles_stored", 0) if isinstance(articles, dict) else 0,
+                "sources_checked": len(articles.get("sources", [])) if isinstance(articles, dict) else 0,
+                "failed_sources": sum(1 for source in articles.get("sources", []) if source.get("error")) if isinstance(articles, dict) else 0,
+                "error": articles.get("error") if isinstance(articles, dict) else str(articles)[:240],
+            },
+        })
+    except Exception as exc:
+        logger.exception("Manual admin scraper refresh failed.")
+        admin_refresh_status.update({
+            "state": "failed", "finished_at": datetime.now(timezone.utc).isoformat(),
+            "error": str(exc)[:240],
+        })
+    finally:
+        admin_refresh_task = None
+
+
+@api.post("/api/admin/refresh")
+async def admin_refresh(
+    x_telegram_init_data: str | None = Header(default=None),
+):
+    global admin_refresh_task
+    require_admin(x_telegram_init_data)
+    if admin_refresh_task is not None and not admin_refresh_task.done():
+        return {"started": False, "running": True, "refresh": dict(admin_refresh_status)}
+    admin_refresh_status.update({
+        "state": "running", "started_at": datetime.now(timezone.utc).isoformat(),
+        "finished_at": None, "matches": None, "articles": None, "error": None,
+    })
+    admin_refresh_task = asyncio.create_task(_run_admin_refresh())
+    return {"started": True, "running": True, "refresh": dict(admin_refresh_status)}
 
 
 @api.get("/api/admin/injuries")
