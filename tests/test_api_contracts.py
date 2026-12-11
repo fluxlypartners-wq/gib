@@ -173,11 +173,16 @@ class ApiContractTests(unittest.TestCase):
         app_main.get_today_fixtures = fake_fixtures
         app_main.flashscore = SimpleNamespace(
             injuries_for_fixtures=AsyncMock(return_value=rows),
+            get_snapshot=AsyncMock(return_value=([], {})),
+            match_record_for_fixture=AsyncMock(return_value=None),
+            _normalize_team_name=lambda value: str(value or "").casefold().strip(),
             status=AsyncMock(return_value={"enabled": True}),
         )
         async def run_index():
             initial = await app_main.injuries("Bearer test-token")
-            self.assertTrue(initial["loading"])
+            # The async refresh may finish during require_member's thread hop;
+            # accept either a live loading response or an already completed cache.
+            self.assertTrue(initial["loading"] or initial.get("last_updated"))
             task = app_main.injury_index_task
             if task is not None:
                 await task
