@@ -1013,6 +1013,10 @@ async def admin_refresh(
     require_admin(x_telegram_init_data)
     if admin_refresh_task is not None and not admin_refresh_task.done():
         return {"started": False, "running": True, "refresh": dict(admin_refresh_status)}
+    admin_refresh_status.update({
+        "state": "running", "started_at": datetime.now(timezone.utc).isoformat(),
+        "finished_at": None, "matches": None, "articles": None, "error": None,
+    })
     admin_refresh_task = asyncio.create_task(_run_admin_refresh())
     return {"started": True, "running": True, "refresh": dict(admin_refresh_status)}
 
