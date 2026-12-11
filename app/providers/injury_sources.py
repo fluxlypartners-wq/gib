@@ -929,7 +929,7 @@ class BasketballInjurySources:
                     "player": {"name": player},
                     "team": {"name": team},
                     "status": status,
-                    "reason": re.sub(r"\\s+", " ", snippet).strip()[:320],
+                    "reason": re.sub(r"\s+", " ", snippet).strip()[:320],
                     "_league_name": str(candidate.get("league") or "Unknown league"),
                     "_source": source,
                     "_source_published_at": article["published_at"],
@@ -940,14 +940,14 @@ class BasketballInjurySources:
         # one team from the current fixture set and contain a named player next
         # to an explicit availability phrase. No player is guessed from a team.
         name_before = re.compile(
-            r"\\b([A-Z][A-Za-zÀ-ÿ.'’\\-]+(?:\\s+[A-Z][A-Za-zÀ-ÿ.'’\\-]+){1,3})"
-            r"\\s+(?:is\\s+|has been\\s+|was\\s+|remains\\s+)?"
-            r"(ruled out|will miss|out|questionable|doubtful|sidelined|injured|day[- ]to[- ]day)\\b",
+            r"\b([A-Z][A-Za-zÀ-ÿ.'’\-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'’\-]+){1,3})"
+            r"\s+(?:is\s+|has been\s+|was\s+|remains\s+)?"
+            r"(ruled out|will miss|out|questionable|doubtful|sidelined|injured|day[- ]to[- ]day)\b",
             re.I,
         )
         name_after = re.compile(
-            r"\\b(?:ruled out|will miss|without|lost)\\s+"
-            r"([A-Z][A-Za-zÀ-ÿ.'’\\-]+(?:\\s+[A-Z][A-Za-zÀ-ÿ.'’\\-]+){1,3})",
+            r"\b(?:ruled out|will miss|without|lost)\s+"
+            r"([A-Z][A-Za-zÀ-ÿ.'’\-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'’\-]+){1,3})",
             re.I,
         )
         excluded = {
@@ -973,7 +973,7 @@ class BasketballInjurySources:
             team_key = self._normalized_match_text(team_info["name"])
             for pattern in (name_before, name_after):
                 for match in pattern.finditer(text):
-                    player = re.sub(r"\\s+", " ", match.group(1)).strip(" .,:;")
+                    player = re.sub(r"\s+", " ", match.group(1)).strip(" .,:;")
                     player_key = self._normalized_match_text(player)
                     if player_key in excluded or len(player.split()) < 2:
                         continue
@@ -999,7 +999,7 @@ class BasketballInjurySources:
                         "player": {"name": player},
                         "team": {"name": team_info["name"]},
                         "status": status,
-                        "reason": re.sub(r"\\s+", " ", snippet).strip()[:320],
+                        "reason": re.sub(r"\s+", " ", snippet).strip()[:320],
                         "_league_name": team_info["league"],
                         "_source": source,
                         "_source_published_at": article["published_at"],
