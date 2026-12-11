@@ -939,9 +939,29 @@ async def admin_matches(
         fixtures = await get_today_fixtures(force_refresh=refresh)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc)[:240])
+    records, _snapshot_meta = await flashscore.get_snapshot()
+    records_by_id = {
+        str(record.get("matchId") or record.get("id") or record.get("eventId") or ""): record
+        for record in records if isinstance(record, dict)
+    }
     games = []
     for fixture in fixtures:
-        details = await flashscore.details_for_fixture(fixture)
+        record = records_by_id.get(str(fixture.get("flashscore_match_id") or fixture.get("id") or ""))
+        if record:
+            details = {
+                "lineups": flashscore._normalize_lineups(
+                    record.get("lineups") or record.get("lineup") or record.get("confirmedLineups")
+                ),
+                "predicted_lineups": flashscore._normalize_lineups(
+                    record.get("predictedLineups") or record.get("predicted_lineups")
+                ),
+                "details_status": record.get("detailsStatus") or (
+                    "ok" if record.get("lineups") or record.get("predictedLineups") else "pending"
+                ),
+                "flashscore_match_id": record.get("matchId") or record.get("id") or record.get("eventId"),
+            }
+        else:
+            details = {"lineups": None, "predicted_lineups": None, "details_status": "pending"}
         games.append({**fixture, **details})
     return {
         "games": games,
