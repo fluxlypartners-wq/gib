@@ -981,6 +981,8 @@ class BasketballInjurySources:
                 for match in pattern.finditer(text):
                     player = re.sub(r"\s+", " ", match.group(1)).strip(" .,:;")
                     player_key = self._normalized_match_text(player)
+                    if not player or not player[0].isupper():
+                        continue
                     if player_key in excluded or player_key in team_leagues or len(player.split()) < 2:
                         continue
                     phrase = (
